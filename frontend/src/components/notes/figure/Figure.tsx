@@ -1,6 +1,7 @@
 import { createElement, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent, type ReactNode } from "react";
 import { useNoteAssets } from "@/components/notes/figure/noteAssetsContext";
-import type { FigureAnchor, FigureLabel, FigureSpec, LabelSide } from "@/lib/figure/spec";
+import { colorToCss } from "@/lib/figure/colors";
+import { DEFAULT_ARROW_SIZE, DEFAULT_TEXT_SIZE, type FigureAnchor, type FigureLabel, type FigureSpec, type LabelSide } from "@/lib/figure/spec";
 import { parseDrawing, type Drawing, type SvgNode } from "@/lib/figure/svg";
 import { NO_TEST_TITLE } from "@/lib/aiMarkup";
 import { cn } from "@/lib/utils";
@@ -33,6 +34,16 @@ interface Placement {
   width: number;
   height: number;
   minHeight: number;
+  /** Width in px of the label column on each side (0 where there are no labels). */
+  gutterLeft: number;
+  gutterRight: number;
+}
+
+// Text is measured on a canvas to size the label columns to the labels they hold.
+let measureContext: CanvasRenderingContext2D | null | undefined;
+function textMeasurer(): CanvasRenderingContext2D | null {
+  if (measureContext === undefined) measureContext = typeof document === "undefined" ? null : document.createElement("canvas").getContext("2d");
+  return measureContext;
 }
 
 function renderNode(node: SvgNode, key: string | number, extra?: Record<string, unknown>): ReactNode {
@@ -120,6 +131,23 @@ export function FigureContent({ spec, onPlace, activeLabel }: FigureContentProps
       return { i, side, ax, ay: fraction ? ay : null, aim: ay, h };
     });
 
+    // Each label column is as wide as its longest label (so a short label doesn't waste room),
+    // up to a limit, beyond which labels wrap. It never takes more than a third of the figure.
+    const sample = labelEls.current.find(Boolean);
+    const ctx = textMeasurer();
+    if (ctx && sample) {
+      const cs = getComputedStyle(sample);
+      ctx.font = `${cs.fontStyle} ${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
+    }
+    const textScale = (spec.textSize ?? DEFAULT_TEXT_SIZE) / DEFAULT_TEXT_SIZE;
+    const limit = Math.min(9 * 16 * textScale, s.width * 0.34);
+    const need = { left: 0, right: 0 };
+    for (const r of raw) {
+      const natural = (ctx ? ctx.measureText(spec.labels[r.i].text).width : 80) + 7.2 + 3;
+      need[r.side] = Math.max(need[r.side], natural);
+    }
+    const columnWidth = (n: number) => (n === 0 ? 0 : round(Math.min(limit, Math.max(3 * 16, n))));
+
     const items: Placed[] = new Array(spec.labels.length);
     let minHeight = a.height;
     for (const side of ["left", "right"] as const) {
@@ -160,15 +188,22 @@ export function FigureContent({ spec, onPlace, activeLabel }: FigureContentProps
       });
     }
 
-    const next: Placement = { items, width: round(s.width), height: round(Math.max(s.height, minHeight)), minHeight: round(minHeight) };
+    const next: Placement = {
+      items,
+      width: round(s.width),
+      height: round(Math.max(s.height, minHeight)),
+      minHeight: round(minHeight),
+      gutterLeft: columnWidth(need.left),
+      gutterRight: columnWidth(need.right),
+    };
     setPlacement((prev) => (prev && JSON.stringify(prev) === JSON.stringify(next) ? prev : next));
-  }, [spec.labels, drawing]);
+  }, [spec.labels, spec.textSize, drawing]);
 
   const labelsKey = JSON.stringify(spec.labels);
   useLayoutEffect(() => {
     measure();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [measure, labelsKey, hasLeft, hasRight, image?.url, spec.width, spec.align]);
+  }, [measure, labelsKey, hasLeft, hasRight, image?.url, spec.width, spec.align, spec.textSize, placement?.gutterLeft, placement?.gutterRight]);
 
   useEffect(() => {
     const stage = stageRef.current;
@@ -221,9 +256,17 @@ export function FigureContent({ spec, onPlace, activeLabel }: FigureContentProps
   }
 
   const arrowId = `${uid}-arrow`;
+  // Until the labels have been measured, a column is a guess that scales with the label text.
+  const scale = (spec.textSize ?? DEFAULT_TEXT_SIZE) / DEFAULT_TEXT_SIZE;
+  const guess = `clamp(${+(5 * scale).toFixed(2)}rem, ${+(24 * scale).toFixed(1)}%, ${+(9 * scale).toFixed(2)}rem)`;
+  const column = (used: boolean, measured: number | undefined) => (!used ? "0px" : measured ? `${measured}px` : guess);
   const stageStyle: CSSProperties & Record<string, string | number | undefined> = {
-    "--fig-lg": hasLeft ? "clamp(6rem, 27%, 9rem)" : "0px",
-    "--fig-rg": hasRight ? "clamp(6rem, 27%, 9rem)" : "0px",
+    "--fig-lg": column(hasLeft, placement?.gutterLeft),
+    "--fig-rg": column(hasRight, placement?.gutterRight),
+    "--fig-text": spec.textSize !== null ? `${spec.textSize}px` : undefined,
+    "--fig-arrow-w": spec.arrowSize !== null && spec.arrowSize !== DEFAULT_ARROW_SIZE ? spec.arrowSize : undefined,
+    "--fig-text-color": colorToCss(spec.textColor),
+    "--fig-arrow-color": colorToCss(spec.arrowColor),
     minHeight: placement?.minHeight,
   };
 

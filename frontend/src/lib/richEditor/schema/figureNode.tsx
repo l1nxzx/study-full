@@ -1,11 +1,13 @@
 import { isNodeSelection, mergeAttributes, Node } from "@tiptap/core";
 import { NodeViewWrapper, ReactNodeViewRenderer, type ReactNodeViewProps } from "@tiptap/react";
-import { AlignCenter, AlignLeft, AlignRight, GripVertical, Pencil, StretchHorizontal, Trash2 } from "lucide-react";
-import { useMemo, useState, type CSSProperties } from "react";
+import { AlignCenter, AlignLeft, AlignRight, GripVertical, Pencil, SlidersHorizontal, StretchHorizontal, Trash2 } from "lucide-react";
+import { useEffect, useId, useMemo, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from "react";
 import { FigureContent } from "@/components/notes/figure/Figure";
 import { FigureEditDialog } from "@/components/notes/figure/FigureEditDialog";
+import { FigureStyleControls } from "@/components/notes/figure/FigureStyleControls";
 import { NO_TEST_TITLE } from "@/lib/aiMarkup";
 import {
+  clampWidth,
   DEFAULT_WIDTH,
   emptyFigure,
   normalizeFigure,
@@ -35,6 +37,30 @@ const ALIGN_BUTTONS: { value: FigureAlign; label: string; icon: typeof AlignLeft
 function FigureNodeView({ node, updateAttributes, deleteNode, selected }: ReactNodeViewProps) {
   const spec = useMemo(() => normalizeFigure(node.attrs), [node.attrs]);
   const [editing, setEditing] = useState(false);
+  const [styleOpen, setStyleOpen] = useState(false);
+  // The width while the corner is being dragged; the note changes once, when it is let go.
+  const [dragWidth, setDragWidth] = useState<number | null>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
+  const panelId = useId().replace(/[^A-Za-z0-9]/g, "");
+
+  // A full-width figure made narrower becomes a centred one.
+  const shown: FigureSpec =
+    dragWidth === null ? spec : { ...spec, width: dragWidth, align: spec.align === "full" && dragWidth < 100 ? "center" : spec.align };
+
+  useEffect(() => {
+    if (!styleOpen) return;
+    const close = (e: PointerEvent) => {
+      const target = e.target as HTMLElement;
+      if (!panelRef.current?.contains(target) && !target.closest("[data-figure-style-toggle]")) setStyleOpen(false);
+    };
+    const escape = (e: KeyboardEvent) => e.key === "Escape" && setStyleOpen(false);
+    document.addEventListener("pointerdown", close);
+    document.addEventListener("keydown", escape);
+    return () => {
+      document.removeEventListener("pointerdown", close);
+      document.removeEventListener("keydown", escape);
+    };
+  }, [styleOpen]);
 
   function setAlign(align: FigureAlign) {
     // The width follows the layout until you've chosen your own.
@@ -42,24 +68,61 @@ function FigureNodeView({ node, updateAttributes, deleteNode, selected }: ReactN
     updateAttributes({ align, width });
   }
 
+  // Dragging the corner changes the width (a share of the text column). The handle is on the
+  // side the figure grows towards: the left corner of a right-floated figure, the right one
+  // otherwise. A centred figure grows on both sides, so it follows the pointer at half the pace.
+  function startResize(e: ReactPointerEvent<HTMLDivElement>) {
+    if (e.button !== 0) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const handle = e.currentTarget;
+    const column = handle.closest(".study-figure")?.parentElement;
+    const columnWidth = column?.clientWidth ?? 0;
+    if (columnWidth < 1) return;
+    const startX = e.clientX;
+    const startWidth = spec.width;
+    const direction = spec.align === "right" ? -1 : spec.align === "center" ? 2 : 1;
+    let latest = startWidth;
+    handle.setPointerCapture(e.pointerId);
+
+    const move = (ev: PointerEvent) => {
+      latest = clampWidth(startWidth + (direction * (ev.clientX - startX) * 100) / columnWidth);
+      setDragWidth(latest);
+    };
+    const finish = () => {
+      handle.removeEventListener("pointermove", move);
+      handle.removeEventListener("pointerup", finish);
+      handle.removeEventListener("pointercancel", finish);
+      setDragWidth(null);
+      if (latest !== startWidth) updateAttributes(spec.align === "full" && latest < 100 ? { width: latest, align: "center" } : { width: latest });
+    };
+    handle.addEventListener("pointermove", move);
+    handle.addEventListener("pointerup", finish);
+    handle.addEventListener("pointercancel", finish);
+  }
+
+  const reveal = "opacity-0 focus-within:opacity-100 group-hover:opacity-100 group-data-[selected]:opacity-100";
+  const toolButton = "flex size-7 items-center justify-center rounded-sm text-fg-muted transition-colors hover:bg-tint hover:text-fg";
+
   return (
     <NodeViewWrapper
       className="study-figure group"
-      data-align={spec.align}
+      data-align={shown.align}
       data-labeled={spec.labels.length > 0 ? "" : undefined}
       data-selected={selected ? "" : undefined}
       data-no-test={spec.noTest ? "" : undefined}
       title={spec.noTest ? NO_TEST_TITLE : undefined}
-      style={{ "--fig-w": `${spec.width}%` } as CSSProperties}
+      style={{ "--fig-w": `${shown.width}%` } as CSSProperties}
       onDoubleClick={() => setEditing(true)}
     >
-      <FigureContent spec={spec} />
+      <FigureContent spec={shown} />
 
       <div
         contentEditable={false}
         className={cn(
           "absolute right-1 top-1 z-10 flex gap-0.5 rounded-md border border-rule bg-raised p-0.5 shadow-sm transition-opacity",
-          "opacity-0 focus-within:opacity-100 group-hover:opacity-100 group-data-[selected]:opacity-100"
+          reveal,
+          styleOpen && "opacity-100"
         )}
       >
         <span
@@ -77,22 +140,26 @@ function FigureNodeView({ node, updateAttributes, deleteNode, selected }: ReactN
             aria-label={label}
             aria-pressed={spec.align === value}
             onClick={() => setAlign(value)}
-            className={cn(
-              "flex size-7 items-center justify-center rounded-sm text-fg-muted transition-colors hover:bg-tint hover:text-fg",
-              spec.align === value && "bg-accent/12 text-accent"
-            )}
+            className={cn(toolButton, spec.align === value && "bg-accent/12 text-accent")}
           >
             <Icon className="size-3.5" />
           </button>
         ))}
         <span aria-hidden className="mx-0.5 my-1 w-px bg-rule" />
-        <button
-          type="button"
-          title="Edit the figure"
-          aria-label="Edit the figure"
-          onClick={() => setEditing(true)}
-          className="flex size-7 items-center justify-center rounded-sm text-fg-muted transition-colors hover:bg-tint hover:text-fg"
-        >
+        {spec.labels.length > 0 && (
+          <button
+            type="button"
+            data-figure-style-toggle
+            title="Size and colour of the labels and arrows"
+            aria-label="Size and colour of the labels and arrows"
+            aria-expanded={styleOpen}
+            onClick={() => setStyleOpen((open) => !open)}
+            className={cn(toolButton, styleOpen && "bg-accent/12 text-accent")}
+          >
+            <SlidersHorizontal className="size-3.5" />
+          </button>
+        )}
+        <button type="button" title="Edit the figure" aria-label="Edit the figure" onClick={() => setEditing(true)} className={toolButton}>
           <Pencil className="size-3.5" />
         </button>
         <button
@@ -100,10 +167,52 @@ function FigureNodeView({ node, updateAttributes, deleteNode, selected }: ReactN
           title="Delete the figure"
           aria-label="Delete the figure"
           onClick={deleteNode}
-          className="flex size-7 items-center justify-center rounded-sm text-fg-muted transition-colors hover:bg-bad/10 hover:text-bad"
+          className={cn(toolButton, "hover:bg-bad/10 hover:text-bad")}
         >
           <Trash2 className="size-3.5" />
         </button>
+      </div>
+
+      {styleOpen && (
+        <div
+          ref={panelRef}
+          contentEditable={false}
+          role="group"
+          aria-label="Label and arrow style"
+          className={cn(
+            "absolute top-full z-20 mt-2 w-64 max-w-[calc(100vw-2rem)] rounded-md border border-rule bg-raised p-3 font-sans shadow-md",
+            // Below the figure, so its changes stay in view while you adjust them.
+            spec.align === "left" ? "left-0" : "right-0"
+          )}
+        >
+          <FigureStyleControls spec={spec} idPrefix={`fig-${panelId}`} onChange={(patch) => updateAttributes(patch)} />
+        </div>
+      )}
+
+      <div
+        contentEditable={false}
+        draggable={false}
+        role="separator"
+        aria-orientation="vertical"
+        aria-label="Drag to resize the figure"
+        title="Drag to resize"
+        onPointerDown={startResize}
+        onMouseDown={(e) => e.preventDefault()}
+        className={cn(
+          "absolute bottom-0 z-10 flex size-5 touch-none select-none items-center justify-center rounded-sm border border-rule bg-raised text-fg-muted shadow-sm transition-opacity hover:text-fg",
+          reveal,
+          dragWidth !== null && "opacity-100",
+          spec.align === "right" ? "left-0 cursor-nesw-resize" : "right-0 cursor-nwse-resize"
+        )}
+      >
+        <svg viewBox="0 0 10 10" width="10" height="10" aria-hidden className={spec.align === "right" ? "-scale-x-100" : undefined}>
+          <path d="M9 3 L3 9 M9 6.5 L6.5 9" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" />
+        </svg>
+        {dragWidth !== null && (
+          <span className="pointer-events-none absolute -top-6 whitespace-nowrap rounded-sm bg-raised px-1.5 py-0.5 text-meta tabular text-fg shadow-sm">
+            {dragWidth}%
+          </span>
+        )}
       </div>
 
       <FigureEditDialog
@@ -141,6 +250,10 @@ export const FigureNode = Node.create({
       image: { default: fresh.image, rendered: false },
       svg: { default: fresh.svg, rendered: false },
       labels: { default: fresh.labels, rendered: false },
+      textSize: { default: fresh.textSize, rendered: false },
+      arrowSize: { default: fresh.arrowSize, rendered: false },
+      textColor: { default: fresh.textColor, rendered: false },
+      arrowColor: { default: fresh.arrowColor, rendered: false },
     };
   },
 

@@ -37,6 +37,7 @@ SETTINGS (one per line, all optional)
 - width: how much of the text column the whole figure takes, including the labels, e.g. 45%. Typical: 40%-55% for left or right, 60%-80% for center.
 - caption: a short title shown under the figure.
 - alt: one sentence describing the figure for a screen reader.
+- text-size, arrow-size, text-color, arrow-color: how the labels and arrows look. Leave them out unless you were asked for something specific; the defaults are right.
 
 LABEL LINES - one for each part that has to be named
 - Write: Name -> x,y   where x,y is a point INSIDE that part, in the same coordinates as the SVG's viewBox. The app writes the name beside the drawing and draws an arrow from it to that point.

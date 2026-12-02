@@ -1,6 +1,7 @@
 import { Check, ClipboardCopy, Crosshair, Plus, Trash2 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { FigureContent } from "@/components/notes/figure/Figure";
+import { FigureStyleControls } from "@/components/notes/figure/FigureStyleControls";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -287,6 +288,15 @@ export function FigureEditDialog({ open, onOpenChange, initial, mode, onSave }: 
             )}
           </div>
         </div>
+
+        {draft.labels.length > 0 && (
+          <div>
+            <p className="mb-2 text-[0.8125rem] font-medium text-fg-muted">Labels and arrows</p>
+            <div className="max-w-md">
+              <FigureStyleControls spec={draft} idPrefix="dialog" onChange={update} />
+            </div>
+          </div>
+        )}
 
         {!isImage && (
           <div className="space-y-1.5">

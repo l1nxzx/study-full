@@ -17,6 +17,8 @@
 // width and height (the only form for pictures), or `#id` for a part of the SVG that has that id.
 // This file is the one place that reads and writes that block.
 
+import { parseColor } from "@/lib/figure/colors";
+
 export type FigureAlign = "left" | "right" | "center" | "full";
 export type LabelSide = "left" | "right";
 
@@ -42,6 +44,14 @@ export interface FigureSpec {
   /** The <svg> source of a drawing, or "" for a picture. */
   svg: string;
   labels: FigureLabel[];
+  /** Size of the label text in px, or null for the default. */
+  textSize: number | null;
+  /** Thickness of the arrows in px (the arrowhead grows with it), or null for the default. */
+  arrowSize: number | null;
+  /** Colour of the label text (see colors.ts), or null for the default. */
+  textColor: string | null;
+  /** Colour of the arrows, or null for the default. */
+  arrowColor: string | null;
   /** The figure sits inside a <notest> region (left out of quizzes and tests). */
   noTest?: boolean;
 }
@@ -50,13 +60,39 @@ export const FIGURE_ALIGNS: FigureAlign[] = ["left", "right", "center", "full"];
 export const MIN_FIGURE_WIDTH = 20;
 export const MAX_FIGURE_WIDTH = 100;
 export const MAX_LABELS = 24;
+export const DEFAULT_TEXT_SIZE = 12;
+export const MIN_TEXT_SIZE = 9;
+export const MAX_TEXT_SIZE = 28;
+export const DEFAULT_ARROW_SIZE = 1;
+export const MIN_ARROW_SIZE = 0.5;
+export const MAX_ARROW_SIZE = 4;
 export const MAX_LABEL_LENGTH = 80;
 export const MAX_SVG_LENGTH = 120_000;
 
 export const DEFAULT_WIDTH: Record<FigureAlign, number> = { left: 40, right: 40, center: 60, full: 100 };
 
 export function emptyFigure(): FigureSpec {
-  return { align: "center", width: DEFAULT_WIDTH.center, caption: "", alt: "", image: null, svg: "", labels: [] };
+  return {
+    align: "center",
+    width: DEFAULT_WIDTH.center,
+    caption: "",
+    alt: "",
+    image: null,
+    svg: "",
+    labels: [],
+    textSize: null,
+    arrowSize: null,
+    textColor: null,
+    arrowColor: null,
+  };
+}
+
+export function clampTextSize(size: number): number {
+  return Math.min(MAX_TEXT_SIZE, Math.max(MIN_TEXT_SIZE, Math.round(size * 2) / 2));
+}
+
+export function clampArrowSize(size: number): number {
+  return Math.min(MAX_ARROW_SIZE, Math.max(MIN_ARROW_SIZE, Math.round(size * 10) / 10));
 }
 
 export function clampWidth(width: number): number {
@@ -65,7 +101,7 @@ export function clampWidth(width: number): number {
 }
 
 const IMAGE_ID = /^[A-Za-z0-9_-]{6,64}$/;
-const HEADER = /^(align|width|caption|alt|image)\s*:\s*(.*)$/i;
+const HEADER = /^(align|width|caption|alt|image|text-size|arrow-size|text-color|arrow-color)\s*:\s*(.*)$/i;
 const NUMBER = String.raw`[+-]?(?:\d+\.?\d*|\.\d+)`;
 const LABEL = new RegExp(
   String.raw`^(.+?)\s*(?:->|=>|→)\s*(#[A-Za-z][\w:.-]*|${NUMBER}\s*%?\s*[,\s]\s*${NUMBER}\s*%?)(?:\s+(left|right))?\s*$`,
@@ -148,6 +184,14 @@ function parseFigureSource(source: string): FigureSpec | null {
         spec.alt = oneLine(value);
       } else if (key === "image" && IMAGE_ID.test(value)) {
         spec.image = value;
+      } else if (key === "text-size" && Number.isFinite(parseFloat(value))) {
+        spec.textSize = clampTextSize(parseFloat(value));
+      } else if (key === "arrow-size" && Number.isFinite(parseFloat(value))) {
+        spec.arrowSize = clampArrowSize(parseFloat(value));
+      } else if (key === "text-color") {
+        spec.textColor = parseColor(value);
+      } else if (key === "arrow-color") {
+        spec.arrowColor = parseColor(value);
       }
       continue;
     }
@@ -179,6 +223,10 @@ export function serializeFigureBody(spec: FigureSpec): string {
   if (spec.caption.trim()) lines.push(`caption: ${oneLine(spec.caption)}`);
   if (spec.alt.trim()) lines.push(`alt: ${oneLine(spec.alt)}`);
   if (spec.image) lines.push(`image: ${spec.image}`);
+  if (spec.textSize !== null) lines.push(`text-size: ${clampTextSize(spec.textSize)}`);
+  if (spec.arrowSize !== null) lines.push(`arrow-size: ${clampArrowSize(spec.arrowSize)}`);
+  if (spec.textColor) lines.push(`text-color: ${spec.textColor}`);
+  if (spec.arrowColor) lines.push(`arrow-color: ${spec.arrowColor}`);
   for (const label of spec.labels) {
     const text = oneLine(label.text).slice(0, MAX_LABEL_LENGTH);
     if (!text) continue;
@@ -221,6 +269,10 @@ export function normalizeFigure(data: Partial<Record<keyof FigureSpec, unknown>>
     image,
     svg: image ? "" : typeof data.svg === "string" ? data.svg : "",
     labels: labels.slice(0, MAX_LABELS),
+    textSize: typeof data.textSize === "number" && Number.isFinite(data.textSize) ? clampTextSize(data.textSize) : null,
+    arrowSize: typeof data.arrowSize === "number" && Number.isFinite(data.arrowSize) ? clampArrowSize(data.arrowSize) : null,
+    textColor: parseColor(data.textColor),
+    arrowColor: parseColor(data.arrowColor),
     ...(data.noTest ? { noTest: true } : {}),
   };
 }

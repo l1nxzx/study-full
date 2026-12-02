@@ -690,7 +690,7 @@
 
   /* A labelled figure keeps room for its drawing between the labels. */
   .study-figure[data-labeled] {
-    min-width: min(100%, 17rem);
+    min-width: min(100%, 15rem);
   }
 
   .study-figure[data-align="center"],
@@ -793,8 +793,8 @@
     position: absolute;
     width: var(--fig-lg, 0px);
     box-sizing: border-box;
-    color: var(--color-fg-muted);
-    font-size: 0.75rem;
+    color: var(--fig-text-color, var(--color-fg-muted));
+    font-size: var(--fig-text, 0.75rem);
     line-height: 1.25;
     overflow-wrap: break-word;
   }
@@ -822,12 +822,12 @@
     top: 0;
     overflow: visible;
     pointer-events: none;
-    color: var(--color-fg-muted);
+    color: var(--fig-arrow-color, var(--color-fg-muted));
   }
 
   .study-figure-arrows line {
     stroke: currentColor;
-    stroke-width: 1;
+    stroke-width: var(--fig-arrow-w, 1);
   }
 
   .study-figure-arrows .study-figure-arrow-active {
