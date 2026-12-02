@@ -1,4 +1,4 @@
-# Study design system
+# Design system
 
 Study should feel like a quiet academic workspace: something you can sit in for hours reading notes,
 answering questions and planning work. It is not a dashboard of cards. Typography, alignment, spacing and
