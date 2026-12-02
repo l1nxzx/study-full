@@ -1,5 +1,5 @@
 import { ImagePlus } from "lucide-react";
-import { useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { NoteInput } from "@/api/notes";
 import { getErrorMessage } from "@/api/client";
 import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
@@ -9,6 +9,7 @@ import { Field } from "@/components/ui/label";
 import { Segmented } from "@/components/ui/segmented";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useClassSessions } from "@/hooks/useClassSessions";
+import { useAutosave } from "@/hooks/useAutosave";
 import { usePauseRefresh } from "@/hooks/usePauseRefresh";
 import { useSubjects } from "@/hooks/useSubjects";
 import { useCloseOnBack } from "@/lib/closeOnBack";
@@ -17,6 +18,7 @@ import { serializeFigure, emptyFigure } from "@/lib/figure/spec";
 import { cn } from "@/lib/utils";
 import type { Attachment } from "@/types";
 import { CopyPromptButton } from "./CopyPromptButton";
+import { SaveStatus } from "./SaveStatus";
 import { MarkdownRenderer } from "./MarkdownRenderer";
 
 export interface NoteEditorValues extends NoteInput {}
@@ -24,12 +26,20 @@ export interface NoteEditorValues extends NoteInput {}
 interface NoteEditorProps {
   heading: string;
   initialValues: NoteEditorValues;
-  onSubmit: (values: NoteEditorValues) => void;
+  /** Creating a note: the editor has a button that saves it. Not used with `onAutosave`. */
+  onSubmit?: (values: NoteEditorValues) => void;
   onCancel?: () => void;
+  /**
+   * Editing a saved note: the editor saves as you type (hooks/useAutosave.ts) and has no Save or
+   * Cancel. Receives only the fields that changed (and the text, when the editor is closing).
+   */
+  onAutosave?: (changes: Partial<NoteEditorValues>, info: { final: boolean }) => Promise<void>;
+  /** The editor was closed with Done or Back (after everything was saved). */
+  onDone?: () => void;
   isSubmitting?: boolean;
   submitLabel?: string;
   error?: string | null;
-  /** The editor is a mode of a page: the system Back closes it (asking about unsaved changes). */
+  /** The editor is a mode of a page: the system Back closes it (asking about unsaved changes when creating). */
   closeOnBack?: boolean;
   /** Stores a picture for the note and returns it. Absent for a note that isn't saved yet. */
   onUploadImage?: (file: File) => Promise<Attachment>;
@@ -41,14 +51,58 @@ type ViewMode = "write" | "split" | "preview";
 // PDFs of handwritten notes, then checking it. So: a large title, the few details that file
 // the note, and a big Markdown field with a live preview beside it on wide screens. The save
 // bar stays pinned to the top while scrolling a long note.
-export function NoteEditor({ heading, initialValues, onSubmit, onCancel, isSubmitting, submitLabel = "Save", error, closeOnBack, onUploadImage }: NoteEditorProps) {
+export function NoteEditor({ heading, initialValues, onSubmit, onCancel, onAutosave, onDone, isSubmitting, submitLabel = "Save", error, closeOnBack, onUploadImage }: NoteEditorProps) {
+  const live = Boolean(onAutosave);
   const [values, setValues] = useState<NoteEditorValues>(initialValues);
   usePauseRefresh();
   const [confirmDiscard, setConfirmDiscard] = useState(false);
   const dirty = JSON.stringify(values) !== JSON.stringify(initialValues);
-  // Editing inside a page (closeOnBack): the system Back leaves the editor like Cancel, but asks
-  // first when there are unsaved changes.
-  useCloseOnBack(Boolean(closeOnBack && onCancel), () => {
+
+  // Live saving. `read` and `save` are called later, from timers, so they look at the latest values.
+  const latestValues = useRef(values);
+  useEffect(() => {
+    latestValues.current = values;
+  });
+  const autosave = useAutosave<NoteEditorValues>({
+    initial: initialValues,
+    read: () => {
+      const v = latestValues.current;
+      return v.title.trim() && v.subjectId && v.date ? v : null;
+    },
+    isEqual: (a, b) =>
+      a.title === b.title && a.subjectId === b.subjectId && a.sessionId === b.sessionId && a.date === b.date && a.contentMarkdown === b.contentMarkdown,
+    save: (next, { final, previous }) => {
+      const changes: Partial<NoteEditorValues> = {};
+      if (next.title !== previous.title) changes.title = next.title;
+      if (next.subjectId !== previous.subjectId) changes.subjectId = next.subjectId;
+      if (next.sessionId !== previous.sessionId) changes.sessionId = next.sessionId;
+      if (next.date !== previous.date) changes.date = next.date;
+      // When closing, the text goes along so the server can tidy up pictures it no longer uses.
+      if (next.contentMarkdown !== previous.contentMarkdown || final) changes.contentMarkdown = next.contentMarkdown;
+      return onAutosave ? onAutosave(changes, { final }) : Promise.resolve();
+    },
+  });
+  const [closing, setClosing] = useState(false);
+  async function finish() {
+    if (closing) return;
+    setClosing(true);
+    const saved = await autosave.flush(true);
+    setClosing(false);
+    if (saved) onDone?.();
+  }
+  // One change to the fields: shown at once, and saved after a moment (sooner for a pick from a list).
+  function change(update: (v: NoteEditorValues) => NoteEditorValues, quick = false) {
+    setValues(update);
+    if (live) autosave.notify(quick ? 250 : undefined);
+  }
+
+  // Editing inside a page (closeOnBack): the system Back leaves the editor. Live saving saves and
+  // closes; creating a note asks first when there are unsaved changes.
+  useCloseOnBack(Boolean(closeOnBack && (live || onCancel)), () => {
+    if (live) {
+      void finish();
+      return false;
+    }
     if (!dirty) return void onCancel?.();
     setConfirmDiscard(true);
     return false;
@@ -80,7 +134,7 @@ export function NoteEditor({ heading, initialValues, onSubmit, onCancel, isSubmi
     try {
       const attachment = await onUploadImage(file);
       const block = serializeFigure({ ...emptyFigure(), image: attachment.id });
-      setValues((v) => {
+      change((v) => {
         const at = Math.min(caretRef.current ?? v.contentMarkdown.length, v.contentMarkdown.length);
         const before = v.contentMarkdown.slice(0, at);
         const after = v.contentMarkdown.slice(at);
@@ -96,32 +150,44 @@ export function NoteEditor({ heading, initialValues, onSubmit, onCancel, isSubmi
   }
 
   const canSubmit = values.title.trim().length > 0 && values.subjectId && values.date;
-  const missing = !values.title.trim() ? "Add a title to save." : !values.subjectId ? "Choose a subject to save." : null;
+  const missing = !values.title.trim() ? "Add a title to save." : !values.subjectId ? "Choose a subject to save." : !values.date ? "Choose a date to save." : null;
 
   return (
     <form
       onSubmit={(e) => {
         e.preventDefault();
-        if (canSubmit) onSubmit(values);
+        if (live) void finish();
+        else if (canSubmit) onSubmit?.(values);
       }}
     >
       <div className="sticky top-0 z-20 -mx-5 -mt-6 mb-8 flex items-center gap-3 border-b border-rule bg-canvas px-5 py-3 sm:-mx-8 sm:px-8 lg:-mx-12 lg:-mt-11 lg:px-12">
         <p className="min-w-0 flex-1 truncate text-sm font-medium text-fg-muted">{heading}</p>
-        {error ? (
-          <p role="alert" className="hidden truncate text-[0.8125rem] text-bad sm:block">
-            {error}
-          </p>
+        {live ? (
+          <>
+            <SaveStatus status={autosave.status} blockedHint={missing ?? undefined} onRetry={() => void autosave.flush()} className="shrink-0" />
+            <Button type="submit" size="sm" disabled={closing}>
+              {closing ? "Saving..." : "Done"}
+            </Button>
+          </>
         ) : (
-          missing && <p className="hidden text-[0.8125rem] text-fg-faint md:block">{missing}</p>
+          <>
+            {error ? (
+              <p role="alert" className="hidden truncate text-[0.8125rem] text-bad sm:block">
+                {error}
+              </p>
+            ) : (
+              missing && <p className="hidden text-[0.8125rem] text-fg-faint md:block">{missing}</p>
+            )}
+            {onCancel && (
+              <Button type="button" variant="ghost" size="sm" onClick={onCancel} disabled={isSubmitting}>
+                Cancel
+              </Button>
+            )}
+            <Button type="submit" size="sm" disabled={!canSubmit || isSubmitting}>
+              {isSubmitting ? "Saving..." : submitLabel}
+            </Button>
+          </>
         )}
-        {onCancel && (
-          <Button type="button" variant="ghost" size="sm" onClick={onCancel} disabled={isSubmitting}>
-            Cancel
-          </Button>
-        )}
-        <Button type="submit" size="sm" disabled={!canSubmit || isSubmitting}>
-          {isSubmitting ? "Saving..." : submitLabel}
-        </Button>
       </div>
       {error && (
         <p role="alert" className="-mt-4 mb-6 text-sm text-bad sm:hidden">
@@ -139,14 +205,14 @@ export function NoteEditor({ heading, initialValues, onSubmit, onCancel, isSubmi
           placeholder="Untitled note"
           value={values.title}
           ref={titleRef}
-          onChange={(e) => setValues((v) => ({ ...v, title: e.target.value.replace(/\n/g, " ") }))}
+          onChange={(e) => change((v) => ({ ...v, title: e.target.value.replace(/\n/g, " ") }))}
           required
           className="material-title block w-full resize-none overflow-hidden bg-transparent placeholder:text-fg-faint/70 focus:outline-none"
         />
 
         <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-3">
           <Field label="Subject">
-            <Select value={values.subjectId || undefined} onValueChange={(subjectId) => setValues((v) => ({ ...v, subjectId, sessionId: null }))}>
+            <Select value={values.subjectId || undefined} onValueChange={(subjectId) => change((v) => ({ ...v, subjectId, sessionId: null }), true)}>
               <SelectTrigger aria-label="Subject">
                 <SelectValue placeholder="Choose a subject" />
               </SelectTrigger>
@@ -161,13 +227,13 @@ export function NoteEditor({ heading, initialValues, onSubmit, onCancel, isSubmi
           </Field>
 
           <Field label="Date" htmlFor="note-date">
-            <Input id="note-date" type="date" value={values.date} onChange={(e) => setValues((v) => ({ ...v, date: e.target.value }))} required />
+            <Input id="note-date" type="date" value={values.date} onChange={(e) => change((v) => ({ ...v, date: e.target.value }), true)} required />
           </Field>
 
           <Field label="Class session">
             <Select
               value={values.sessionId || "none"}
-              onValueChange={(sessionId) => setValues((v) => ({ ...v, sessionId: sessionId === "none" ? null : sessionId }))}
+              onValueChange={(sessionId) => change((v) => ({ ...v, sessionId: sessionId === "none" ? null : sessionId }), true)}
               disabled={!values.subjectId}
             >
               <SelectTrigger aria-label="Class session">
@@ -247,7 +313,7 @@ export function NoteEditor({ heading, initialValues, onSubmit, onCancel, isSubmi
               aria-label="Note content (Markdown)"
               placeholder="## Heading&#10;&#10;Your notes in Markdown..."
               value={values.contentMarkdown}
-              onChange={(e) => setValues((v) => ({ ...v, contentMarkdown: e.target.value }))}
+              onChange={(e) => change((v) => ({ ...v, contentMarkdown: e.target.value }))}
               spellCheck
               className="min-h-[60vh] w-full resize-y rounded-md border border-rule-strong bg-panel px-4 py-3.5 font-mono text-[0.8125rem] leading-[1.7] text-fg transition-colors placeholder:text-fg-faint hover:border-fg-faint/60 focus-visible:border-accent focus-visible:outline-none"
             />

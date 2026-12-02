@@ -1,4 +1,5 @@
 import { BookOpenText, ChevronDown, ClipboardPen, Eye, MessagesSquare, Pencil, Trash2, Type, Wand2 } from "lucide-react";
+import { useQueryClient } from "@tanstack/react-query";
 import { lazy, Suspense, useEffect, useState } from "react";
 import { Link, Navigate, useNavigate, useParams } from "react-router-dom";
 import { getErrorMessage } from "@/api/client";
@@ -9,8 +10,9 @@ import { AttachmentList } from "@/components/notes/AttachmentList";
 import { NoteAssetsProvider } from "@/components/notes/figure/NoteAssets";
 import { NoteStatsSection } from "@/components/stats/EntityStats";
 import { MarkdownRenderer } from "@/components/notes/MarkdownRenderer";
-import { NoteEditor, type NoteEditorValues } from "@/components/notes/NoteEditor";
+import { NoteEditor } from "@/components/notes/NoteEditor";
 import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
+import { usePressMenu } from "@/components/shared/PressMenu";
 import { InlineError } from "@/components/shared/EmptyState";
 import { SubjectLabel } from "@/components/shared/SubjectSwatch";
 import { Button } from "@/components/ui/button";
@@ -23,7 +25,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Skeleton, SkeletonLines } from "@/components/ui/skeleton";
 import { useAiPanel } from "@/hooks/useAiPanel";
-import { useDeleteNote, useNote, useUpdateNote, useUploadAttachment } from "@/hooks/useNotes";
+import { useAutosaveNote, useDeleteNote, useNote, useUpdateNote, useUploadAttachment } from "@/hooks/useNotes";
 import { useSubject } from "@/hooks/useSubjects";
 import { findAdditions, findAlterations, removeAddition, resolveAlteration, resolveAllAlterations } from "@/lib/aiMarkup";
 import { formatDateLong } from "@/lib/date";
@@ -50,6 +52,13 @@ function NotePageSkeleton() {
   );
 }
 
+// Where a right click or a long press opens the note's edit menu: blank space, not text, a
+// figure or anything that has an action of its own (a long press on text selects it).
+const NOT_BLANK = "p, li, h1, h2, h3, h4, h5, h6, pre, code, blockquote, table, a, button, input, textarea, select, label, summary, img, svg, figure, .katex, [contenteditable], [role=menu], [role=dialog], [data-no-press-menu]";
+function isBlankSpace(target: EventTarget | null): boolean {
+  return target instanceof Element && !target.closest(NOT_BLANK);
+}
+
 export function NotePage() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
@@ -58,6 +67,8 @@ export function NotePage() {
   const updateNote = useUpdateNote();
   const deleteNote = useDeleteNote();
   const uploadAttachment = useUploadAttachment();
+  const autosaveNote = useAutosaveNote(id);
+  const queryClient = useQueryClient();
   const { setActiveNote, toolMode, setToolMode, isOpen: panelOpen, notesRevealed, toggleNotesRevealed, open: openAiPanel } = useAiPanel();
 
   const [isEditing, setIsEditing] = useState(false);
@@ -65,8 +76,39 @@ export function NotePage() {
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [rewriteOpen, setRewriteOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  // What you were saving when a save failed: the editor reopens with it, so nothing is lost.
-  const [unsaved, setUnsaved] = useState<{ values?: NoteEditorValues; markdown?: string } | null>(null);
+
+  // Right click or long press on blank space: the same actions as the Edit menu, minus Delete.
+  const hasPendingCorrections = note ? findAlterations(note.contentMarkdown).length > 0 : false;
+  const { menu: blankSpaceMenu, bind: bindBlankSpaceMenu } = usePressMenu(
+    [
+      { label: "Edit Markdown and details", icon: <Pencil />, onSelect: () => setIsEditing(true) },
+      {
+        label: hasPendingCorrections ? "Format visually (resolve AI corrections first)" : "Format visually",
+        icon: <Type />,
+        disabled: hasPendingCorrections,
+        onSelect: () => setIsRichEditing(true),
+      },
+      { label: "Rewrite with AI", icon: <Wand2 />, onSelect: () => setRewriteOpen(true) },
+      { label: "Make a test from it", icon: <ClipboardPen />, onSelect: () => navigate(`/tests/new?noteIds=${id}`) },
+    ],
+    { accept: isBlankSpace }
+  );
+  const editingMode = isEditing || isRichEditing;
+  const hasNote = Boolean(note);
+  useEffect(() => {
+    // The page scrolls inside <main>, so blank space includes the margins and what is below the note.
+    const main = document.getElementById("main");
+    if (!main || !hasNote || editingMode) return;
+    return bindBlankSpaceMenu(main);
+  }, [bindBlankSpaceMenu, hasNote, editingMode]);
+
+  // An editor closed: everything it typed has been saved; load the note afresh once, so the page
+  // matches the server (its files, and the housekeeping done as the editor closed).
+  function closeEditor() {
+    setIsEditing(false);
+    setIsRichEditing(false);
+    void queryClient.invalidateQueries({ queryKey: ["notes"] });
+  }
 
   // Registers this note as the AI panel's active context (quick actions + chat become
   // scoped to it) for as long as this page is mounted.
@@ -82,42 +124,18 @@ export function NotePage() {
     return <Navigate to="/notes" replace />;
   }
 
-  // Saving shows the changed note at once (the cache is updated before the server answers).
-  // If the server refuses, the note goes back and the editor reopens with your changes.
-  function handleUpdate(values: NoteEditorValues) {
-    setError(null);
-    setUnsaved(null);
-    setIsEditing(false);
-    updateNote.mutate(
-      { id: note!.id, input: values },
-      {
-        onError: (err) => {
-          setError(getErrorMessage(err, "Could not save changes"));
-          setUnsaved({ values });
-          setIsEditing(true);
-        },
-      }
-    );
-  }
-
   function handleDelete() {
     deleteNote.mutate(note!.id);
     navigate(note!.subjectId ? `/subjects/${note!.subjectId}` : "/notes");
   }
 
-  function saveContent(nextContent: string, fromFormatting = false) {
+  // Saving shows the changed note at once (the cache is updated before the server answers);
+  // if the server refuses, the note goes back and the message says so.
+  function saveContent(nextContent: string) {
     setError(null);
     updateNote.mutate(
       { id: note!.id, input: { contentMarkdown: nextContent } },
-      {
-        onError: (err) => {
-          setError(getErrorMessage(err, "Could not save changes"));
-          if (fromFormatting) {
-            setUnsaved({ markdown: nextContent });
-            setIsRichEditing(true);
-          }
-        },
-      }
+      { onError: (err) => setError(getErrorMessage(err, "Could not save changes")) }
     );
   }
 
@@ -133,8 +151,6 @@ export function NotePage() {
 
   const alterations = findAlterations(note.contentMarkdown);
   const additions = findAdditions(note.contentMarkdown);
-  // Only unresolved corrections block visual formatting; AI-added passages are kept as marked text.
-  const hasPendingCorrections = alterations.length > 0;
   const notesHiddenForQuiz = panelOpen && toolMode === "quiz" && !notesRevealed;
 
   if (isEditing) {
@@ -143,24 +159,16 @@ export function NotePage() {
       <Page width="wide">
         <NoteEditor
           heading="Editing note"
-          initialValues={
-            unsaved?.values ?? {
-              title: note.title,
-              subjectId: note.subjectId ?? "",
-              sessionId: note.sessionId,
-              date: note.date,
-              contentMarkdown: note.contentMarkdown,
-            }
-          }
-          onSubmit={handleUpdate}
-          onCancel={() => {
-            setUnsaved(null);
-            setIsEditing(false);
+          initialValues={{
+            title: note.title,
+            subjectId: note.subjectId ?? "",
+            sessionId: note.sessionId,
+            date: note.date,
+            contentMarkdown: note.contentMarkdown,
           }}
+          onAutosave={(changes, { final }) => autosaveNote(changes, { prune: final })}
+          onDone={closeEditor}
           closeOnBack
-          isSubmitting={false}
-          submitLabel="Save changes"
-          error={error}
           onUploadImage={uploadFigureImage}
         />
       </Page>
@@ -173,19 +181,11 @@ export function NotePage() {
       <Page width="wide">
         <Suspense fallback={<SkeletonLines lines={6} className="max-w-[46rem]" />}>
           <RichNoteEditor
-            content={unsaved?.markdown ?? note.contentMarkdown}
+            content={note.contentMarkdown}
             attachments={note.attachments}
             onUploadImage={uploadFigureImage}
-            isSaving={false}
-            onSave={(markdown) => {
-              setUnsaved(null);
-              saveContent(markdown, true);
-              setIsRichEditing(false);
-            }}
-            onCancel={() => {
-              setUnsaved(null);
-              setIsRichEditing(false);
-            }}
+            onAutosave={(markdown, { final }) => autosaveNote({ contentMarkdown: markdown }, { prune: final })}
+            onDone={closeEditor}
           />
         </Suspense>
       </Page>
@@ -194,6 +194,7 @@ export function NotePage() {
 
   return (
     <NoteAssetsProvider attachments={note.attachments}>
+    {blankSpaceMenu}
     <Page width="reading">
       <header className="mb-10">
         <h1 className="material-title">{note.title}</h1>

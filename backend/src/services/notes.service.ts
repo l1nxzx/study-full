@@ -69,14 +69,19 @@ export function createNote(userId: string, input: CreateNoteInput) {
   });
 }
 
-export function updateNote(userId: string, id: string, input: UpdateNoteInput) {
+// `lean` is for the editors' live saving, which sends a save every few seconds while you type:
+// it answers with what was stored instead of re-reading the note with its files (and signing
+// their links) each time. Removing pictures the text no longer uses is housekeeping that a
+// normal save does and a lean one does only when asked (`prune`, sent when an editor closes).
+export function updateNote(userId: string, id: string, input: UpdateNoteInput, options: { lean?: boolean; prune?: boolean } = {}) {
   return notesCache.afterWrite(userId, async () => {
     await getNoteRaw(userId, id);
     await collection.doc(id).update({ ...input, updatedAt: FieldValue.serverTimestamp() });
-    if (input.contentMarkdown !== undefined) {
+    if (input.contentMarkdown !== undefined && (options.prune ?? !options.lean)) {
       // Housekeeping: a failure here must not fail the save.
       await pruneUnusedFigureImages(id, input.contentMarkdown).catch((err) => console.error("Could not remove unused pictures:", err));
     }
+    if (options.lean) return { id, ...input };
     return getNoteWithAttachments(userId, id);
   });
 }

@@ -41,11 +41,15 @@ function FigureNodeView({ node, updateAttributes, deleteNode, selected }: ReactN
   // The width while the corner is being dragged; the note changes once, when it is let go.
   const [dragWidth, setDragWidth] = useState<number | null>(null);
   const panelRef = useRef<HTMLDivElement>(null);
+  const abortResize = useRef<(() => void) | null>(null);
   const panelId = useId().replace(/[^A-Za-z0-9]/g, "");
 
   // A full-width figure made narrower becomes a centred one.
   const shown: FigureSpec =
     dragWidth === null ? spec : { ...spec, width: dragWidth, align: spec.align === "full" && dragWidth < 100 ? "center" : spec.align };
+
+  // A drag in progress ends if the figure is removed.
+  useEffect(() => () => abortResize.current?.(), []);
 
   useEffect(() => {
     if (!styleOpen) return;
@@ -71,34 +75,73 @@ function FigureNodeView({ node, updateAttributes, deleteNode, selected }: ReactN
   // Dragging the corner changes the width (a share of the text column). The handle is on the
   // side the figure grows towards: the left corner of a right-floated figure, the right one
   // otherwise. A centred figure grows on both sides, so it follows the pointer at half the pace.
+  //
+  // The drag listens on the window and ends in every way it can end: the button is released
+  // (anywhere, even outside the window), the pointer is cancelled, the window loses focus, or the
+  // component goes away. A move with the button no longer held ends it too, so a release that the
+  // browser never reported can't leave the figure following the mouse. Escape puts the width back.
   function startResize(e: ReactPointerEvent<HTMLDivElement>) {
     if (e.button !== 0) return;
     e.preventDefault();
     e.stopPropagation();
     const handle = e.currentTarget;
-    const column = handle.closest(".study-figure")?.parentElement;
-    const columnWidth = column?.clientWidth ?? 0;
+    const columnWidth = handle.closest(".study-figure")?.parentElement?.clientWidth ?? 0;
     if (columnWidth < 1) return;
-    const startX = e.clientX;
+
+    abortResize.current?.();
+    const { pointerId, clientX: startX } = e;
     const startWidth = spec.width;
     const direction = spec.align === "right" ? -1 : spec.align === "center" ? 2 : 1;
+    const becomesCentred = spec.align === "full";
+    const controller = new AbortController();
+    const { signal } = controller;
     let latest = startWidth;
-    handle.setPointerCapture(e.pointerId);
+    let frame = 0;
 
-    const move = (ev: PointerEvent) => {
-      latest = clampWidth(startWidth + (direction * (ev.clientX - startX) * 100) / columnWidth);
-      setDragWidth(latest);
-    };
-    const finish = () => {
-      handle.removeEventListener("pointermove", move);
-      handle.removeEventListener("pointerup", finish);
-      handle.removeEventListener("pointercancel", finish);
+    const body = document.body;
+    const previous = { cursor: body.style.cursor, userSelect: body.style.userSelect };
+    body.style.cursor = spec.align === "right" ? "nesw-resize" : "nwse-resize";
+    body.style.userSelect = "none";
+    try {
+      handle.setPointerCapture(pointerId);
+    } catch {
+      // The pointer is already gone; the window listeners still end the drag.
+    }
+
+    const end = (commit: boolean) => {
+      controller.abort();
+      cancelAnimationFrame(frame);
+      abortResize.current = null;
+      body.style.cursor = previous.cursor;
+      body.style.userSelect = previous.userSelect;
       setDragWidth(null);
-      if (latest !== startWidth) updateAttributes(spec.align === "full" && latest < 100 ? { width: latest, align: "center" } : { width: latest });
+      if (commit && latest !== startWidth) updateAttributes(becomesCentred && latest < 100 ? { width: latest, align: "center" } : { width: latest });
     };
-    handle.addEventListener("pointermove", move);
-    handle.addEventListener("pointerup", finish);
-    handle.addEventListener("pointercancel", finish);
+    abortResize.current = () => end(false);
+
+    window.addEventListener(
+      "pointermove",
+      (ev) => {
+        if (ev.pointerId !== pointerId) return;
+        if (ev.pointerType === "mouse" && (ev.buttons & 1) === 0) return end(true);
+        latest = clampWidth(startWidth + (direction * (ev.clientX - startX) * 100) / columnWidth);
+        if (!frame) {
+          frame = requestAnimationFrame(() => {
+            frame = 0;
+            setDragWidth(latest);
+          });
+        }
+      },
+      { signal }
+    );
+    window.addEventListener("pointerup", (ev) => ev.pointerId === pointerId && end(true), { signal });
+    window.addEventListener("pointercancel", (ev) => ev.pointerId === pointerId && end(true), { signal });
+    window.addEventListener("blur", () => end(true), { signal });
+    window.addEventListener("keydown", (ev) => ev.key === "Escape" && end(false), { signal });
+    // The figure itself can be dragged elsewhere; while resizing, that must not start.
+    document.addEventListener("dragstart", (ev) => ev.preventDefault(), { capture: true, signal });
+    document.addEventListener("selectstart", (ev) => ev.preventDefault(), { capture: true, signal });
+    setDragWidth(startWidth);
   }
 
   const reveal = "opacity-0 focus-within:opacity-100 group-hover:opacity-100 group-data-[selected]:opacity-100";

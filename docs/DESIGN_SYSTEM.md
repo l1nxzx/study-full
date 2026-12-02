@@ -162,11 +162,15 @@ removing AI-added text, deleting a note, editing or deleting a task, renaming or
 and preferences. The cached data is changed at once and put back if the server refuses; a failed note
 save reopens the editor with your text. Creating things still waits, since it needs the server's id.
 
+## Live saving in the note editors
+
+The editors have no Save and no Cancel. The pinned bar at the top shows the note's state in a few quiet words ("Saving...", "Saved", "Not saved yet. Trying again." with a Retry link, or what is missing, like "Add a title to save.") and a **Done** button that closes the editor once everything is stored. Undo is the editor's own. The same status text appears in both editors.
+
 ## Press menus and the sidebar
 
 Actions that shouldn't sit on screen as buttons (easy to hit by accident) open from a right-click or a
 long press, at the pointer (`usePressMenu` in `components/shared/PressMenu.tsx`): removing AI-added text,
-and pinning or reordering subjects. The sidebar shows pinned subjects first, in the chosen order, then
+pinning or reordering subjects, and, on a note, the edit actions (right click or long press on blank space: Edit Markdown and details, Format visually, Rewrite with AI, Make a test from it; not on text, so a long press there still selects). The sidebar shows pinned subjects first, in the chosen order, then
 the rest; only the first few (Settings > Sidebar, default 6) show before "Show more", and the open
 subject always shows. Both are account preferences.
 
@@ -198,7 +202,7 @@ actions clear at once. Every admin action is written to the audit log.
 Anything that covers the page closes with the system Back button (phones' back gesture included)
 instead of navigating the page underneath: the assistant when it overlays the page (below 1280px),
 its list of past chats, dialogs, menus, select lists, search, the phone menu, and the note editing
-modes (which ask before discarding unsaved changes). Use `useCloseOnBack` from `src/lib/closeOnBack.ts`
+modes (a note being edited saves and closes; creating a note asks before discarding). Use `useCloseOnBack` from `src/lib/closeOnBack.ts`
 for any new overlay; `Dialog`, `DropdownMenu` and `Select` from `components/ui` already do.
 
 ## Motion and states

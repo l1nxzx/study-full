@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
+import { useCallback } from "react";
 import * as notesApi from "@/api/notes";
 import type { NoteInput } from "@/api/notes";
 import { getErrorMessage } from "@/api/client";
@@ -68,6 +69,23 @@ export function useUpdateNote() {
     },
     onSettled: () => queryClient.invalidateQueries({ queryKey: ["notes"] }),
   });
+}
+
+// Live saving from the note editors. The page shows the note as it is being edited (the cache is
+// updated first, and any load of the note that is still on its way is dropped so it can't bring
+// back older text), then the change goes to the server. A failure is not rolled back: the editor
+// holds the text, keeps it, and tries again.
+export function useAutosaveNote(noteId: string | undefined) {
+  const queryClient = useQueryClient();
+  return useCallback(
+    async (input: Partial<NoteInput>, options: { prune?: boolean } = {}) => {
+      if (!noteId) return;
+      await queryClient.cancelQueries({ queryKey: ["notes"] });
+      patchNotes(queryClient, noteId, (note) => ({ ...note, ...input, updatedAt: new Date().toISOString() }));
+      await notesApi.autosaveNote(noteId, input, options);
+    },
+    [noteId, queryClient]
+  );
 }
 
 // Optimistic: the note disappears at once; if deleting fails it comes back with a message.
