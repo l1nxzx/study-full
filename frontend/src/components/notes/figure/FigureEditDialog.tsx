@@ -14,8 +14,12 @@ import {
   MAX_FIGURE_WIDTH,
   MAX_LABELS,
   MAX_LABEL_LENGTH,
-  MAX_SVG_LENGTH,
   MIN_FIGURE_WIDTH,
+  hasFigureSettings,
+  parseFigure,
+  serializeFigure,
+  serializeFigureBody,
+  unfence,
   type FigureAlign,
   type FigureLabel,
   type FigureSpec,
@@ -68,7 +72,12 @@ export function FigureEditDialog({ open, onOpenChange, initial, mode, onSave }: 
   const [draft, setDraft] = useState<FigureSpec>(() => cloneSpec(initial));
   const [placing, setPlacing] = useState<number | "new" | null>(null);
   const [focusLabel, setFocusLabel] = useState<number | null>(null);
-  const [copied, setCopied] = useState(false);
+  const [copied, setCopied] = useState<"prompt" | "code" | null>(null);
+  // The code box shows the figure's whole text, always in step with the controls above. While you
+  // type in it, it shows what you typed (which may not be valid yet) and changes the figure as far as it can.
+  const [codeFocused, setCodeFocused] = useState(false);
+  const [codeDraft, setCodeDraft] = useState("");
+  const [codeError, setCodeError] = useState<string | null>(null);
   const labelInputs = useRef<(HTMLInputElement | null)[]>([]);
 
   useEffect(() => {
@@ -76,7 +85,9 @@ export function FigureEditDialog({ open, onOpenChange, initial, mode, onSave }: 
     setDraft(cloneSpec(initial));
     setPlacing(null);
     setFocusLabel(null);
-    setCopied(false);
+    setCopied(null);
+    setCodeFocused(false);
+    setCodeError(null);
     // Opening starts from the figure as it is now.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
@@ -136,13 +147,29 @@ export function FigureEditDialog({ open, onOpenChange, initial, mode, onSave }: 
     setPlacing(null);
   }
 
-  async function copyPrompt() {
+  const canonicalCode = useMemo(() => serializeFigureBody(draft), [draft]);
+
+  // Code typed or pasted: a whole figure (settings, labels and drawing, with or without the
+  // ```figure fences) replaces everything; a drawing alone replaces just the drawing.
+  function applyCode(text: string) {
+    setCodeDraft(text);
+    const body = unfence(text);
+    if (!body.trim()) return setCodeError(null);
+    const parsed = parseFigure(body);
+    if (!parsed) return setCodeError("Not a figure yet: it needs an <svg> with a viewBox, or an image: line.");
+    setCodeError(null);
+    setPlacing(null);
+    if (hasFigureSettings(body)) setDraft((d) => ({ ...parsed, ...(d.noTest ? { noTest: true } : {}) }));
+    else setDraft((d) => ({ ...d, svg: parsed.svg, image: null }));
+  }
+
+  async function copy(what: "prompt" | "code") {
     try {
-      await navigator.clipboard.writeText(buildFigurePrompt());
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
+      await navigator.clipboard.writeText(what === "prompt" ? buildFigurePrompt() : serializeFigure({ ...draft, svg: draft.image ? "" : draft.svg.trim() }));
+      setCopied(what);
+      setTimeout(() => setCopied(null), 2000);
     } catch {
-      setCopied(false);
+      setCopied(null);
     }
   }
 
@@ -181,7 +208,7 @@ export function FigureEditDialog({ open, onOpenChange, initial, mode, onSave }: 
             </figure>
           ) : (
             <p className="py-8 text-center text-sm text-fg-faint">
-              {draft.svg.trim() ? "That code can't be drawn. It needs one <svg> with a viewBox." : "Paste the SVG code below to see the drawing."}
+              {draft.svg.trim() ? "That code can't be drawn. It needs one <svg> with a viewBox." : "Paste the figure code below to see the drawing."}
             </p>
           )}
           {placing !== null && (
@@ -298,27 +325,46 @@ export function FigureEditDialog({ open, onOpenChange, initial, mode, onSave }: 
           </div>
         )}
 
-        {!isImage && (
-          <div className="space-y-1.5">
-            <div className="flex items-center justify-between gap-2">
-              <label htmlFor="figure-svg" className="text-[0.8125rem] font-medium text-fg-muted">
-                SVG code
-              </label>
-              <Button type="button" variant="ghost" size="sm" className="-mr-2.5" onClick={copyPrompt}>
-                {copied ? <Check /> : <ClipboardCopy />} {copied ? "Copied" : "Copy prompt for ChatGPT or Claude"}
+        <div className="space-y-1.5">
+          <div className="flex flex-wrap items-center justify-between gap-x-2">
+            <label htmlFor="figure-code" className="text-[0.8125rem] font-medium text-fg-muted">
+              Figure code
+            </label>
+            <div className="-mr-2.5 flex flex-wrap items-center">
+              <Button type="button" variant="ghost" size="sm" onClick={() => void copy("code")}>
+                {copied === "code" ? <Check /> : <ClipboardCopy />} {copied === "code" ? "Copied" : "Copy code"}
+              </Button>
+              <Button type="button" variant="ghost" size="sm" onClick={() => void copy("prompt")}>
+                {copied === "prompt" ? <Check /> : <ClipboardCopy />} {copied === "prompt" ? "Copied" : "Copy prompt for ChatGPT or Claude"}
               </Button>
             </div>
-            <Textarea
-              id="figure-svg"
-              value={draft.svg}
-              maxLength={MAX_SVG_LENGTH}
-              onChange={(e) => update({ svg: e.target.value })}
-              spellCheck={false}
-              placeholder={'<svg viewBox="0 0 200 160"> ... </svg>'}
-              className="min-h-32 max-h-60 resize-y font-mono text-[0.75rem] leading-[1.55]"
-            />
           </div>
-        )}
+          <Textarea
+            id="figure-code"
+            value={codeFocused ? codeDraft : canonicalCode}
+            onFocus={() => {
+              setCodeDraft(canonicalCode);
+              setCodeError(null);
+              setCodeFocused(true);
+            }}
+            onBlur={() => setCodeFocused(false)}
+            onChange={(e) => applyCode(e.target.value)}
+            spellCheck={false}
+            aria-invalid={codeError ? true : undefined}
+            placeholder={"align: right\nwidth: 45%\ncaption: ...\nName of a part -> 100,80\n<svg viewBox=\"0 0 200 160\"> ... </svg>"}
+            className="min-h-40 max-h-72 resize-y font-mono text-[0.75rem] leading-[1.55]"
+          />
+          {codeError ? (
+            <p role="alert" className="text-meta text-bad">
+              {codeError}
+            </p>
+          ) : (
+            <p className="text-meta text-fg-faint">
+              The whole figure in one piece: settings, labels and drawing. Paste a complete block from ChatGPT or Claude to replace everything, or just an
+              &lt;svg&gt; to replace only the drawing.
+            </p>
+          )}
+        </div>
 
         <DialogFooter>
           <Button type="button" variant="ghost" onClick={() => onOpenChange(false)}>

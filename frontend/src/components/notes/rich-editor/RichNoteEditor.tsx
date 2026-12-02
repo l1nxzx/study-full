@@ -10,7 +10,7 @@ import { Button } from "@/components/ui/button";
 import { useAutosave } from "@/hooks/useAutosave";
 import { usePauseRefresh } from "@/hooks/usePauseRefresh";
 import { useCloseOnBack } from "@/lib/closeOnBack";
-import { emptyFigure } from "@/lib/figure/spec";
+import { emptyFigure, FIGURE_BLOCK_PATTERN } from "@/lib/figure/spec";
 import { buildRichEditorExtensions } from "@/lib/richEditor/extensions";
 import { markdownToTiptap } from "@/lib/richEditor/markdownToTiptap";
 import { tiptapToMarkdown } from "@/lib/richEditor/tiptapToMarkdown";
@@ -98,6 +98,13 @@ function RichNoteEditor({ content, onAutosave, onDone, attachments = [], onUploa
       },
       // A picture pasted or dropped into the text becomes a figure.
       handlePaste: (_view, event) => {
+        // Text with a ```figure block in it (as ChatGPT or Claude write it) pastes as the figure, not as code text.
+        const text = event.clipboardData?.getData("text/plain") ?? "";
+        if (text && new RegExp(FIGURE_BLOCK_PATTERN.source, "im").test(text) && editorRef.current) {
+          event.preventDefault();
+          editorRef.current.chain().focus().insertContent(markdownToTiptap(text).content ?? []).run();
+          return true;
+        }
         const files = Array.from(event.clipboardData?.files ?? []).filter((f) => f.type.startsWith("image/"));
         if (files.length === 0 || !onUploadImage) return false;
         event.preventDefault();
