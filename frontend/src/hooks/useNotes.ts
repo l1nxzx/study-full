@@ -95,7 +95,8 @@ export function useDeleteNote() {
 export function useUploadAttachment() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: ({ noteId, file }: { noteId: string; file: File }) => notesApi.uploadAttachment(noteId, file),
+    mutationFn: ({ noteId, file, purpose }: { noteId: string; file: File; purpose?: "source" | "figure" }) =>
+      notesApi.uploadAttachment(noteId, file, purpose),
     onSuccess: (_data, variables) => queryClient.invalidateQueries({ queryKey: ["notes", variables.noteId] }),
   });
 }

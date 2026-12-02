@@ -15,7 +15,9 @@ function formatFileSize(bytes: number): string {
 }
 
 // The original photos or PDFs a note was transcribed from - kept next to it for reference.
-export function AttachmentList({ noteId, attachments }: { noteId: string; attachments: Attachment[] }) {
+export function AttachmentList({ noteId, attachments: all }: { noteId: string; attachments: Attachment[] }) {
+  // Pictures placed in the note's text are managed in the editor, not listed here.
+  const attachments = all.filter((a) => a.purpose !== "figure");
   const fileInputRef = useRef<HTMLInputElement>(null);
   const uploadAttachment = useUploadAttachment();
   const deleteAttachment = useDeleteAttachment();

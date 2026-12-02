@@ -13,6 +13,7 @@ import {
   type AiAddition,
   type AiHighlight,
 } from "@/lib/aiMarkup";
+import { parseFigure } from "@/lib/figure/spec";
 import { CALLOUT_PATTERN, CALLOUT_TYPES } from "@/lib/remarkCallouts";
 import { MARK_PATTERN } from "@/lib/remarkHighlightMark";
 
@@ -115,7 +116,10 @@ function convertBlock(node: Content, highlights: AiHighlight[]): TiptapNode[] {
     }
     case "thematicBreak":
       return [{ type: "horizontalRule" }];
-    case "code":
+    case "code": {
+      // A ```figure block becomes a figure node; one that holds no drawing or picture stays code.
+      const figure = node.lang === "figure" ? parseFigure(node.value) : null;
+      if (figure) return [{ type: "figure", attrs: { ...figure, noTest: insideNoTest } }];
       return [
         {
           type: "codeBlock",
@@ -123,6 +127,7 @@ function convertBlock(node: Content, highlights: AiHighlight[]): TiptapNode[] {
           ...(node.value ? { content: [{ type: "text", text: node.value }] } : {}),
         },
       ];
+    }
     case "blockquote": {
       const variant = detectCalloutVariant(node);
       if (variant) {

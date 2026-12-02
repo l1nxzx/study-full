@@ -1,4 +1,5 @@
 import { db } from "../config/firebase";
+import { describeFigures } from "../utils/figures";
 
 export type SearchResultType = "subject" | "note" | "class_session" | "task";
 
@@ -39,14 +40,16 @@ export async function search(userId: string, rawQuery: string): Promise<SearchRe
   for (const doc of notesSnap.docs) {
     const data = doc.data();
     const titleMatch = data.title?.toLowerCase().includes(q);
-    const contentMatch = data.contentMarkdown?.toLowerCase().includes(q);
+    // A figure is searched by its caption and the names of its labelled parts, not by its code.
+    const text: string = describeFigures(data.contentMarkdown ?? "");
+    const contentMatch = text.toLowerCase().includes(q);
     if (titleMatch || contentMatch) {
       results.push({
         type: "note",
         id: doc.id,
         title: data.title,
         subtitle: subjectNameById.get(data.subjectId),
-        snippet: contentMatch ? extractSnippet(data.contentMarkdown, q) : undefined,
+        snippet: contentMatch ? extractSnippet(text, q) : undefined,
       });
     }
   }

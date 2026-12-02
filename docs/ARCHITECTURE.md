@@ -52,7 +52,19 @@ All errors use one JSON shape, `{ error: { code, message, details? } }`: `AppErr
 
 ### Files
 
-Note attachments (`POST /api/notes/:id/attachments`, max 5 files, 20 MB each; JPEG, PNG, WebP, HEIC/HEIF, PDF) go through multer in memory. Images are rotated, resized (max 2000 px) and re-encoded with `sharp`; PDFs are stored as-is. Stored in Cloud Storage; signed URLs are regenerated on every read.
+Note attachments (`POST /api/notes/:id/attachments`, max 5 files, 20 MB each; JPEG, PNG, WebP, HEIC/HEIF, PDF) go through multer in memory. Images are rotated, resized (max 2000 px) and re-encoded with `sharp`; PDFs are stored as-is. Stored in Cloud Storage.
+
+Each attachment has a `purpose` (a form field on upload): `source` (an original photo or PDF the note was made from, listed under "Source files"; older files have no field and count as `source`) or `figure` (a picture placed in the note's text; images only; transparency is kept as PNG, other images become JPEG; `width` and `height` are stored). Signed URLs are renewed on every read, and their expiry is rounded to midnight UTC so a link is the same all day and the browser can cache the picture. When a note's text is saved, `figure` pictures its Markdown no longer mentions are deleted (`pruneUnusedFigureImages`), except ones uploaded in the last hour, which may belong to an unsaved edit.
+
+### Figures (drawings and pictures in notes)
+
+A figure is a fenced block in the note's Markdown whose language is `figure`: settings (`align`, `width`, `caption`, `alt`), label lines (`Nucleus -> 100,82`), then one `<svg>` (a drawing) or `image: <attachment id>` (an uploaded picture). `frontend/src/lib/figure/spec.ts` is the one place that reads and writes the block; `docs/DECISIONS.md` explains the choices.
+
+- **Reading:** `lib/remarkFigures.ts` turns the block into an `aiFigure` element; `MarkdownRenderer` renders it with `components/notes/figure/Figure.tsx`. The SVG is parsed by `lib/figure/svg.ts` into a tree of allowed elements and attributes and rendered as React elements, never as markup. Pictures resolve through `NoteAssetsProvider` (the note's attachments), so the Markdown never holds an address.
+- **Labels:** drawn by the figure component, not by the SVG. Labels sit in gutters beside the drawing, at the height of the part they name and pushed apart where they would touch; arrows are drawn over the figure. Anchors are SVG coordinates, percentages of the drawing, or a `#id` of an element (its middle).
+- **Layout:** CSS in `index.css` from the figure's `data-align` and `--fig-w`. `left`/`right` float; `center`/`full` clear floats; below 40rem floats become a row of their own; the notebook reader never floats.
+- **Editing:** `lib/richEditor/schema/figureNode.tsx` is an atom node (attributes mirror the spec). Converters in `markdownToTiptap.ts` and `tiptapToMarkdown.ts` read and write the block losslessly. `FigureEditDialog` edits layout, caption and labels (click the preview to place one) and, for drawings, the SVG source. Pictures are added from the editor toolbar, by paste or drop in the visual editor, and from the Markdown editor's Picture button.
+- **Server:** `backend/src/utils/figures.ts` replaces figures by a line of words (caption and label names) for quizzes, tests, summaries, chat and search, so SVG code never reaches the AI or the search results. For AI rewrite, figures are swapped for `[[FIGURE n]]` placeholders and put back afterwards; one the AI drops is appended at the end.
 
 ## Firestore model
 
@@ -65,7 +77,7 @@ All collections are top-level. User-owned documents carry `userId`; list queries
 | `adminAudit`                                        | admin action log                                                               |
 | `subjects`, `classes`, `classSessions`              | subjects, weekly lessons, individual lesson occurrences                        |
 | `scheduleIntegrations`, `scheduleEvents`            | iCal connection and imported events                                            |
-| `notes`, `attachments`                              | note Markdown (max 200,000 chars) and file metadata                            |
+| `notes`, `attachments`                              | note Markdown (max 200,000 chars) and file metadata (`purpose`, picture size)  |
 | `tasks`                                             | homework and exams (`dueDate` as `YYYY-MM-DD`)                                 |
 | `conversations`                                     | saved AI chats (oldest messages dropped to stay under 1 MiB)                   |
 | `quizAttempts`, `tests`, `testTemplates`, `testAttempts` | quizzes, generated tests, saved test set-ups, answers and grading         |
@@ -81,7 +93,7 @@ All collections are top-level. User-owned documents carry `userId`; list queries
 | `components/ui`         | Primitives on Radix + `class-variance-authority`                                                                                                           |
 | `components/layout`     | `AppLayout`, `Sidebar`, `MobileNav`, `PageHeader`, `BackButton`, `SearchDialog`, `PullToRefresh`                                                           |
 | `components/shared`     | `EmptyState`, `ConfirmDialog`, `SubjectSwatch`, `PressMenu`, `MoreMenu`, `StartupScreen`                                                                   |
-| `components/notes`      | Editors (Tiptap rich editor and Markdown), renderer, AI review banner, attachments                                                                         |
+| `components/notes`      | Editors (Tiptap rich editor and Markdown), renderer, AI review banner, attachments, `figure/` (drawings and pictures)                                      |
 | `components/tasks`, `components/stats` | Task rows, form and calendar; charts and statistics                                                                                         |
 | `api/`                  | One axios module per backend area, all through `api/client.ts` (adds the Bearer token, signs out on 401 or `ACCOUNT_DISABLED`)                             |
 | `hooks/`                | TanStack Query hooks per resource, plus contexts (`useAuth`, `useToast`, `useShell`, `useAiPanel`)                                                         |

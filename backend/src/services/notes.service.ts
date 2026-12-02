@@ -3,7 +3,7 @@ import { AppError } from "../utils/AppError";
 import { CreateNoteInput, UpdateNoteInput } from "../models/note.model";
 import { userCache } from "../utils/userCache";
 import { invalidateStatsAnswers } from "../utils/statsCache";
-import { deleteAllAttachmentsForNote, listAttachmentsForNote } from "./attachments.service";
+import { deleteAllAttachmentsForNote, listAttachmentsForNote, pruneUnusedFigureImages } from "./attachments.service";
 
 const collection = db.collection("notes");
 
@@ -73,6 +73,10 @@ export function updateNote(userId: string, id: string, input: UpdateNoteInput) {
   return notesCache.afterWrite(userId, async () => {
     await getNoteRaw(userId, id);
     await collection.doc(id).update({ ...input, updatedAt: FieldValue.serverTimestamp() });
+    if (input.contentMarkdown !== undefined) {
+      // Housekeeping: a failure here must not fail the save.
+      await pruneUnusedFigureImages(id, input.contentMarkdown).catch((err) => console.error("Could not remove unused pictures:", err));
+    }
     return getNoteWithAttachments(userId, id);
   });
 }

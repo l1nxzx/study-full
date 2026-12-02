@@ -3,7 +3,7 @@ import { NO_TEST_TITLE } from "@/lib/aiMarkup";
 
 // Blocks that can't carry marks (their content isn't formatted text) are flagged with an
 // attribute instead, so a selection that covers them leaves them out of tests as well.
-export const NO_TEST_BLOCK_TYPES = ["mathBlock", "codeBlock"];
+export const NO_TEST_BLOCK_TYPES = ["mathBlock", "codeBlock", "figure"];
 
 declare module "@tiptap/core" {
   interface Commands<ReturnType> {

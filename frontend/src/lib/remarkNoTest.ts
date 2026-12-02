@@ -50,6 +50,9 @@ export function remarkNoTest() {
           push(value.slice(lastEnd));
         } else if (inside && INLINE_LEAVES.has(child.type)) {
           out.push(inlineWrapper([child]));
+        } else if (inside && child.type === "code" && child.lang === "figure") {
+          // A figure carries the mark itself (see remarkFigures.ts).
+          out.push({ ...child, data: { ...child.data, figureNoTest: true } });
         } else if (inside && BLOCK_LEAVES.has(child.type)) {
           out.push(blockWrapper([child]));
         } else if (Array.isArray(child.children)) {

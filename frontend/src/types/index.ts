@@ -97,6 +97,11 @@ export interface Attachment {
   fileType: string;
   fileSize: number;
   url: string;
+  /** "source": an original photo or PDF the note was made from. "figure": a picture used in the note. Missing on older files (= "source"). */
+  purpose?: "source" | "figure";
+  /** Pixel size of a figure picture. */
+  width?: number;
+  height?: number;
   createdAt: string;
 }
 

@@ -1,0 +1,239 @@
+// A figure is a drawing (SVG written by an AI) or an uploaded picture, placed in a note with a
+// layout (left, right, centred or full width, and how wide) and optional labels with arrows.
+// In the note's Markdown it is a fenced block whose language is "figure":
+//
+//   ```figure
+//   align: right
+//   width: 42%
+//   caption: Animal cell
+//   alt: Cross-section of an animal cell
+//   Nucleus -> 100,82
+//   Cell membrane -> 8,80 left
+//   <svg viewBox="0 0 200 160">...</svg>
+//   ```
+//
+// An uploaded picture has `image: <attachment id>` in place of the <svg>. Labels point at a
+// spot of the drawing: `x,y` in the SVG's own coordinates, `x%,y%` as a share of the drawing's
+// width and height (the only form for pictures), or `#id` for a part of the SVG that has that id.
+// This file is the one place that reads and writes that block.
+
+export type FigureAlign = "left" | "right" | "center" | "full";
+export type LabelSide = "left" | "right";
+
+export type FigureAnchor =
+  | { kind: "point"; x: number; y: number; percent: boolean }
+  | { kind: "id"; id: string };
+
+export interface FigureLabel {
+  text: string;
+  anchor: FigureAnchor;
+  /** null: the side nearest to the anchor. */
+  side: LabelSide | null;
+}
+
+export interface FigureSpec {
+  align: FigureAlign;
+  /** Percent of the text column the whole figure (labels included) takes. */
+  width: number;
+  caption: string;
+  alt: string;
+  /** Attachment id of an uploaded picture, or null for a drawing. */
+  image: string | null;
+  /** The <svg> source of a drawing, or "" for a picture. */
+  svg: string;
+  labels: FigureLabel[];
+  /** The figure sits inside a <notest> region (left out of quizzes and tests). */
+  noTest?: boolean;
+}
+
+export const FIGURE_ALIGNS: FigureAlign[] = ["left", "right", "center", "full"];
+export const MIN_FIGURE_WIDTH = 20;
+export const MAX_FIGURE_WIDTH = 100;
+export const MAX_LABELS = 24;
+export const MAX_LABEL_LENGTH = 80;
+export const MAX_SVG_LENGTH = 120_000;
+
+export const DEFAULT_WIDTH: Record<FigureAlign, number> = { left: 40, right: 40, center: 60, full: 100 };
+
+export function emptyFigure(): FigureSpec {
+  return { align: "center", width: DEFAULT_WIDTH.center, caption: "", alt: "", image: null, svg: "", labels: [] };
+}
+
+export function clampWidth(width: number): number {
+  if (!Number.isFinite(width)) return DEFAULT_WIDTH.center;
+  return Math.min(MAX_FIGURE_WIDTH, Math.max(MIN_FIGURE_WIDTH, Math.round(width)));
+}
+
+const IMAGE_ID = /^[A-Za-z0-9_-]{6,64}$/;
+const HEADER = /^(align|width|caption|alt|image)\s*:\s*(.*)$/i;
+const NUMBER = String.raw`[+-]?(?:\d+\.?\d*|\.\d+)`;
+const LABEL = new RegExp(
+  String.raw`^(.+?)\s*(?:->|=>|→)\s*(#[A-Za-z][\w:.-]*|${NUMBER}\s*%?\s*[,\s]\s*${NUMBER}\s*%?)(?:\s+(left|right))?\s*$`,
+  "i"
+);
+
+// A figure block as it appears in Markdown. The closing fence may be longer than the opening
+// one, and a block the author never closed runs to the end of the note, as in CommonMark.
+export const FIGURE_BLOCK_PATTERN = /^[ \t]{0,3}(`{3,}|~{3,})[ \t]*figure[ \t]*\n([\s\S]*?)(?:\n[ \t]{0,3}\1[`~]*[ \t]*$|(?![\s\S]))/gim;
+
+function oneLine(text: string): string {
+  return text.replace(/\s+/g, " ").trim();
+}
+
+function parseAnchor(raw: string): FigureAnchor | null {
+  if (raw.startsWith("#")) return { kind: "id", id: raw.slice(1) };
+  const parts = raw.match(new RegExp(NUMBER, "g"));
+  if (!parts || parts.length < 2) return null;
+  const x = Number(parts[0]);
+  const y = Number(parts[1]);
+  if (!Number.isFinite(x) || !Number.isFinite(y)) return null;
+  return { kind: "point", x, y, percent: raw.includes("%") };
+}
+
+function formatNumber(n: number): string {
+  return String(Math.round(n * 100) / 100);
+}
+
+export function anchorToString(anchor: FigureAnchor): string {
+  if (anchor.kind === "id") return `#${anchor.id}`;
+  const suffix = anchor.percent ? "%" : "";
+  return `${formatNumber(anchor.x)}${suffix},${formatNumber(anchor.y)}${suffix}`;
+}
+
+const parseCache = new Map<string, FigureSpec | null>();
+
+/** The text between the fences of a figure block as a figure, or null when it holds no drawing or picture. */
+export function parseFigure(source: string): FigureSpec | null {
+  if (parseCache.has(source)) return parseCache.get(source)!;
+  const spec = parseFigureSource(source);
+  if (parseCache.size >= 64) parseCache.delete(parseCache.keys().next().value as string);
+  parseCache.set(source, spec);
+  return spec;
+}
+
+function parseFigureSource(source: string): FigureSpec | null {
+  const text = source.replace(/\r\n?/g, "\n");
+  const start = text.search(/<svg[\s>]/i);
+  let svg = "";
+  let around = text;
+  if (start >= 0) {
+    const close = text.toLowerCase().lastIndexOf("</svg>");
+    const end = close >= 0 ? close + "</svg>".length : text.length;
+    svg = text.slice(start, end);
+    around = `${text.slice(0, start)}\n${text.slice(end)}`;
+  }
+
+  const spec = emptyFigure();
+  let widthGiven = false;
+  for (const rawLine of around.split("\n")) {
+    const line = rawLine.trim().replace(/^[-*+]\s+/, "");
+    if (!line) continue;
+
+    const header = HEADER.exec(line);
+    if (header) {
+      const key = header[1].toLowerCase();
+      const value = header[2].trim();
+      if (key === "align") {
+        const align = value.toLowerCase();
+        if ((FIGURE_ALIGNS as string[]).includes(align)) spec.align = align as FigureAlign;
+      } else if (key === "width") {
+        const width = parseFloat(value);
+        if (Number.isFinite(width)) {
+          spec.width = clampWidth(width);
+          widthGiven = true;
+        }
+      } else if (key === "caption") {
+        spec.caption = oneLine(value);
+      } else if (key === "alt") {
+        spec.alt = oneLine(value);
+      } else if (key === "image" && IMAGE_ID.test(value)) {
+        spec.image = value;
+      }
+      continue;
+    }
+
+    const label = LABEL.exec(line);
+    if (label && spec.labels.length < MAX_LABELS) {
+      const anchor = parseAnchor(label[2].trim());
+      const labelText = oneLine(label[1].replace(/^[*_`"']+|[*_`"']+$/g, "")).slice(0, MAX_LABEL_LENGTH);
+      if (anchor && labelText) spec.labels.push({ text: labelText, anchor, side: (label[3]?.toLowerCase() as LabelSide | undefined) ?? null });
+    }
+  }
+
+  if (!widthGiven) spec.width = DEFAULT_WIDTH[spec.align];
+  if (spec.image) {
+    spec.svg = "";
+    // A picture has no coordinate system: its points are always shares of its size.
+    spec.labels = spec.labels.map((l) => (l.anchor.kind === "point" ? { ...l, anchor: { ...l.anchor, percent: true } } : l));
+  } else if (svg.length > 0 && svg.length <= MAX_SVG_LENGTH) {
+    spec.svg = svg.trim();
+  } else {
+    return null;
+  }
+  return spec;
+}
+
+/** What goes between the fences of a figure block. */
+export function serializeFigureBody(spec: FigureSpec): string {
+  const lines = [`align: ${spec.align}`, `width: ${clampWidth(spec.width)}%`];
+  if (spec.caption.trim()) lines.push(`caption: ${oneLine(spec.caption)}`);
+  if (spec.alt.trim()) lines.push(`alt: ${oneLine(spec.alt)}`);
+  if (spec.image) lines.push(`image: ${spec.image}`);
+  for (const label of spec.labels) {
+    const text = oneLine(label.text).slice(0, MAX_LABEL_LENGTH);
+    if (!text) continue;
+    lines.push(`${text} -> ${anchorToString(label.anchor)}${label.side ? ` ${label.side}` : ""}`);
+  }
+  if (!spec.image && spec.svg.trim()) lines.push(spec.svg.trim());
+
+  return lines.join("\n");
+}
+
+/** The Markdown block for a figure (with a fence that no line of its content can close). */
+export function serializeFigure(spec: FigureSpec): string {
+  const body = serializeFigureBody(spec);
+  const runs = body.match(/`+/g) || [];
+  const fence = "`".repeat(Math.max(3, runs.reduce((max, run) => Math.max(max, run.length), 0) + 1));
+  return `${fence}figure\n${body}\n${fence}`;
+}
+
+/** A figure from loosely typed data (an editor node's attributes), with every field made valid. */
+export function normalizeFigure(data: Partial<Record<keyof FigureSpec, unknown>>): FigureSpec {
+  const align = (FIGURE_ALIGNS as unknown[]).includes(data.align) ? (data.align as FigureAlign) : "center";
+  const labels: FigureLabel[] = [];
+  if (Array.isArray(data.labels)) {
+    for (const raw of data.labels as Partial<FigureLabel>[]) {
+      const a = raw?.anchor as Partial<FigureAnchor> | undefined;
+      if (!a || typeof raw.text !== "string") continue;
+      let anchor: FigureAnchor | null = null;
+      if (a.kind === "id" && typeof a.id === "string" && a.id) anchor = { kind: "id", id: a.id };
+      else if (a.kind === "point" && Number.isFinite(a.x) && Number.isFinite(a.y)) anchor = { kind: "point", x: a.x as number, y: a.y as number, percent: Boolean(a.percent) };
+      if (!anchor) continue;
+      labels.push({ text: raw.text, anchor, side: raw.side === "left" || raw.side === "right" ? raw.side : null });
+    }
+  }
+  const image = typeof data.image === "string" && IMAGE_ID.test(data.image) ? data.image : null;
+  return {
+    align,
+    width: typeof data.width === "number" ? clampWidth(data.width) : DEFAULT_WIDTH[align],
+    caption: typeof data.caption === "string" ? data.caption : "",
+    alt: typeof data.alt === "string" ? data.alt : "",
+    image,
+    svg: image ? "" : typeof data.svg === "string" ? data.svg : "",
+    labels: labels.slice(0, MAX_LABELS),
+    ...(data.noTest ? { noTest: true } : {}),
+  };
+}
+
+/** What a figure says in words: its caption and the names of its labelled parts. */
+export function describeFigure(spec: FigureSpec): string {
+  const what = spec.image ? "Image" : "Figure";
+  const title = spec.caption || spec.alt;
+  const parts = spec.labels.map((l) => l.text);
+  return `[${what}${title ? `: ${title}` : ""}${parts.length ? `. Labelled parts: ${parts.join(", ")}` : ""}]`;
+}
+
+/** The note's text with every figure block left out (for word counts and previews). */
+export function withoutFigures(markdown: string): string {
+  return markdown.replace(FIGURE_BLOCK_PATTERN, " ");
+}

@@ -1,5 +1,7 @@
+import { ImagePlus } from "lucide-react";
 import { useLayoutEffect, useRef, useState } from "react";
 import type { NoteInput } from "@/api/notes";
+import { getErrorMessage } from "@/api/client";
 import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -11,7 +13,9 @@ import { usePauseRefresh } from "@/hooks/usePauseRefresh";
 import { useSubjects } from "@/hooks/useSubjects";
 import { useCloseOnBack } from "@/lib/closeOnBack";
 import { formatDateLong } from "@/lib/date";
+import { serializeFigure, emptyFigure } from "@/lib/figure/spec";
 import { cn } from "@/lib/utils";
+import type { Attachment } from "@/types";
 import { CopyPromptButton } from "./CopyPromptButton";
 import { MarkdownRenderer } from "./MarkdownRenderer";
 
@@ -27,6 +31,8 @@ interface NoteEditorProps {
   error?: string | null;
   /** The editor is a mode of a page: the system Back closes it (asking about unsaved changes). */
   closeOnBack?: boolean;
+  /** Stores a picture for the note and returns it. Absent for a note that isn't saved yet. */
+  onUploadImage?: (file: File) => Promise<Attachment>;
 }
 
 type ViewMode = "write" | "split" | "preview";
@@ -35,7 +41,7 @@ type ViewMode = "write" | "split" | "preview";
 // PDFs of handwritten notes, then checking it. So: a large title, the few details that file
 // the note, and a big Markdown field with a live preview beside it on wide screens. The save
 // bar stays pinned to the top while scrolling a long note.
-export function NoteEditor({ heading, initialValues, onSubmit, onCancel, isSubmitting, submitLabel = "Save", error, closeOnBack }: NoteEditorProps) {
+export function NoteEditor({ heading, initialValues, onSubmit, onCancel, isSubmitting, submitLabel = "Save", error, closeOnBack, onUploadImage }: NoteEditorProps) {
   const [values, setValues] = useState<NoteEditorValues>(initialValues);
   usePauseRefresh();
   const [confirmDiscard, setConfirmDiscard] = useState(false);
@@ -49,6 +55,11 @@ export function NoteEditor({ heading, initialValues, onSubmit, onCancel, isSubmi
   });
   const [view, setView] = useState<ViewMode>(() => (window.matchMedia("(min-width: 1200px)").matches ? "split" : "write"));
   const titleRef = useRef<HTMLTextAreaElement>(null);
+  // Where the cursor was last in the Markdown field (null until it has been used): where a picture goes.
+  const caretRef = useRef<number | null>(null);
+  const imageInputRef = useRef<HTMLInputElement>(null);
+  const [imageBusy, setImageBusy] = useState(false);
+  const [imageError, setImageError] = useState<string | null>(null);
   const { data: subjects } = useSubjects();
   const { data: sessions } = useClassSessions(values.subjectId ? { subjectId: values.subjectId } : {});
   const selectedSubjectName = subjects?.find((s) => s.id === values.subjectId)?.name;
@@ -60,6 +71,29 @@ export function NoteEditor({ heading, initialValues, onSubmit, onCancel, isSubmi
     el.style.height = "auto";
     el.style.height = `${el.scrollHeight}px`;
   }, [values.title]);
+
+  // Uploads a picture and writes its figure block into the text at the cursor.
+  async function insertImage(file: File) {
+    if (!onUploadImage) return;
+    setImageBusy(true);
+    setImageError(null);
+    try {
+      const attachment = await onUploadImage(file);
+      const block = serializeFigure({ ...emptyFigure(), image: attachment.id });
+      setValues((v) => {
+        const at = Math.min(caretRef.current ?? v.contentMarkdown.length, v.contentMarkdown.length);
+        const before = v.contentMarkdown.slice(0, at);
+        const after = v.contentMarkdown.slice(at);
+        const lead = before && !before.endsWith("\n\n") ? (before.endsWith("\n") ? "\n" : "\n\n") : "";
+        const trail = after && !after.startsWith("\n\n") ? (after.startsWith("\n") ? "\n" : "\n\n") : "\n";
+        return { ...v, contentMarkdown: `${before}${lead}${block}${trail}${after}` };
+      });
+    } catch (err) {
+      setImageError(getErrorMessage(err, "Could not upload the picture"));
+    } finally {
+      setImageBusy(false);
+    }
+  }
 
   const canSubmit = values.title.trim().length > 0 && values.subjectId && values.date;
   const missing = !values.title.trim() ? "Add a title to save." : !values.subjectId ? "Choose a subject to save." : null;
@@ -166,8 +200,36 @@ export function NoteEditor({ heading, initialValues, onSubmit, onCancel, isSubmi
             ]}
             className="[&>button:nth-child(2)]:hidden @4xl:[&>button:nth-child(2)]:block"
           />
-          <CopyPromptButton subjectName={selectedSubjectName} className="-mr-2" />
+          <div className="flex items-center gap-1">
+            <input
+              ref={imageInputRef}
+              type="file"
+              accept="image/jpeg,image/png,image/webp,image/heic,image/heif"
+              className="hidden"
+              onChange={(e) => {
+                const file = e.target.files?.[0];
+                e.target.value = "";
+                if (file) void insertImage(file);
+              }}
+            />
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              disabled={!onUploadImage || imageBusy}
+              title={onUploadImage ? "Upload a picture and put it in the text at the cursor" : "Save the note first, then add pictures"}
+              onClick={() => imageInputRef.current?.click()}
+            >
+              <ImagePlus /> {imageBusy ? "Uploading..." : "Picture"}
+            </Button>
+            <CopyPromptButton subjectName={selectedSubjectName} className="-mr-2" />
+          </div>
         </div>
+        {imageError && (
+          <p role="alert" className="mb-3 text-[0.8125rem] text-bad">
+            {imageError}
+          </p>
+        )}
 
         {!values.contentMarkdown.trim() && view !== "preview" && (
           <p className="mb-3 max-w-[46rem] text-[0.8125rem] leading-relaxed text-fg-faint">
@@ -179,6 +241,9 @@ export function NoteEditor({ heading, initialValues, onSubmit, onCancel, isSubmi
         <div className={cn("grid gap-4", view === "split" ? "@4xl:grid-cols-2" : "grid-cols-1", view !== "split" && "max-w-[46rem]")}>
           {view !== "preview" && (
             <textarea
+              onSelect={(e) => {
+                caretRef.current = e.currentTarget.selectionStart;
+              }}
               aria-label="Note content (Markdown)"
               placeholder="## Heading&#10;&#10;Your notes in Markdown..."
               value={values.contentMarkdown}

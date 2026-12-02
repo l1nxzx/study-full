@@ -21,6 +21,7 @@ dark ground is a lifted graphite rather than near-black, so long sessions stay r
 | `accent` / `accent-fill` / `on-accent` | The single interactive colour (pastel lilac): links, active states, focus, the one primary button. In dark mode the primary button is a pastel fill with dark text. |
 | `ok` / `warn` / `bad` | Meaning only: correct and incorrect answers, changes, overdue work, errors. |
 | `--kind-*` | Muted task-kind colours (homework, unit test, big exam, oral). |
+| `--fig-green/blue/red/yellow/purple/orange/grey` | Flat fills for drawings in notes (`fill="var(--fig-green)"`). Soft pastels in light, mid-tones in dark; also defined for both notebook papers. Outlines use `currentColor`. |
 
 Subject colours are user data. They appear only as a small square (`SubjectSwatch`), rendered slightly
 desaturated, never as tinted rows or cards.
@@ -115,6 +116,15 @@ preferences); the note body is rendered once and not re-rendered while turning p
 Pages turn by swipe (moved directly, without re-rendering), edge taps, arrows, Page Up/Down, Space, wheel or
 the slider; the position is kept per note. Full screen shows only the paper (browser full screen where
 available); Esc or Back leave it.
+
+## Figures in notes
+
+A drawing or picture sits in the text as a figure (`components/notes/figure`, styles `.study-figure*` in `index.css`). It looks like a textbook figure: flat shapes, thin outlines in the text colour, the soft `--fig-*` fills, no shadows or frames.
+
+- **Position:** `left` and `right` float with a 1.5em gap so text flows around them; `center` and `full` take their own row. `width` is the share of the text column the whole figure takes, labels included (default 40% for floats, 60% centred). Below 40rem floats take their own row, labelled figures at the full width. The notebook reader never floats a figure and keeps it whole on one page.
+- **Labels:** 12px sans in `fg-muted`, in a gutter on each side that has labels (`clamp(6rem, 27%, 9rem)`), right-aligned on the left and left-aligned on the right, at the height of the part they name. Arrows are 1px lines in `fg-muted` with an open arrowhead at the part. A labelled figure is never narrower than 17rem.
+- **Caption:** 13px sans, `fg-muted`, centred under the figure.
+- **In the editor:** a selected figure gets an outline and a small toolbar (grip to drag, four position buttons, edit, delete); double-clicking opens the edit dialog (position, width, caption, description, labels placed by clicking the preview, SVG source).
 
 ## Statistics
 

@@ -264,6 +264,13 @@ const NOT_EXAMINED_REWRITE_RULE =
   "school test. Keep these tags in your rewrite, around the same information they wrapped (a tag may wrap a few " +
   "words or whole paragraphs), and never add the tag anywhere else.";
 
+// Rewriting never sees the drawings and pictures of a note: each is swapped for a numbered
+// placeholder that the server puts the original back in place of (see utils/figures.ts).
+const FIGURE_REWRITE_RULE =
+  " The note may contain placeholders like [[FIGURE 1: caption (labelled parts)]]: each stands for a drawing or a " +
+  "picture. Keep every placeholder in your rewrite, on a line of its own, written exactly as given (with its number), " +
+  "right before the paragraph it belongs to. Never remove, renumber, describe, translate or redraw one.";
+
 export async function askNote(
   note: NoteContext,
   question: string,
@@ -398,7 +405,7 @@ export async function rewriteNote(note: NoteContext, options: RewriteOptions) {
         "passage below, and return ONLY the replacement text for that passage, not the whole note. You may freely " +
         "restructure sentences, turn a run-on into a list, fix grammar, and reorganize for clarity - you are not " +
         "limited to small corrections. Preserve the actual facts/meaning of the passage unless the student's own " +
-        `instructions ask you to add something new.${instructionsLine}${NOT_EXAMINED_REWRITE_RULE} Respond as JSON: { "rewritten": string }.` +
+        `instructions ask you to add something new.${instructionsLine}${NOT_EXAMINED_REWRITE_RULE}${FIGURE_REWRITE_RULE} Respond as JSON: { "rewritten": string }.` +
         MARKDOWN_FORMATTING_INSTRUCTION +
         SLOVAK_INSTRUCTION,
       user: `Full note "${note.title}" for context:\n${note.contentMarkdown.slice(0, MAX_CHARS_PER_NOTE)}\n\nSelected passage to rewrite:\n${options.selectionText}`,
@@ -414,7 +421,7 @@ export async function rewriteNote(note: NoteContext, options: RewriteOptions) {
       "often has to write quickly during class, so the original can be rough, run-on, or unclear in places. Rewrite " +
       "the whole note: improve phrasing and clarity, and reorganize into clearer sections/lists where that genuinely " +
       "helps. Preserve all the actual information in the note - never drop a fact - but you are not limited to only " +
-      `correcting wording; restructure freely where it makes the note clearer.${instructionsLine}${NOT_EXAMINED_REWRITE_RULE} ` +
+      `correcting wording; restructure freely where it makes the note clearer.${instructionsLine}${NOT_EXAMINED_REWRITE_RULE}${FIGURE_REWRITE_RULE} ` +
       "Respond as JSON: " +
       '{ "rewritten": string }.' +
       MARKDOWN_FORMATTING_INSTRUCTION +

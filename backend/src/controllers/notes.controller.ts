@@ -31,7 +31,12 @@ export const remove = asyncHandler(async (req: Request, res: Response) => {
 export const addAttachment = asyncHandler(async (req: Request, res: Response) => {
   if (!req.file) throw AppError.badRequest("No file uploaded", "NO_FILE");
   await notesService.getNoteRaw(req.user!.userId, String(req.params.id)); // ensures ownership
-  const attachment = await attachmentsService.addAttachment(req.user!.userId, String(req.params.id), req.file);
+  // "figure": a picture shown in the note's text. Anything else is an original file the note was made from.
+  const purpose = req.body?.purpose === "figure" ? "figure" : "source";
+  if (purpose === "figure" && !req.file.mimetype.startsWith("image/")) {
+    throw AppError.badRequest("Only pictures can be placed in a note", "UNSUPPORTED_FILE_TYPE");
+  }
+  const attachment = await attachmentsService.addAttachment(req.user!.userId, String(req.params.id), req.file, purpose);
   res.status(201).json(attachment);
 });
 

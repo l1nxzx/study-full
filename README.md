@@ -1,6 +1,6 @@
 # Study
 
-A personal study dashboard: notes with a rich editor and a notebook reader, a school schedule imported from an iCal feed, tasks and exams, an AI assistant (summaries, explanations, quizzes, flashcards, chat, rewriting), AI-written and graded tests, and study-time statistics. Installable as a phone app (PWA). Sign-up is invite-only through referral codes.
+A personal study dashboard: notes with a rich editor (including drawings and pictures with labelled arrows) and a notebook reader, a school schedule imported from an iCal feed, tasks and exams, an AI assistant (summaries, explanations, quizzes, flashcards, chat, rewriting), AI-written and graded tests, and study-time statistics. Installable as a phone app (PWA). Sign-up is invite-only through referral codes.
 
 ```
 frontend/   React 19 + Vite + TypeScript + Tailwind 4 + TanStack Query + Tiptap   (port 5173)  -> Netlify

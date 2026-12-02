@@ -1,3 +1,5 @@
+import { describeFigures } from "./figures";
+
 const AI_ALTER_PATTERN = /<aialter\s+original="[^"]*"\s*>([\s\S]*?)<\/aialter>/gi;
 const AI_ADD_PATTERN = /<aiadd>([\s\S]*?)<\/aiadd>/gi;
 
@@ -21,15 +23,18 @@ function unwrapReviewTags(markdown: string): string {
 //
 // For features that read or explain the note (summary, explain): every tag is unwrapped and
 // all of the text stays.
+//
+// Figures (drawings and pictures with labels) become a line of words: their caption and the
+// names of the parts they label (see figures.ts).
 export function stripReviewMarkup(markdown: string): string {
-  return unwrapReviewTags(markdown).replace(NO_TEST_TAG_PATTERN, "");
+  return describeFigures(unwrapReviewTags(markdown).replace(NO_TEST_TAG_PATTERN, ""));
 }
 
 // For everything that tests knowledge (quizzes, flashcards, tests and their grading): text
 // marked as not examined is removed entirely, so no question can be written from it.
 export function stripForTesting(markdown: string): string {
   const withoutRegions = markdown.replace(NO_TEST_REGION_PATTERN, " ").replace(NO_TEST_TAG_PATTERN, "");
-  return unwrapReviewTags(withoutRegions)
+  return describeFigures(unwrapReviewTags(withoutRegions))
     .replace(/[ \t]+\n/g, "\n")
     .replace(/\n{3,}/g, "\n\n");
 }
@@ -37,7 +42,7 @@ export function stripForTesting(markdown: string): string {
 // For the note chat: the text stays (the student may ask about it), wrapped in plain markers
 // the prompt explains, so a "quiz me" request in the chat leaves it out too.
 export function markNotExamined(markdown: string): string {
-  return unwrapReviewTags(markdown)
+  return describeFigures(unwrapReviewTags(markdown))
     .replace(/<notest>/gi, NO_TEST_OPEN)
     .replace(/<\/notest>/gi, NO_TEST_CLOSE);
 }
