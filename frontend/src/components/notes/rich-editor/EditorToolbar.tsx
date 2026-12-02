@@ -7,11 +7,13 @@ import {
   Heading2,
   Heading3,
   Highlighter,
+  ImagePlus,
   Italic,
   List,
   ListOrdered,
   Megaphone,
   Minus,
+  PenTool,
   Quote,
   Redo2,
   Sigma,
@@ -27,6 +29,11 @@ import { cn } from "@/lib/utils";
 
 interface EditorToolbarProps {
   editor: Editor;
+  /** Opens the file picker for a picture to put in the note. */
+  onInsertImage?: () => void;
+  /** Opens the dialog for pasting in an AI-written drawing. */
+  onInsertDrawing?: () => void;
+  imageBusy?: boolean;
 }
 
 // Menu items tint on hover; a colour swatch must keep its own colour instead.
@@ -85,7 +92,7 @@ function NotInTestsIcon() {
   );
 }
 
-export function EditorToolbar({ editor }: EditorToolbarProps) {
+export function EditorToolbar({ editor, onInsertImage, onInsertDrawing, imageBusy }: EditorToolbarProps) {
   return (
     <div
       role="toolbar"
@@ -241,6 +248,34 @@ export function EditorToolbar({ editor }: EditorToolbarProps) {
       >
         <TableIcon className="size-4" />
       </ToolbarButton>
+
+      {(onInsertImage || onInsertDrawing) && (
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <button
+              type="button"
+              title="Insert a picture or drawing"
+              onMouseDown={(e) => e.preventDefault()}
+              aria-label="Insert a picture or drawing"
+              className={toolbarButtonClasses(editor.isActive("figure") || imageBusy)}
+            >
+              <ImagePlus className="size-4" />
+            </button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent>
+            {onInsertImage && (
+              <DropdownMenuItem onSelect={onInsertImage} disabled={imageBusy}>
+                <ImagePlus /> {imageBusy ? "Uploading..." : "Upload a picture"}
+              </DropdownMenuItem>
+            )}
+            {onInsertDrawing && (
+              <DropdownMenuItem onSelect={onInsertDrawing}>
+                <PenTool /> Drawing from SVG code
+              </DropdownMenuItem>
+            )}
+          </DropdownMenuContent>
+        </DropdownMenu>
+      )}
 
       <Divider />
 

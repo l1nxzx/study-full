@@ -4,6 +4,7 @@ import remarkGfm from "remark-gfm";
 import remarkMath from "remark-math";
 import { AiAddSpan, AiAlterSpan } from "@/components/notes/AiMarkupSpans";
 import { Callout } from "@/components/notes/Callout";
+import { FigureView } from "@/components/notes/figure/Figure";
 import { CustomHighlight } from "@/components/notes/CustomHighlight";
 import {
   findAdditions,
@@ -12,9 +13,11 @@ import {
   prepareContentForRendering,
   type AlterationAction,
 } from "@/lib/aiMarkup";
+import { parseFigure } from "@/lib/figure/spec";
 import { PROSE_CLASSES } from "@/lib/proseClasses";
 import { remarkAiMarkup } from "@/lib/remarkAiMarkup";
 import { remarkCallouts } from "@/lib/remarkCallouts";
+import { remarkFigures } from "@/lib/remarkFigures";
 import { remarkHighlightMark } from "@/lib/remarkHighlightMark";
 import { remarkNoTest } from "@/lib/remarkNoTest";
 import { cn } from "@/lib/utils";
@@ -32,8 +35,8 @@ interface MarkdownRendererProps {
 // Standard Markdown (headings, paragraphs, lists, tables, code, math via KaTeX) is
 // rendered as-is by the design system's typography (prose) styles below - no element is
 // ever auto-colored. Study's own syntax - ==highlight==, <highlight color="...">,
-// [!NOTE]-style callouts, and the note-review <aialter>/<aiadd> markers - is the only
-// thing that introduces color, and only where the author explicitly asked for it. Text inside
+// [!NOTE]-style callouts, ```figure blocks (drawings and pictures), and the note-review
+// <aialter>/<aiadd> markers - is the only thing that introduces color, and only where the author explicitly asked for it. Text inside
 // <notest> tags (kept out of quizzes and tests) gets a faint dotted underline.
 export function MarkdownRenderer({
   content,
@@ -55,7 +58,7 @@ export function MarkdownRenderer({
   return (
     <div className={cn(PROSE_CLASSES, variant === "compact" && "study-prose-compact", className)}>
       <ReactMarkdown
-        remarkPlugins={[remarkGfm, remarkMath, remarkCallouts, remarkNoTest, remarkAiMarkup, remarkHighlightMark]}
+        remarkPlugins={[remarkGfm, remarkMath, remarkCallouts, remarkNoTest, remarkFigures, remarkAiMarkup, remarkHighlightMark]}
         rehypePlugins={[rehypeKatex]}
         components={
           {
@@ -68,6 +71,13 @@ export function MarkdownRenderer({
             aiCallout: (props: any) => {
               const variant = props.variant ?? props.node?.properties?.variant;
               return <Callout variant={variant}>{props.children}</Callout>;
+            },
+            aiFigure: (props: any) => {
+              const source = props.source ?? props.node?.properties?.source;
+              const spec = typeof source === "string" ? parseFigure(source) : null;
+              if (!spec) return null;
+              const noTest = Boolean(props.notest ?? props.node?.properties?.notest);
+              return <FigureView spec={noTest ? { ...spec, noTest } : spec} />;
             },
             aiAlter: (props: any) => {
               const item = alterations[props.index ?? props.node?.properties?.index];

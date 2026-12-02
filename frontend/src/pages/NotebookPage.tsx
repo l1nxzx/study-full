@@ -1,6 +1,7 @@
 import { ChevronLeft, ChevronRight, Maximize2, Minimize2, Moon, Sun, X } from "lucide-react";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { Navigate, useNavigate, useParams } from "react-router-dom";
+import { NoteAssetsProvider } from "@/components/notes/figure/NoteAssets";
 import { MarkdownRenderer } from "@/components/notes/MarkdownRenderer";
 import { Segmented } from "@/components/ui/segmented";
 import { useNote } from "@/hooks/useNotes";
@@ -508,7 +509,9 @@ export function NotebookPage() {
               {formatDateLong(note.date)}
             </p>
           </div>
-          <MarkdownRenderer content={note.contentMarkdown} />
+          <NoteAssetsProvider attachments={note.attachments}>
+            <MarkdownRenderer content={note.contentMarkdown} />
+          </NoteAssetsProvider>
           <div data-nb-end style={{ height: 0 }} />
         </>
       ) : null,

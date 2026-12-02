@@ -1,5 +1,6 @@
 import { Request, Response } from "express";
 import { asyncHandler } from "../utils/asyncHandler";
+import { protectFigures, restoreFigures } from "../utils/figures";
 import { markNotExamined, stripForTesting, stripReviewMarkup, stripReviewTagsOnly } from "../utils/noteMarkup";
 import * as notesService from "../services/notes.service";
 import * as aiService from "../services/openai.service";
@@ -82,10 +83,14 @@ export const chat = asyncHandler(async (req: Request, res: Response) => {
 
 export const rewrite = asyncHandler(async (req: Request, res: Response) => {
   const note = await notesService.getNoteRaw(req.user!.userId, req.body.noteId);
-  const cleanContent = stripReviewTagsOnly(note.contentMarkdown);
+  // The AI rewrites the words; the drawings and pictures wait outside and are put back after.
+  const figures: string[] = [];
+  const cleanContent = protectFigures(stripReviewTagsOnly(note.contentMarkdown), figures);
+  const selection = req.body.selectionText ? protectFigures(req.body.selectionText, figures) : null;
   const result = await aiService.rewriteNote(
-    { title: note.title, contentMarkdown: cleanContent },
-    { scope: req.body.scope, selectionText: req.body.selectionText, instructions: req.body.instructions }
+    { title: note.title, contentMarkdown: cleanContent.text },
+    { scope: req.body.scope, selectionText: selection?.text, instructions: req.body.instructions }
   );
-  res.json(result);
+  const expected = req.body.scope === "selection" ? (selection?.used ?? []) : cleanContent.used;
+  res.json({ ...result, rewritten: restoreFigures(result.rewritten, figures, expected) });
 });

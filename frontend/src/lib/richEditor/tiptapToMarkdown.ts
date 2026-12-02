@@ -1,4 +1,5 @@
 import { NO_TEST_CLOSE_TAG, NO_TEST_OPEN_TAG } from "@/lib/aiMarkup";
+import { normalizeFigure, serializeFigure } from "@/lib/figure/spec";
 import type { TiptapMark, TiptapNode } from "@/lib/richEditor/markdownToTiptap";
 
 // Backslash-escapes characters that would otherwise be re-interpreted as Markdown syntax
@@ -147,6 +148,8 @@ function serializeBlock(node: TiptapNode): string {
       return (node.content || []).map((item, i) => serializeListItem(item, `${i + 1}. `)).join("\n");
     case "table":
       return serializeTable(node);
+    case "figure":
+      return wrapNoTestBlock(serializeFigure(normalizeFigure(node.attrs ?? {})), node);
     case "mathBlock":
       return wrapNoTestBlock(`$$\n${(node.attrs?.latex as string) || ""}\n$$`, node);
     default:

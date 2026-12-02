@@ -1,6 +1,6 @@
 import { db, FieldValue } from "../config/firebase";
 import { AppError } from "../utils/AppError";
-import { deleteAttachmentFile, refreshSignedUrl, uploadNoteAttachment } from "./storage.service";
+import { deleteAttachmentFile, refreshSignedUrl, uploadNoteAttachment, type AttachmentPurpose } from "./storage.service";
 
 const collection = db.collection("attachments");
 
@@ -18,8 +18,13 @@ export async function listAttachmentsForNote(noteId: string) {
   return attachments;
 }
 
-export async function addAttachment(userId: string, noteId: string, file: Express.Multer.File) {
-  const uploaded = await uploadNoteAttachment(userId, noteId, file);
+export async function addAttachment(
+  userId: string,
+  noteId: string,
+  file: Express.Multer.File,
+  purpose: AttachmentPurpose = "source"
+) {
+  const uploaded = await uploadNoteAttachment(userId, noteId, file, purpose);
 
   const docRef = collection.doc();
   const payload = {
@@ -30,6 +35,8 @@ export async function addAttachment(userId: string, noteId: string, file: Expres
     fileType: uploaded.fileType,
     fileSize: uploaded.fileSize,
     url: uploaded.url,
+    purpose,
+    ...(uploaded.width && uploaded.height ? { width: uploaded.width, height: uploaded.height } : {}),
     createdAt: FieldValue.serverTimestamp(),
   };
   await docRef.set(payload);
@@ -53,6 +60,26 @@ export async function deleteAllAttachmentsForNote(noteId: string) {
   await Promise.all(
     snapshot.docs.map(async (doc) => {
       await deleteAttachmentFile(doc.data().storagePath);
+      await doc.ref.delete();
+    })
+  );
+}
+
+// Pictures placed in a note's text are referred to by id from its Markdown. Once the saved text
+// no longer mentions one, the file is deleted. A picture uploaded in the last hour is kept
+// whatever the text says: it may belong to an edit that hasn't been saved yet.
+const UNSAVED_GRACE_MS = 60 * 60 * 1000;
+
+export async function pruneUnusedFigureImages(noteId: string, markdown: string): Promise<void> {
+  const snapshot = await collection.where("noteId", "==", noteId).get();
+  const now = Date.now();
+  await Promise.all(
+    snapshot.docs.map(async (doc) => {
+      const data = doc.data();
+      if (data.purpose !== "figure" || markdown.includes(doc.id)) return;
+      const created = data.createdAt?.toMillis?.() ?? now;
+      if (now - created < UNSAVED_GRACE_MS) return;
+      await deleteAttachmentFile(data.storagePath);
       await doc.ref.delete();
     })
   );

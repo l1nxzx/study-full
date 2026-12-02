@@ -1,0 +1,303 @@
+import { createElement, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent, type ReactNode } from "react";
+import { useNoteAssets } from "@/components/notes/figure/noteAssetsContext";
+import type { FigureAnchor, FigureLabel, FigureSpec, LabelSide } from "@/lib/figure/spec";
+import { parseDrawing, type Drawing, type SvgNode } from "@/lib/figure/svg";
+import { NO_TEST_TITLE } from "@/lib/aiMarkup";
+import { cn } from "@/lib/utils";
+
+/*
+ * A figure in a note: a drawing (SVG) or an uploaded picture, with labels written beside it
+ * and an arrow from each label to the part it names. The drawing sits in a "stage": a row with
+ * a gutter on each side that has labels. Labels are ordinary text in those gutters (so they
+ * wrap, follow the note's fonts and can be selected), placed at the height of the part they
+ * name and pushed apart where they would touch; the arrows are drawn over the stage.
+ *
+ * Where the figure sits in the text (floating left or right so the text flows around it, or
+ * on a row of its own) and how wide it is come from the spec; the styles are in index.css.
+ */
+
+const GAP = 5;
+
+interface Placed {
+  side: LabelSide;
+  top: number;
+  /** Arrow from (sx, sy) at the label to (ax, ay) at the part; null when the part wasn't found. */
+  sx: number;
+  sy: number;
+  ax: number | null;
+  ay: number | null;
+}
+
+interface Placement {
+  items: Placed[];
+  width: number;
+  height: number;
+  minHeight: number;
+}
+
+function renderNode(node: SvgNode, key: string | number, extra?: Record<string, unknown>): ReactNode {
+  const props: Record<string, unknown> = { key, ...node.props, ...extra };
+  if (Object.keys(node.style).length > 0) props.style = node.style;
+  return createElement(
+    node.tag,
+    props,
+    ...node.children.map((child, i) => (typeof child === "string" ? child : renderNode(child, i)))
+  );
+}
+
+/** Where a point label lies in the drawing, as shares of its width and height. */
+function pointFraction(anchor: Extract<FigureAnchor, { kind: "point" }>, drawing: Drawing | null): { fx: number; fy: number } {
+  if (anchor.percent || !drawing) return { fx: anchor.x / 100, fy: anchor.y / 100 };
+  const { x, y, w, h } = drawing.viewBox;
+  return { fx: (anchor.x - x) / w, fy: (anchor.y - y) / h };
+}
+
+function guessSide(label: FigureLabel, drawing: Drawing | null): LabelSide {
+  if (label.side) return label.side;
+  if (label.anchor.kind === "point") return pointFraction(label.anchor, drawing).fx < 0.5 ? "left" : "right";
+  return "right";
+}
+
+function round(n: number): number {
+  return Math.round(n * 2) / 2;
+}
+
+interface FigureContentProps {
+  spec: FigureSpec;
+  /** Reports where the drawing was clicked, as shares (0 to 1) of its width and height. */
+  onPlace?: (fx: number, fy: number) => void;
+  /** The label whose arrow the editor is highlighting. */
+  activeLabel?: number | null;
+}
+
+// The picture or drawing, its labels and its caption - without the element that positions it.
+export function FigureContent({ spec, onPlace, activeLabel }: FigureContentProps) {
+  const uid = useId().replace(/[^A-Za-z0-9]/g, "");
+  const assets = useNoteAssets();
+  const drawing = useMemo(() => (spec.svg ? parseDrawing(spec.svg, `f${uid}-`) : null), [spec.svg, uid]);
+  const image = spec.image ? assets.resolveImage(spec.image) : undefined;
+  const [imageFailed, setImageFailed] = useState(false);
+
+  const stageRef = useRef<HTMLDivElement>(null);
+  const artRef = useRef<HTMLDivElement>(null);
+  const labelEls = useRef<(HTMLDivElement | null)[]>([]);
+  const [placement, setPlacement] = useState<Placement | null>(null);
+
+  const guessed = useMemo(() => spec.labels.map((l) => guessSide(l, drawing)), [spec.labels, drawing]);
+  const sideOf = (i: number): LabelSide => placement?.items[i]?.side ?? guessed[i];
+  const hasLeft = spec.labels.some((_, i) => sideOf(i) === "left");
+  const hasRight = spec.labels.some((_, i) => sideOf(i) === "right");
+
+  const measure = useCallback(() => {
+    const stage = stageRef.current;
+    const art = artRef.current;
+    if (!stage || !art || spec.labels.length === 0) {
+      setPlacement((prev) => (prev === null ? prev : null));
+      return;
+    }
+    const s = stage.getBoundingClientRect();
+    const a = art.getBoundingClientRect();
+    if (a.width < 1 || a.height < 1) return;
+    const artLeft = a.left - s.left;
+    const artRight = a.right - s.left;
+
+    const raw = spec.labels.map((label, i) => {
+      let fraction: { fx: number; fy: number } | null = null;
+      if (label.anchor.kind === "point") {
+        fraction = pointFraction(label.anchor, drawing);
+      } else {
+        const id = drawing?.ids[label.anchor.id];
+        const el = id ? art.querySelector<SVGGraphicsElement>(`#${CSS.escape(id)}`) : null;
+        if (el) {
+          const r = el.getBoundingClientRect();
+          fraction = { fx: (r.left + r.width / 2 - a.left) / a.width, fy: (r.top + r.height / 2 - a.top) / a.height };
+        }
+      }
+      const side: LabelSide = label.side ?? (fraction ? (fraction.fx < 0.5 ? "left" : "right") : "right");
+      const ay = fraction ? a.top - s.top + fraction.fy * a.height : a.height / 2;
+      const ax = fraction ? artLeft + fraction.fx * a.width : null;
+      const h = labelEls.current[i]?.offsetHeight ?? 0;
+      return { i, side, ax, ay: fraction ? ay : null, aim: ay, h };
+    });
+
+    const items: Placed[] = new Array(spec.labels.length);
+    let minHeight = a.height;
+    for (const side of ["left", "right"] as const) {
+      const group = raw.filter((r) => r.side === side).sort((p, q) => p.aim - q.aim);
+      if (group.length === 0) continue;
+      // Each label centred on its part, pushed down until it clears the one above.
+      const tops: number[] = [];
+      let cursor = 0;
+      for (const r of group) {
+        const top = Math.max(r.aim - r.h / 2, cursor);
+        tops.push(top);
+        cursor = top + r.h + GAP;
+      }
+      // Pulled back up where the last one would fall below the drawing; the stage grows when
+      // there are more labels than fit beside it.
+      const total = group.reduce((sum, r) => sum + r.h, 0) + GAP * (group.length - 1);
+      const limit = Math.max(a.height, total);
+      let bottom = limit;
+      for (let k = group.length - 1; k >= 0; k--) {
+        tops[k] = Math.min(tops[k], bottom - group[k].h);
+        bottom = tops[k] - GAP;
+      }
+      cursor = 0;
+      for (let k = 0; k < group.length; k++) {
+        tops[k] = Math.max(tops[k], cursor);
+        cursor = tops[k] + group[k].h + GAP;
+        minHeight = Math.max(minHeight, tops[k] + group[k].h);
+      }
+      group.forEach((r, k) => {
+        items[r.i] = {
+          side,
+          top: round(tops[k]),
+          sx: round(side === "left" ? artLeft - 3 : artRight + 3),
+          sy: round(tops[k] + r.h / 2),
+          ax: r.ax === null ? null : round(r.ax),
+          ay: r.ay === null ? null : round(r.ay),
+        };
+      });
+    }
+
+    const next: Placement = { items, width: round(s.width), height: round(Math.max(s.height, minHeight)), minHeight: round(minHeight) };
+    setPlacement((prev) => (prev && JSON.stringify(prev) === JSON.stringify(next) ? prev : next));
+  }, [spec.labels, drawing]);
+
+  const labelsKey = JSON.stringify(spec.labels);
+  useLayoutEffect(() => {
+    measure();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [measure, labelsKey, hasLeft, hasRight, image?.url, spec.width, spec.align]);
+
+  useEffect(() => {
+    const stage = stageRef.current;
+    if (!stage || spec.labels.length === 0) return;
+    const observer = new ResizeObserver(() => measure());
+    observer.observe(stage);
+    // Label heights change when the fonts arrive.
+    void document.fonts?.ready.then(() => measure());
+    return () => observer.disconnect();
+  }, [measure, spec.labels.length]);
+
+  function handleClick(e: MouseEvent) {
+    if (!onPlace || !artRef.current) return;
+    const a = artRef.current.getBoundingClientRect();
+    if (a.width < 1 || a.height < 1) return;
+    onPlace(Math.min(1, Math.max(0, (e.clientX - a.left) / a.width)), Math.min(1, Math.max(0, (e.clientY - a.top) / a.height)));
+  }
+
+  const label = spec.alt || spec.caption || "Figure";
+  let art: ReactNode;
+  if (spec.image) {
+    if (!image || imageFailed) {
+      art = (
+        <div className="study-figure-missing" style={{ aspectRatio: "4 / 3" }}>
+          {image ? "The picture could not be loaded" : "The picture is not available"}
+        </div>
+      );
+    } else {
+      art = (
+        <img
+          src={image.url}
+          alt={spec.alt || spec.caption}
+          width={image.width ?? undefined}
+          height={image.height ?? undefined}
+          loading="lazy"
+          decoding="async"
+          draggable={false}
+          onError={() => setImageFailed(true)}
+        />
+      );
+    }
+  } else if (drawing) {
+    art = renderNode(drawing.root, "svg", { role: "img", "aria-label": label, focusable: "false" });
+  } else {
+    art = (
+      <div className="study-figure-missing" style={{ aspectRatio: "4 / 3" }}>
+        This drawing could not be shown
+      </div>
+    );
+  }
+
+  const arrowId = `${uid}-arrow`;
+  const stageStyle: CSSProperties & Record<string, string | number | undefined> = {
+    "--fig-lg": hasLeft ? "clamp(6rem, 27%, 9rem)" : "0px",
+    "--fig-rg": hasRight ? "clamp(6rem, 27%, 9rem)" : "0px",
+    minHeight: placement?.minHeight,
+  };
+
+  return (
+    <>
+      <div ref={stageRef} className="study-figure-stage" style={stageStyle}>
+        <div
+          ref={artRef}
+          className={cn("study-figure-art", onPlace && "study-figure-art-placing")}
+          onClick={onPlace ? handleClick : undefined}
+        >
+          {art}
+        </div>
+
+        {spec.labels.length > 0 && (
+          <>
+            {placement && (
+              <svg className="study-figure-arrows" width={placement.width} height={placement.height} aria-hidden>
+                <defs>
+                  <marker id={arrowId} viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+                    <path d="M0.5 0.8 L7 4 L0.5 7.2" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round" />
+                  </marker>
+                </defs>
+                {placement.items.map((p, i) =>
+                  p && p.ax !== null && p.ay !== null ? (
+                    <line
+                      key={i}
+                      x1={p.sx}
+                      y1={p.sy}
+                      x2={p.ax}
+                      y2={p.ay}
+                      markerEnd={`url(#${arrowId})`}
+                      className={cn(activeLabel === i && "study-figure-arrow-active")}
+                    />
+                  ) : null
+                )}
+              </svg>
+            )}
+            {spec.labels.map((l, i) => {
+              const p = placement?.items[i];
+              return (
+                <div
+                  key={i}
+                  ref={(el) => {
+                    labelEls.current[i] = el;
+                  }}
+                  className={cn("study-figure-label", activeLabel === i && "study-figure-label-active")}
+                  data-side={sideOf(i)}
+                  style={{ top: p?.top ?? 0, visibility: p ? "visible" : "hidden" }}
+                >
+                  {l.text}
+                </div>
+              );
+            })}
+          </>
+        )}
+      </div>
+      {spec.caption && <figcaption className="study-figure-caption">{spec.caption}</figcaption>}
+    </>
+  );
+}
+
+// A figure as it is read: the element that places it in the text, around its content.
+export function FigureView({ spec }: { spec: FigureSpec }) {
+  return (
+    <figure
+      className="study-figure"
+      data-align={spec.align}
+      data-labeled={spec.labels.length > 0 ? "" : undefined}
+      data-no-test={spec.noTest ? "" : undefined}
+      title={spec.noTest ? NO_TEST_TITLE : undefined}
+      style={{ "--fig-w": `${spec.width}%` } as CSSProperties}
+    >
+      <FigureContent spec={spec} />
+    </figure>
+  );
+}

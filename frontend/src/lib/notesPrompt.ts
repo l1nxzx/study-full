@@ -1,3 +1,5 @@
+import { FIGURE_FORMAT_RULES } from "@/lib/figure/prompt";
+
 export type PromptSource = "handwritten" | "presentation";
 export type PromptFidelity = "exact" | "tidy" | "free";
 
@@ -158,8 +160,8 @@ export function buildConversionPrompt({ source, fidelity, subjectName }: Convers
         }`;
 
   const figureRule = handwritten
-    ? "- If the notes contain a diagram, sketch, or figure, do not try to draw it. Insert a short italic placeholder describing it instead, e.g. *(diagram: force vectors on an inclined plane)*. The original photo will be attached separately in the app."
-    : "- If a slide contains a picture, diagram, chart or graph, do not try to draw it. Write down the information it carries as text (its labels, the values or the relationship it shows - as a list or a table where that fits), and add a short italic placeholder describing it, e.g. *(diagram: the water cycle)*. A purely decorative picture is simply left out.";
+    ? "- If the notes contain a diagram or sketch that can be redrawn as a clean, simple schematic (a labelled cell, an apparatus, a graph, a cycle), redraw it faithfully as a figure block, following FIGURES below, placed where it is in the notes. Draw only what is on the page. If it is a photograph or too detailed to redraw faithfully, do not invent one: insert a short italic placeholder describing it instead, e.g. *(diagram: force vectors on an inclined plane)*. The original photo will be attached separately in the app."
+    : "- If a slide contains a diagram, chart or graph that can be redrawn as a clean, simple schematic, redraw it faithfully as a figure block, following FIGURES below, placed where it is on the slide. Draw only what is on the slide. If it is a photograph or too detailed to redraw, write down the information it carries as text (its labels, the values or the relationship it shows - as a list or a table where that fits), and add a short italic placeholder describing it, e.g. *(diagram: the water cycle)*. A purely decorative picture is simply left out.";
 
   const calloutRule =
     fidelity === "exact"
@@ -211,6 +213,9 @@ MATH FORMATTING (KaTeX)
 - For multiple aligned equations or steps, use a single $$ ... $$ block with \\begin{aligned} ... \\end{aligned} inside it (align each line with & and separate lines with \\\\). Never use \\begin{align} outside of a math block, and never split one multi-line derivation across several separate $$ blocks unless they are clearly separate ideas.
 - Use standard LaTeX commands only (\\frac, \\sqrt, \\sum, \\int, \\left/\\right, Greek letters like \\alpha, subscripts/superscripts, etc.). Do not invent commands or use packages that don't exist in KaTeX.
 - Chemical equations, units, and simple variable names can stay as plain text unless they are clearly meant as a formula.
+
+FIGURES (drawings that sit in the text)
+${FIGURE_FORMAT_RULES}
 
 ${text.closing}`;
 }

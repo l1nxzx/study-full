@@ -29,8 +29,11 @@ export function deleteNote(id: string) {
   return apiClient.delete(`/notes/${id}`);
 }
 
-export function uploadAttachment(noteId: string, file: File) {
+// "source": an original photo or PDF the note was made from. "figure": a picture shown in the
+// note's text (images only; the note's Markdown refers to it by id).
+export function uploadAttachment(noteId: string, file: File, purpose: "source" | "figure" = "source") {
   const formData = new FormData();
+  formData.append("purpose", purpose);
   formData.append("file", file);
   return apiClient
     .post<Attachment>(`/notes/${noteId}/attachments`, formData, {

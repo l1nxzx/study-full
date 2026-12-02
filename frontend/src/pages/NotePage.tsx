@@ -6,6 +6,7 @@ import { Page } from "@/components/layout/PageHeader";
 import { AiReviewBanner } from "@/components/notes/AiReviewBanner";
 import { AiRewriteDialog } from "@/components/notes/AiRewriteDialog";
 import { AttachmentList } from "@/components/notes/AttachmentList";
+import { NoteAssetsProvider } from "@/components/notes/figure/NoteAssets";
 import { NoteStatsSection } from "@/components/stats/EntityStats";
 import { MarkdownRenderer } from "@/components/notes/MarkdownRenderer";
 import { NoteEditor, type NoteEditorValues } from "@/components/notes/NoteEditor";
@@ -22,17 +23,18 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Skeleton, SkeletonLines } from "@/components/ui/skeleton";
 import { useAiPanel } from "@/hooks/useAiPanel";
-import { useDeleteNote, useNote, useUpdateNote } from "@/hooks/useNotes";
+import { useDeleteNote, useNote, useUpdateNote, useUploadAttachment } from "@/hooks/useNotes";
 import { useSubject } from "@/hooks/useSubjects";
 import { findAdditions, findAlterations, removeAddition, resolveAlteration, resolveAllAlterations } from "@/lib/aiMarkup";
 import { formatDateLong } from "@/lib/date";
+import { withoutFigures } from "@/lib/figure/spec";
 
 // The rich WYSIWYG editor pulls in Tiptap/ProseMirror - lazy-loaded so that bundle only
 // ships to users who actually open it, instead of growing the app's main chunk.
 const RichNoteEditor = lazy(() => import("@/components/notes/rich-editor/RichNoteEditor"));
 
 function readingMinutes(markdown: string): number {
-  const words = markdown.split(/\s+/).filter(Boolean).length;
+  const words = withoutFigures(markdown).split(/\s+/).filter(Boolean).length;
   return Math.max(1, Math.round(words / 200));
 }
 
@@ -55,6 +57,7 @@ export function NotePage() {
   const { data: subject } = useSubject(note?.subjectId ?? undefined);
   const updateNote = useUpdateNote();
   const deleteNote = useDeleteNote();
+  const uploadAttachment = useUploadAttachment();
   const { setActiveNote, toolMode, setToolMode, isOpen: panelOpen, notesRevealed, toggleNotesRevealed, open: openAiPanel } = useAiPanel();
 
   const [isEditing, setIsEditing] = useState(false);
@@ -118,6 +121,11 @@ export function NotePage() {
     );
   }
 
+  // A picture for the note's text (not one of the original files it was made from).
+  function uploadFigureImage(file: File) {
+    return uploadAttachment.mutateAsync({ noteId: note!.id, file, purpose: "figure" });
+  }
+
   function openStudyTools() {
     if (toolMode === "quiz") setToolMode("none");
     openAiPanel();
@@ -131,6 +139,7 @@ export function NotePage() {
 
   if (isEditing) {
     return (
+      <NoteAssetsProvider attachments={note.attachments}>
       <Page width="wide">
         <NoteEditor
           heading="Editing note"
@@ -152,8 +161,10 @@ export function NotePage() {
           isSubmitting={false}
           submitLabel="Save changes"
           error={error}
+          onUploadImage={uploadFigureImage}
         />
       </Page>
+      </NoteAssetsProvider>
     );
   }
 
@@ -163,6 +174,8 @@ export function NotePage() {
         <Suspense fallback={<SkeletonLines lines={6} className="max-w-[46rem]" />}>
           <RichNoteEditor
             content={unsaved?.markdown ?? note.contentMarkdown}
+            attachments={note.attachments}
+            onUploadImage={uploadFigureImage}
             isSaving={false}
             onSave={(markdown) => {
               setUnsaved(null);
@@ -180,6 +193,7 @@ export function NotePage() {
   }
 
   return (
+    <NoteAssetsProvider attachments={note.attachments}>
     <Page width="reading">
       <header className="mb-10">
         <h1 className="material-title">{note.title}</h1>
@@ -291,5 +305,6 @@ export function NotePage() {
         onApply={saveContent}
       />
     </Page>
+    </NoteAssetsProvider>
   );
 }
