@@ -19,7 +19,12 @@ export const create = asyncHandler(async (req: Request, res: Response) => {
 });
 
 export const update = asyncHandler(async (req: Request, res: Response) => {
-  const updated = await notesService.updateNote(req.user!.userId, String(req.params.id), req.body);
+  // ?autosave=1: a live save from an editor (lean answer); &prune=1 when the editor closes.
+  const lean = req.query.autosave === "1";
+  const updated = await notesService.updateNote(req.user!.userId, String(req.params.id), req.body, {
+    lean,
+    prune: lean ? req.query.prune === "1" : undefined,
+  });
   res.json(updated);
 });
 

@@ -56,6 +56,16 @@ Note attachments (`POST /api/notes/:id/attachments`, max 5 files, 20 MB each; JP
 
 Each attachment has a `purpose` (a form field on upload): `source` (an original photo or PDF the note was made from, listed under "Source files"; older files have no field and count as `source`) or `figure` (a picture placed in the note's text; images only; transparency is kept as PNG, other images become JPEG; `width` and `height` are stored). Signed URLs are renewed on every read, and their expiry is rounded to midnight UTC so a link is the same all day and the browser can cache the picture. When a note's text is saved, `figure` pictures its Markdown no longer mentions are deleted (`pruneUnusedFigureImages`), except ones uploaded in the last hour, which may belong to an unsaved edit.
 
+### Live saving of notes
+
+Editing a saved note never asks you to press Save. Both editors (Markdown and details, and Format visually) save as you work through `frontend/src/hooks/useAutosave.ts`:
+
+- Changes are collected and sent after about a second of stillness (`delay`), or after 6 seconds at most while typing goes on (`maxWait`). A pick from a list (subject, date, class session) is sent after 250 ms. A value equal to the one last saved is not sent, and only the fields that changed are (the Markdown editor), so a burst of typing is a handful of requests.
+- One request is on its way at a time; changes made meanwhile go in the next one straight after. A failed save is retried with growing pauses (2 s up to 30 s) and the text stays in the editor; the status shows "Not saved yet. Trying again." with a Retry link. A note that can't be saved yet (empty title, no subject) says why and sends nothing.
+- It flushes at once when the tab is hidden, the page closes, the editor is left (Done, the Back button, navigating elsewhere), and the browser warns before closing a tab with something unsaved.
+- The requests are `PATCH /api/notes/:id?autosave=1`: the server answers with what it stored instead of reloading the note with its files, and does not tidy up pictures. The last request, as an editor closes, adds `&prune=1` so pictures the text no longer uses are deleted once. The page's cache is updated first (`useAutosaveNote`), and any load of the note still on its way is dropped, so it can't bring back older text.
+- Creating a new note keeps an explicit Create button: there is nothing to save to yet.
+
 ### Figures (drawings and pictures in notes)
 
 A figure is a fenced block in the note's Markdown whose language is `figure`: settings (`align`, `width`, `caption`, `alt`, and optional `text-size`, `arrow-size`, `text-color`, `arrow-color`), label lines (`Nucleus -> 100,82`), then one `<svg>` (a drawing) or `image: <attachment id>` (an uploaded picture). `frontend/src/lib/figure/spec.ts` is the one place that reads and writes the block; `docs/DECISIONS.md` explains the choices.

@@ -1,27 +1,31 @@
-import { EditorContent, useEditor } from "@tiptap/react";
+import { EditorContent, useEditor, type Editor } from "@tiptap/react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { getErrorMessage } from "@/api/client";
 import { FigureEditDialog } from "@/components/notes/figure/FigureEditDialog";
 import { NoteAssetsProvider } from "@/components/notes/figure/NoteAssets";
+import { SaveStatus } from "@/components/notes/SaveStatus";
 import { EditorToolbar } from "@/components/notes/rich-editor/EditorToolbar";
-import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
 import { InlineError } from "@/components/shared/EmptyState";
 import { Button } from "@/components/ui/button";
+import { useAutosave } from "@/hooks/useAutosave";
 import { usePauseRefresh } from "@/hooks/usePauseRefresh";
 import { useCloseOnBack } from "@/lib/closeOnBack";
 import { emptyFigure } from "@/lib/figure/spec";
 import { buildRichEditorExtensions } from "@/lib/richEditor/extensions";
 import { markdownToTiptap } from "@/lib/richEditor/markdownToTiptap";
 import { tiptapToMarkdown } from "@/lib/richEditor/tiptapToMarkdown";
+import type { TiptapNode } from "@/lib/richEditor/markdownToTiptap";
 import { PROSE_CLASSES } from "@/lib/proseClasses";
 import { cn } from "@/lib/utils";
 import type { Attachment } from "@/types";
 
 interface RichNoteEditorProps {
+  /** The note's text when the editor opens. */
   content: string;
-  onSave: (markdown: string) => void;
-  onCancel: () => void;
-  isSaving?: boolean;
+  /** Stores the text. Called by live saving, a few times while typing goes on and once as the editor closes. */
+  onAutosave: (markdown: string, info: { final: boolean }) => Promise<void>;
+  /** The editor was closed (after everything was saved). */
+  onDone: () => void;
   /** The note's files, so its pictures can be shown. */
   attachments?: Attachment[];
   /** Stores a picture for the note and returns it. Without it, pictures can't be added. */
@@ -30,22 +34,42 @@ interface RichNoteEditorProps {
 
 // A true WYSIWYG surface for editing just a note's content (title/subject/date stay in
 // the existing NoteEditor's raw-text "Edit" flow) - converts this app's Markdown into a
-// Tiptap document on open and back on Save. See lib/richEditor/ for the bidirectional
-// conversion and the custom callout/highlight/math node types.
+// Tiptap document on open and back as it is saved. See lib/richEditor/ for the bidirectional
+// conversion and the custom callout/highlight/math/figure node types.
 //
-// The note keeps its reading typography while being formatted; only the toolbar, pinned to
-// the top of the page, says you're editing.
-function RichNoteEditor({ content, onSave, onCancel, isSaving, attachments = [], onUploadImage }: RichNoteEditorProps) {
+// Changes are saved as you make them (hooks/useAutosave.ts): after a moment of stillness, and
+// when you leave. Done closes the editor once everything is stored; a failed save keeps the
+// editor open with the text in it. The note keeps its reading typography while being formatted;
+// only the toolbar, pinned to the top of the page, says you're editing.
+function RichNoteEditor({ content, onAutosave, onDone, attachments = [], onUploadImage }: RichNoteEditorProps) {
   const extensions = useMemo(() => buildRichEditorExtensions(), []);
-  const initialDoc = useMemo(() => markdownToTiptap(content), [content]);
-  const [dirty, setDirty] = useState(false);
+  // The note changes under us as it is saved; the editor holds its own text from here on.
+  const [initialDoc] = useState(() => markdownToTiptap(content));
   usePauseRefresh();
-  const [confirmDiscard, setConfirmDiscard] = useState(false);
-  // Formatting is a mode of the note page: the system Back leaves it like Cancel, but asks
-  // first when there are unsaved changes.
+
+  // Declared before the editor, so when this goes away it saves the editor's text before the editor is torn down.
+  const editorRef = useRef<Editor | null>(null);
+  const lastRead = useRef(content);
+  const autosave = useAutosave<string>({
+    initial: content,
+    read: () => {
+      const current = editorRef.current;
+      if (current && !current.isDestroyed) lastRead.current = tiptapToMarkdown(current.getJSON() as TiptapNode);
+      return lastRead.current;
+    },
+    save: (markdown, info) => onAutosave(markdown, { final: info.final }),
+  });
+  const [closing, setClosing] = useState(false);
+  async function finish() {
+    if (closing) return;
+    setClosing(true);
+    const saved = await autosave.flush(true);
+    setClosing(false);
+    if (saved) onDone();
+  }
+  // Back leaves the editor like Done; if saving fails it stays open.
   useCloseOnBack(true, () => {
-    if (!dirty) return void onCancel();
-    setConfirmDiscard(true);
+    void finish();
     return false;
   });
 
@@ -65,7 +89,7 @@ function RichNoteEditor({ content, onSave, onCancel, isSaving, attachments = [],
   const editor = useEditor({
     extensions,
     content: initialDoc,
-    onUpdate: () => setDirty(true),
+    onUpdate: () => autosave.notify(),
     // The toolbar shows which formats apply at the cursor, so it follows every selection change.
     shouldRerenderOnTransaction: true,
     editorProps: {
@@ -119,10 +143,9 @@ function RichNoteEditor({ content, onSave, onCancel, isSaving, attachments = [],
     addImagesRef.current = (files, pos) => void addImages(files, pos);
   });
 
-  function handleSave() {
-    if (!editor) return;
-    onSave(tiptapToMarkdown(editor.getJSON()));
-  }
+  useEffect(() => {
+    editorRef.current = editor;
+  }, [editor]);
 
   return (
     <NoteAssetsProvider attachments={knownAttachments}>
@@ -130,11 +153,9 @@ function RichNoteEditor({ content, onSave, onCancel, isSaving, attachments = [],
       <div className="sticky top-0 z-20 -mx-5 -mt-6 border-b border-rule bg-canvas sm:-mx-8 lg:-mx-12 lg:-mt-11">
         <div className="flex items-center gap-3 px-5 pb-1 pt-3 sm:px-8 lg:px-12">
           <p className="min-w-0 flex-1 truncate text-sm font-medium text-fg-muted">Formatting this note</p>
-          <Button variant="ghost" size="sm" onClick={onCancel}>
-            Cancel
-          </Button>
-          <Button size="sm" onClick={handleSave} disabled={isSaving || !editor}>
-            {isSaving ? "Saving..." : "Save"}
+          <SaveStatus status={autosave.status} onRetry={() => void autosave.flush()} className="shrink-0" />
+          <Button size="sm" onClick={() => void finish()} disabled={!editor || closing}>
+            {closing ? "Saving..." : "Done"}
           </Button>
         </div>
         {editor && (
@@ -170,17 +191,6 @@ function RichNoteEditor({ content, onSave, onCancel, isSaving, attachments = [],
         onSave={(spec) => {
           editor?.chain().focus().insertFigure(spec).run();
           setDrawingOpen(false);
-        }}
-      />
-      <ConfirmDialog
-        open={confirmDiscard}
-        onOpenChange={setConfirmDiscard}
-        title="Discard your changes?"
-        description="Your edits to this note haven't been saved."
-        confirmLabel="Discard"
-        onConfirm={() => {
-          setConfirmDiscard(false);
-          onCancel();
         }}
       />
     </div>

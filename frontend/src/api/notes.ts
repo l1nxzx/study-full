@@ -25,6 +25,12 @@ export function updateNote(id: string, input: Partial<NoteInput>) {
   return apiClient.patch<NoteDetail>(`/notes/${id}`, input).then((r) => r.data);
 }
 
+// A live save from an editor: the server answers with what it stored, without the note's files.
+// `prune` asks it to also delete pictures the text no longer uses (sent when an editor closes).
+export function autosaveNote(id: string, input: Partial<NoteInput>, options: { prune?: boolean } = {}) {
+  return apiClient.patch(`/notes/${id}`, input, { params: { autosave: 1, ...(options.prune ? { prune: 1 } : {}) } }).then(() => undefined);
+}
+
 export function deleteNote(id: string) {
   return apiClient.delete(`/notes/${id}`);
 }
