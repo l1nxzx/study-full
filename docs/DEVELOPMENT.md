@@ -46,7 +46,6 @@ Backend (`backend/src/config/env.ts`, template `backend/.env.example`):
 | `FIREBASE_STORAGE_BUCKET`       | required                 | Checked at boot                                                       |
 | `OPENAI_API_KEY`                | unset                    | Unset disables AI                                                     |
 | `OPENAI_MODEL_DEFAULT` / `_ADVANCED` | `gpt-4o-mini` / `gpt-4o` |                                                                  |
-| `STUDY_CLEANUP_EMAIL`, `STUDY_CLEANUP_DATES` | unset       | Read directly from `process.env`, not in `env.ts`. One-off data deletion, see below |
 
 Frontend: `VITE_API_URL` (optional). Leave unset in dev. In production set it to the Render URL (a trailing `/api` is stripped). `VITE_BUILD_ID` is set by `vite.config.ts` from Netlify's `COMMIT_REF`.
 
@@ -67,10 +66,6 @@ There are no automated tests and no CI. After a change:
 2. Build the app you changed.
 3. For backend logic, exercise the endpoint against a Firebase project you are allowed to write to, or state clearly that it is unverified. Pay particular attention to Firestore query and transaction behaviour.
 4. For UI changes, view at ~390 px and ~1440 px, in dark (default) and light, and check the Back button closes any overlay you added.
-
-## One-off study cleanup
-
-`runStudyCleanupOnce` deletes study time for one account on given days. It only runs when both `STUDY_CLEANUP_EMAIL` and `STUDY_CLEANUP_DATES` (`YYYY-MM-DD`, comma separated, school timezone) are set, and records completion in `meta/studyCleanup`. Remove the variables after it has run. Never set them without the owner asking.
 
 ## Deploy
 

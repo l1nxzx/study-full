@@ -25,9 +25,8 @@ Status as verified in the code. All features below are **implemented** unless no
 - No automated tests and no CI configuration (`.github/` does not exist). The backend has no linter or formatter.
 - API types are duplicated between backend and frontend and must be kept in step by hand.
 - Authorization is per-service `userId` checking, not centralized (see `docs/DECISIONS.md`). New services must repeat it.
-- `.env.example` lists `JWT_EXPIRES_IN` and OpenAI model variables, but `STUDY_CLEANUP_*` is documented only in `docs/DEVELOPMENT.md`.
 - Server memory caches and the schedule loop assume a single backend instance.
-- The school timezone is hardcoded to `Europe/Bratislava` in `icsSync.service.ts` and `studyCleanup.service.ts`.
+- The school timezone is hardcoded to `Europe/Bratislava` in `icsSync.service.ts`.
 - The iCal parser is tuned to an EduPage-style feed (**Unknown** for other providers).
 - Attachments: images and PDFs only, 20 MB, 5 files per request. There is no virus scanning.
 - The `backend/uploads/` directory only holds a `.gitkeep`; uploads go to Cloud Storage, not local disk.

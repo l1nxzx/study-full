@@ -17,7 +17,7 @@ Browser (React SPA / PWA) --/api (axios, Bearer token)--> Express API --firebase
 
 | Dir / file                | Role                                                                                                                                                  |
 | ------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `server.ts`               | Boot: verify the Storage bucket (fail fast), listen, start the schedule sync loop, run the one-off study cleanup                                      |
+| `server.ts`               | Boot: verify the Storage bucket (fail fast), listen, start the schedule sync loop                                      |
 | `app.ts`                  | Middleware order: `trust proxy`, helmet, CORS (`CORS_ORIGIN`, single origin), JSON (2 MB), morgan, `/api` rate limit, `/health` + `/api/health`, routes, 404, error handler |
 | `config/`                 | `env.ts` (zod-validated env, exits on invalid), `firebase.ts` (`db`, `bucket`, `FieldValue`, `verifyStorageBucket`), `openai.ts`, `scheduler.ts` (sync loop) |
 | `routes/`                 | One file per area, mounted in `routes/index.ts`. Wiring only: middleware, zod validation, controller                                                 |
@@ -70,7 +70,6 @@ All collections are top-level. User-owned documents carry `userId`; list queries
 | `conversations`                                     | saved AI chats (oldest messages dropped to stay under 1 MiB)                   |
 | `quizAttempts`, `tests`, `testTemplates`, `testAttempts` | quizzes, generated tests, saved test set-ups, answers and grading         |
 | `studySessions`, `activityDays`, `activityMeta`     | study time ledger and rollups                                                  |
-| `meta`                                              | server-wide markers (e.g. `meta/studyCleanup`)                                 |
 
 ## Frontend (`frontend/src`)
 

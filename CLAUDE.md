@@ -59,8 +59,7 @@ Run typecheck in both apps after any change, and the frontend lint. Run builds b
 2. Make focused changes. Reuse existing components, hooks and patterns. Do not rewrite or restyle things you were not asked to touch.
 3. Ask before: major architecture changes, destructive data changes (deleting or migrating Firestore data), adding significant dependencies, or touching deploy config (`render.yaml`, `netlify.toml`).
 4. There are no automated tests. For backend changes, reason carefully about Firestore behaviour (queries, indexes, transactions) and say what is unverified. For UI changes, look at it in a browser at phone (~390px) and desktop widths when possible, and avoid ports 3000 and 5173 if the user's dev servers may be running.
-5. The one-off `STUDY_CLEANUP_*` startup job in `studyCleanup.service.ts` deletes data. Never set those variables yourself.
-6. Update the matching doc in the same change when architecture, features, commands, env vars or decisions change.
+5. Update the matching doc in the same change when architecture, features, commands, env vars or decisions change.
 
 ## Documentation map
 
