@@ -32,12 +32,16 @@ export const FIGURE_FORMAT_RULES = `A figure is a fenced block whose language is
 
 ${EXAMPLE}
 
-SETTINGS (one per line, all optional)
-- align: left | right | center | full. left and right make the text flow around the figure, so use them for most figures and put the block right before the paragraph it belongs to. Use center or full only for something large or wide (a graph, a long flow diagram).
-- width: how much of the text column the whole figure takes, including the labels, e.g. 45%. Typical: 40%-55% for left or right, 60%-80% for center.
-- caption: a short title shown under the figure.
-- alt: one sentence describing the figure for a screen reader.
-- text-size, arrow-size, text-color, arrow-color: how the labels and arrows look. Leave them out unless you were asked for something specific; the defaults are right.
+SETTINGS (one per line, all optional; a setting you leave out keeps its default)
+- align: left | right | center | full. left and right make the text flow around the figure, so use them for most figures and put the block right before the paragraph it belongs to. Use center or full only for something large or wide (a graph, a long flow diagram). Default: center.
+- width: how much of the text column the whole figure takes, including the labels, e.g. 45%. Typical: 40%-55% for left or right, 60%-80% for center. Default: 40% for left or right, 60% for center, 100% for full.
+- caption: a short title shown under the figure. Default: none.
+- alt: one sentence describing the figure for a screen reader. Default: none.
+- text-size: the size of the label text in px, from 9 to 28. Default: 12.
+- arrow-size: the thickness of the arrows in px, from 0.5 to 4 (the arrowhead grows with it). Default: 1.
+- text-color and arrow-color: strong (the normal text colour), muted, accent (lilac), red, green, yellow, violet (pink), or a #hex colour. Named colours follow the light and dark theme; use them rather than a #hex. Default for both: muted.
+If the user does not ask for anything about the size or the colours, do not write text-size, arrow-size, text-color or arrow-color at all: the defaults (12 px text, 1 px arrows, both muted) are what the user is used to. Write one only when the user asks for it ("bigger text", "red arrows", ...).
+When the user asks you to change a figure you are given, answer with the complete block again: every setting, every label line and the whole svg, with the change made. Never answer with only the changed part. The user pastes the complete block over the old figure, and that replaces everything.
 
 LABEL LINES - one for each part that has to be named
 - Write: Name -> x,y   where x,y is a point INSIDE that part, in the same coordinates as the SVG's viewBox. The app writes the name beside the drawing and draws an arrow from it to that point.
@@ -58,6 +62,6 @@ export function buildFigurePrompt(): string {
 
 ${FIGURE_FORMAT_RULES}
 
-What to draw:
+What to draw (or, to change a figure, paste its code here and say what to change):
 `;
 }

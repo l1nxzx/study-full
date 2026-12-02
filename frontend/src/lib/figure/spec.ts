@@ -147,18 +147,35 @@ export function parseFigure(source: string): FigureSpec | null {
   return spec;
 }
 
-function parseFigureSource(source: string): FigureSpec | null {
+// The drawing in a figure's text, and everything around it (settings and label lines).
+function splitSvg(source: string): { svg: string; around: string } {
   const text = source.replace(/\r\n?/g, "\n");
   const start = text.search(/<svg[\s>]/i);
-  let svg = "";
-  let around = text;
-  if (start >= 0) {
-    const close = text.toLowerCase().lastIndexOf("</svg>");
-    const end = close >= 0 ? close + "</svg>".length : text.length;
-    svg = text.slice(start, end);
-    around = `${text.slice(0, start)}\n${text.slice(end)}`;
-  }
+  if (start < 0) return { svg: "", around: text };
+  const close = text.toLowerCase().lastIndexOf("</svg>");
+  const end = close >= 0 ? close + "</svg>".length : text.length;
+  return { svg: text.slice(start, end), around: `${text.slice(0, start)}\n${text.slice(end)}` };
+}
 
+/**
+ * Code as it is pasted from an AI: with or without the fence lines of a ```figure block (and
+ * with a plain ```svg fence too). The text between them, or the text itself when there is none.
+ */
+export function unfence(text: string): string {
+  const match = /^[ \t]*(`{3,}|~{3,})[ \t]*(?:figure|svg|xml|html)?[ \t]*\n([\s\S]*?)(?:\n[ \t]*\1[`~]*[ \t]*)?$/i.exec(text.trim());
+  return match ? match[2] : text;
+}
+
+/** Whether code describes a whole figure (it has settings or labels) and not just a drawing. */
+export function hasFigureSettings(source: string): boolean {
+  return splitSvg(source).around.split("\n").some((raw) => {
+    const line = raw.trim().replace(/^[-*+]\s+/, "");
+    return HEADER.test(line) || LABEL.test(line);
+  });
+}
+
+function parseFigureSource(source: string): FigureSpec | null {
+  const { svg, around } = splitSvg(source);
   const spec = emptyFigure();
   let widthGiven = false;
   for (const rawLine of around.split("\n")) {
