@@ -1,5 +1,6 @@
 import { AI_MODELS, openai } from "../config/openai";
 import { planTest, type QuestionKind, type QuestionSlot } from "./testPlan";
+import { randomInt } from "crypto";
 import { AppError } from "../utils/AppError";
 import { NO_TEST_CLOSE, NO_TEST_OPEN } from "../utils/noteMarkup";
 import {
@@ -438,6 +439,10 @@ export interface TestSettings {
   logic: "low" | "medium" | "high";
   durationMinutes: number;
   instructions?: string;
+  /** The student's own number of questions; null or absent means worked out from the settings. */
+  questionCount?: number | null;
+  /** How many questions are multiple choice (A-D); the rest are written. */
+  choiceQuestions?: number;
 }
 
 // What each setting means for a single question. The settings decide the plan (testPlan.ts);
@@ -479,11 +484,36 @@ const GROUNDING_RULE =
   'from climate diagrams and maps to predict trends in different regions, using examples of specific places." ' +
   "Good: questions about the concepts, processes, causes, comparisons and examples the notes themselves contain.";
 
+const CHOICE_TEXT =
+  "Multiple choice: the question has exactly four options (A, B, C, D) and exactly one of them is correct. The " +
+  "wrong options are plausible: typical mistakes and misconceptions about this material, similar in length and " +
+  'style to the correct one, never obviously silly, and never "all of the above" or "none of the above". The ' +
+  "question must be answerable without seeing the options first, and the kind of thinking above still applies: " +
+  "an understanding or deep-thinking question makes the student reason to pick the right option.";
+
 function describeSlot(slot: QuestionSlot, index: number) {
   return (
-    `Slot ${index + 1}: ${KIND_TEXT[slot.kind]}.${slot.problem ? ` ${PROBLEM_TEXT}` : ""} About ${slot.minutes} ` +
+    `Slot ${index + 1}: ${slot.format === "choice" ? "MULTIPLE CHOICE. " : "WRITTEN ANSWER. "}${KIND_TEXT[slot.kind]}.` +
+    `${slot.problem ? ` ${PROBLEM_TEXT}` : ""}${slot.format === "choice" ? ` ${CHOICE_TEXT}` : ""} About ${slot.minutes} ` +
     `minutes of work for a well-prepared student, ${slot.points} points.`
   );
+}
+
+const LETTERS = ["A", "B", "C", "D"] as const;
+
+// Checks a written multiple-choice question and shuffles its options, so the right answer isn't
+// always where the model likes to put it. Returns null when it isn't a usable question.
+function shuffledChoice(q: { options: string[]; correct: string }) {
+  const options = q.options.map((o) => o.trim().replace(/^[A-D][).:]\s+/, ""));
+  const correct = LETTERS.indexOf(q.correct as (typeof LETTERS)[number]);
+  if (options.length !== 4 || options.some((o) => !o) || correct < 0) return null;
+  if (new Set(options.map((o) => o.toLowerCase())).size !== 4) return null;
+  const order = [0, 1, 2, 3];
+  for (let i = order.length - 1; i > 0; i--) {
+    const j = randomInt(i + 1);
+    [order[i], order[j]] = [order[j], order[i]];
+  }
+  return { options: order.map((i) => options[i]), correctOption: order.indexOf(correct) };
 }
 
 function instructionsLine(settings: TestSettings) {
@@ -532,7 +562,8 @@ async function outlineTest(notesContext: string, settings: TestSettings, slots: 
     maxTokens: 4000,
     system:
       "You plan a written school test from a student's class notes. The test has a fixed list of question slots, each " +
-      "with the kind of thinking it asks for. For every slot choose a distinct topic and say in one sentence what the " +
+      "with its format (written answer or multiple choice) and the kind of thinking it asks for. For every slot " +
+      "choose a distinct topic and say in one sentence what the " +
       "question will ask (its focus), fitting the slot. Cover the material broadly: spread the slots over all the " +
       "notes and their main ideas, and never test the same thing twice. Deep-thinking slots should combine ideas, " +
       `ideally from different notes. Overall difficulty: ${DIFFICULTY_TEXT[settings.difficulty]}. ${GROUNDING_RULE}` +
@@ -564,18 +595,23 @@ async function writeQuestions(
     temperature: 0.6,
     maxTokens: 8000,
     system:
-      "You write questions for a real written school test from a student's class notes. There are no answer options: " +
-      "every question is answered in writing (a sentence, a paragraph, a calculation, a derivation). Write exactly one " +
-      "question for each slot you are given, matching its kind of thinking, its problem flag, its topic and focus, " +
-      "and its minutes: the expected answer should take about that long to write, so a long slot needs a substantial " +
-      `task, not a one-line answer. Difficulty of every question: ${DIFFICULTY_TEXT[settings.difficulty]}. Questions ` +
-      `must be clear and unambiguous. ${GROUNDING_RULE} For each ` +
-      'question also write a complete, correct "modelAnswer" built from the notes, "criteria": a short list of what ' +
-      'an answer must contain to earn full points, each one checkable, and "basis": a sentence copied word for word ' +
-      'from the notes that the answer relies on most. "topic" is 2-4 words naming what it tests.' +
+      "You write questions for a real school test from a student's class notes. Each slot says its format. A " +
+      "WRITTEN ANSWER slot has no answer options: it is answered in writing (a sentence, a paragraph, a calculation, " +
+      "a derivation). A MULTIPLE CHOICE slot has four options, exactly one correct. Write exactly one " +
+      "question for each slot you are given, matching its format, its kind of thinking, its problem flag, its topic " +
+      "and focus, and its minutes: a written answer should take about that long to write, so a long slot needs a " +
+      `substantial task, not a one-line answer. Difficulty of every question: ${DIFFICULTY_TEXT[settings.difficulty]}. ` +
+      `Questions must be clear and unambiguous. ${GROUNDING_RULE} For each ` +
+      'question also write a complete, correct "modelAnswer" built from the notes (for multiple choice: a short ' +
+      'explanation of why the correct option is right and the others are not), "criteria": a short list of what ' +
+      'a written answer must contain to earn full points, each one checkable ([] for multiple choice), and "basis": a ' +
+      'sentence copied word for word from the notes that the answer relies on most. "topic" is 2-4 words naming what ' +
+      'it tests. For multiple choice also give "options": the four option texts in order A, B, C, D (without the ' +
+      'letters), and "correct": the letter of the correct one; leave them out ([] and "") for written answers.' +
       instructionsLine(settings) +
       ' Respond as JSON: { "questions": [ { "slot": number, "prompt": string, "topic": string, "modelAnswer": string, ' +
-      '"criteria": string[], "basis": string } ] } with one entry per slot you were given.' +
+      '"criteria": string[], "basis": string, "options": string[], "correct": string } ] } with one entry per slot ' +
+      "you were given." +
       MATH_FORMATTING_INSTRUCTION +
       SLOVAK_INSTRUCTION,
     user:
@@ -599,7 +635,8 @@ export async function generateTest(notes: NoteContext[], settings: TestSettings)
   const noteWords = new Set(normalizedNotes.split(" "));
   const checkBasis = !asksBeyondNotes(settings.instructions);
 
-  const written = new Map<number, Awaited<ReturnType<typeof writeQuestions>>[number]>();
+  type Written = Awaited<ReturnType<typeof writeQuestions>>[number] & { choice: ReturnType<typeof shuffledChoice> };
+  const written = new Map<number, Written>();
   for (let round = 0; round < 3; round++) {
     const missing = slots.map((_, i) => i + 1).filter((n) => !written.has(n));
     if (missing.length === 0) break;
@@ -610,8 +647,13 @@ export async function generateTest(notes: NoteContext[], settings: TestSettings)
       if (r.status !== "fulfilled") continue;
       for (const q of r.value) {
         if (written.has(q.slot)) continue;
+        const slot = slots[q.slot - 1];
+        if (!slot) continue;
         if (checkBasis && round < 2 && !basisInNotes(q.basis, normalizedNotes, noteWords)) continue;
-        written.set(q.slot, q);
+        // A multiple-choice slot needs four distinct options and a valid answer; otherwise it is asked for again.
+        const choice = slot.format === "choice" ? shuffledChoice(q) : null;
+        if (slot.format === "choice" && !choice) continue;
+        written.set(q.slot, { ...q, choice });
       }
     }
   }
@@ -631,9 +673,11 @@ export async function generateTest(notes: NoteContext[], settings: TestSettings)
         estimatedMinutes: slot.minutes,
         topic: (q.topic || planned?.topic || "").slice(0, 80),
         modelAnswer: q.modelAnswer,
-        criteria: q.criteria,
+        criteria: slot.format === "choice" ? [] : q.criteria,
         kind: slot.kind,
         problem: slot.problem,
+        format: slot.format,
+        ...(q.choice ? { options: q.choice.options, correctOption: q.choice.correctOption } : {}),
       },
     ];
   });
@@ -702,16 +746,32 @@ async function gradeBatch(notesContext: string, questions: GradingQuestion[]) {
   return result.results;
 }
 
+/** A question already marked in code (multiple choice), passed in only for the overview. */
+export interface PreGradedQuestion {
+  topic: string;
+  question: string;
+  maxPoints: number;
+  awarded: number;
+  feedback: string;
+}
+
 // A short overview of the whole graded test, written from the per-question results.
-async function summarizeGrading(questions: GradingQuestion[], results: Awaited<ReturnType<typeof gradeBatch>>) {
+async function summarizeGrading(
+  questions: GradingQuestion[],
+  results: Awaited<ReturnType<typeof gradeBatch>>,
+  preGraded: PreGradedQuestion[]
+) {
   const byId = new Map(results.map((r) => [r.id, r]));
-  const payload = questions.map((q) => ({
-    topic: q.topic ?? "",
-    question: q.prompt,
-    maxPoints: q.points,
-    awarded: byId.get(q.id)?.awarded ?? 0,
-    feedback: byId.get(q.id)?.feedback ?? "",
-  }));
+  const payload = [
+    ...preGraded,
+    ...questions.map((q) => ({
+      topic: q.topic ?? "",
+      question: q.prompt,
+      maxPoints: q.points,
+      awarded: byId.get(q.id)?.awarded ?? 0,
+      feedback: byId.get(q.id)?.feedback ?? "",
+    })),
+  ];
   return requestJson({
     model: AI_MODELS.fast,
     schema: testGradingSummarySchema,
@@ -730,7 +790,9 @@ async function summarizeGrading(questions: GradingQuestion[], results: Awaited<R
 // few in parallel), then writes the overview. The prompt asks for evidence-based, objective marking:
 // partial credit for partially correct work, nothing for wrong or irrelevant content, and no
 // invented gaps in a correct answer.
-export async function gradeTest(notes: NoteContext[], questions: GradingQuestion[]) {
+// Multiple-choice answers are marked in code before this; they come in as `preGraded` so the
+// overview covers the whole test.
+export async function gradeTest(notes: NoteContext[], questions: GradingQuestion[], preGraded: PreGradedQuestion[] = []) {
   const notesContext = buildNotesContext(notes);
   const batches: GradingQuestion[][] = [];
   for (let i = 0; i < questions.length; i += GRADING_BATCH_SIZE) batches.push(questions.slice(i, i + GRADING_BATCH_SIZE));
@@ -740,13 +802,13 @@ export async function gradeTest(notes: NoteContext[], questions: GradingQuestion
   const results = settled.flatMap((r) => (r.status === "fulfilled" ? r.value : []));
 
   // The overview is a nicety; a failure here must not throw away the grades.
-  const overview = await summarizeGrading(questions, results).catch(() => ({
+  const overview = await summarizeGrading(questions, results, preGraded).catch(() => ({
     summary: "",
     strengths: [] as string[],
-    toReview: questions
-      .filter((q) => (results.find((r) => r.id === q.id)?.awarded ?? 0) < q.points)
-      .map((q) => q.topic ?? "")
-      .filter(Boolean),
+    toReview: [
+      ...preGraded.filter((q) => q.awarded < q.maxPoints).map((q) => q.topic),
+      ...questions.filter((q) => (results.find((r) => r.id === q.id)?.awarded ?? 0) < q.points).map((q) => q.topic ?? ""),
+    ].filter(Boolean),
   }));
   return { results, ...overview };
 }

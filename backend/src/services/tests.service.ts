@@ -6,7 +6,7 @@ import * as aiService from "./openai.service";
 import { getNoteRaw } from "./notes.service";
 import { userCache } from "../utils/userCache";
 import { invalidateStatsAnswers } from "../utils/statsCache";
-import { planTest } from "./testPlan";
+import { gradingCredits, planTest, testWritingCredits } from "./testPlan";
 
 const testsCollection = db.collection("tests");
 const attemptsCollection = db.collection("testAttempts");
@@ -38,6 +38,20 @@ interface StoredQuestion {
   // From the test plan; missing on tests made before it existed.
   kind?: "recall" | "understanding" | "deep";
   problem?: boolean;
+  // Missing on tests made before multiple choice existed: those are all written.
+  format?: "written" | "choice";
+  // Multiple choice only: the four options (A-D in this order) and the index of the correct one.
+  options?: string[];
+  correctOption?: number;
+}
+
+const LETTERS = ["A", "B", "C", "D"];
+
+const isChoice = (q: StoredQuestion) => q.format === "choice" && Array.isArray(q.options) && typeof q.correctOption === "number";
+
+/** Written questions that have an answer, the only ones the AI grades. */
+function writtenAnswered(questions: StoredQuestion[], answers: Record<string, string>) {
+  return questions.filter((q) => !isChoice(q) && (answers[q.id] ?? "").trim());
 }
 
 export interface QuestionGrade {
@@ -63,8 +77,12 @@ function publicQuestion(q: StoredQuestion, reveal: boolean) {
     topic: q.topic,
     kind: q.kind ?? null,
     problem: q.problem ?? false,
+    format: isChoice(q) ? ("choice" as const) : ("written" as const),
+    ...(isChoice(q) ? { options: q.options } : {}),
   };
-  return reveal ? { ...base, modelAnswer: q.modelAnswer, criteria: q.criteria } : base;
+  return reveal
+    ? { ...base, modelAnswer: q.modelAnswer, criteria: q.criteria, ...(isChoice(q) ? { correctOption: q.correctOption } : {}) }
+    : base;
 }
 
 function attemptSummary(id: string, data: FirebaseFirestore.DocumentData) {
@@ -237,6 +255,8 @@ function writeTest(userId: string, testId: string, run: string) {
         criteria: q.criteria,
         kind: q.kind,
         problem: q.problem,
+        format: q.format,
+        ...(q.options ? { options: q.options, correctOption: q.correctOption } : {}),
       }));
       if (!(await stillCurrent())) return;
       await ref.update({
@@ -397,20 +417,44 @@ export function submitAttempt(userId: string, id: string, input?: SaveTestAnswer
       const testDoc = await getOwnedTest(userId, data.testId);
       const test = testDoc.data()!;
       const questions = test.questions as StoredQuestion[];
-      const answered = questions.filter((q) => (answers[q.id] ?? "").trim());
+      const answered = writtenAnswered(questions, answers);
+
+      // Multiple choice is marked here, in code: full points for the right letter, none otherwise.
+      const choiceGrades = new Map<string, QuestionGrade>();
+      for (const q of questions.filter(isChoice)) {
+        const picked = LETTERS.indexOf((answers[q.id] ?? "").trim().toUpperCase());
+        const right = picked === q.correctOption;
+        choiceGrades.set(q.id, {
+          id: q.id,
+          awarded: right ? q.points : 0,
+          max: q.points,
+          feedback: picked < 0 ? "" : q.modelAnswer,
+          correctAnswer: `${LETTERS[q.correctOption!]}) ${q.options![q.correctOption!]}`,
+          toLearn: "",
+        });
+      }
+      const preGraded = questions
+        .filter((q) => choiceGrades.has(q.id) && (answers[q.id] ?? "").trim())
+        .map((q) => {
+          const g = choiceGrades.get(q.id)!;
+          return { topic: q.topic, question: q.prompt, maxPoints: g.max, awarded: g.awarded, feedback: g.awarded === g.max ? "Správne." : "Nesprávne." };
+        });
 
       let aiResult: Awaited<ReturnType<typeof aiService.gradeTest>> | null = null;
       if (answered.length > 0) {
         const notes = await loadNotes(userId, test.noteIds).catch(() => []);
         aiResult = await aiService.gradeTest(
           notes.map((n) => ({ title: n.title, contentMarkdown: stripForTesting(n.contentMarkdown) })),
-          answered.map((q) => ({ ...q, answer: answers[q.id] }))
+          answered.map((q) => ({ ...q, answer: answers[q.id] })),
+          preGraded
         );
       }
 
       const byId = new Map((aiResult?.results ?? []).map((r) => [r.id, r]));
       const results: QuestionGrade[] = questions.map((q) => {
         const answer = (answers[q.id] ?? "").trim();
+        const choice = choiceGrades.get(q.id);
+        if (choice) return choice;
         const r = byId.get(q.id);
         if (!answer) {
           return { id: q.id, awarded: 0, max: q.points, feedback: "", correctAnswer: q.modelAnswer, toLearn: "" };
@@ -433,7 +477,8 @@ export function submitAttempt(userId: string, id: string, input?: SaveTestAnswer
         results,
         summary: aiResult?.summary ?? "",
         strengths: aiResult?.strengths ?? [],
-        toReview: aiResult?.toReview ?? questions.map((q) => q.topic).filter(Boolean),
+        // Without written answers no AI ran: review what lost points.
+        toReview: aiResult?.toReview ?? [...new Set(questions.filter((q) => (results.find((r) => r.id === q.id)?.awarded ?? 0) < q.points).map((q) => q.topic).filter(Boolean))],
       };
       const gradedAt = nowIso();
       await doc.ref.update({
@@ -461,4 +506,36 @@ export function deleteAttempt(userId: string, id: string) {
     const doc = await getOwnedAttempt(userId, id);
     await doc.ref.delete();
   });
+}
+
+// ---- Credits, worked out before the request reaches the AI (routes pass these to aiLimit) ----
+
+/** Credits to write a test with these settings from this many notes. */
+export function creditsToWrite(input: CreateTestInput) {
+  return testWritingCredits(input.settings, input.noteIds.length);
+}
+
+/** Credits to write a failed test again: the same as writing it the first time. */
+export async function creditsToRetry(userId: string, testId: string) {
+  const doc = await testsCollection.doc(testId).get();
+  const data = doc.data();
+  if (!data || data.userId !== userId) return 0; // the request then fails as not found, uncounted
+  return testWritingCredits(data.settings, (data.noteIds ?? []).length);
+}
+
+/**
+ * Credits to grade an attempt: by the written answers the AI has to read (multiple choice is
+ * free). `answers` are the ones handed in with the request, if any.
+ */
+export async function creditsToGrade(userId: string, attemptId: string, answers?: Record<string, string>, regrade = false) {
+  const attempt = await attemptsCollection.doc(attemptId).get();
+  const data = attempt.data();
+  if (!data || data.userId !== userId) return 0;
+  // Handing in an attempt that is already graded just returns the grade: nothing to pay for.
+  if (data.status === "graded" && !regrade) return 0;
+  const test = await testsCollection.doc(data.testId).get();
+  const testData = test.data();
+  if (!testData || testData.userId !== userId) return 0;
+  const given = data.status === "in_progress" && answers ? answers : (data.answers ?? {});
+  return gradingCredits(writtenAnswered((testData.questions ?? []) as StoredQuestion[], given).length);
 }

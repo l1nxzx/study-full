@@ -2,13 +2,16 @@ import { NextFunction, Request, Response } from "express";
 import { db } from "../config/firebase";
 import { AppError } from "../utils/AppError";
 import { accountStatus } from "../utils/accountStatus";
+import { GRADING_CREDITS, TEST_CREDITS } from "../services/testPlan";
 
 // AI is paid per use, so every AI request is counted against the signed-in account, on the server:
 // - a short-term limit (requests in the last 10 minutes), kept in memory, against bursts;
 // - a daily allowance, kept in Firestore (`aiUsage/<userId>_<day>`), so restarts, other devices and
 //   other IP addresses don't reset it. The day is the school's (Europe/Bratislava).
 // The superadmin (role "superadmin" on the user document, read from the database, never from the
-// token) gets far higher limits. Heavier requests cost more units: writing a test costs 5, grading 3.
+// token) gets far higher limits. Heavier requests cost more units: writing a test costs 2 to 15 by its
+// size and difficulty, grading 1 to 6 by the written answers (testPlan.ts works both out), a rewrite 2.
+// A request whose cost works out to 0 (grading only multiple choice) is not counted at all.
 //
 // It must run after requireAuth. A request is counted when it is let through, before the AI is
 // called, so failed or cached answers count too: the limit is on asking, which is what can be abused.
@@ -61,11 +64,16 @@ async function takeDaily(userId: string, units: number, limit: number): Promise<
   });
 }
 
-export function aiLimit(units = 1) {
+/** A fixed cost, or one worked out from the (already validated) request. */
+type Units = number | ((req: Request, userId: string) => number | Promise<number>);
+
+export function aiLimit(cost: Units = 1) {
   return async (req: Request, _res: Response, next: NextFunction) => {
     try {
       const userId = req.user?.userId;
       if (!userId) return next(AppError.unauthorized());
+      const units = Math.max(0, Math.round(typeof cost === "function" ? await cost(req, userId) : cost));
+      if (units === 0) return next();
       const status = await accountStatus(userId);
       if (!status) return next(AppError.unauthorized("Account not found"));
       const limits = status.superadmin ? AI_LIMITS.superadmin : AI_LIMITS.user;
@@ -84,20 +92,66 @@ export function aiLimit(units = 1) {
   };
 }
 
+const HISTORY_DAYS = 14;
+
+// The day `n` days before the given school day (YYYY-MM-DD).
+function dayBefore(day: string, n: number) {
+  const d = new Date(`${day}T12:00:00Z`);
+  d.setUTCDate(d.getUTCDate() - n);
+  return d.toISOString().slice(0, 10);
+}
+
+// When the school day ends: the next midnight in Europe/Bratislava.
+function nextSchoolMidnight(now = new Date()) {
+  const parts = new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Europe/Bratislava",
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+    hourCycle: "h23",
+  }).formatToParts(now);
+  const get = (type: string) => Number(parts.find((p) => p.type === type)?.value ?? 0);
+  const elapsed = (get("hour") * 3600 + get("minute") * 60 + get("second")) * 1000 + now.getMilliseconds();
+  return new Date(now.getTime() + 86_400_000 - elapsed);
+}
+
 // What the account has left, for the app to show. Read-only: it never counts as a use.
 export async function aiUsageFor(userId: string) {
   const status = await accountStatus(userId);
   const limits = status?.superadmin ? AI_LIMITS.superadmin : AI_LIMITS.user;
-  const doc = await usage.doc(`${userId}_${schoolDay()}`).get();
-  const usedToday = Number(doc.data()?.units ?? 0);
+  const today = schoolDay();
+  const days = Array.from({ length: HISTORY_DAYS }, (_, i) => dayBefore(today, HISTORY_DAYS - 1 - i));
+  // Documents are keyed by user and day, so the last two weeks are a direct read: no query, no index.
+  const docs = await db.getAll(...days.map((day) => usage.doc(`${userId}_${day}`)));
+  const history = docs.map((doc, i) => ({
+    day: days[i],
+    units: Number(doc.data()?.units ?? 0),
+    requests: Number(doc.data()?.requests ?? 0),
+  }));
+  const usedToday = history[history.length - 1].units;
+
   const now = Date.now();
-  const usedRecently = (recent.get(userId) ?? []).filter(([at]) => now - at < BURST_WINDOW_MS).reduce((sum, [, u]) => sum + u, 0);
+  const inWindow = (recent.get(userId) ?? []).filter(([at]) => now - at < BURST_WINDOW_MS);
+  const usedRecently = inWindow.reduce((sum, [, u]) => sum + u, 0);
+  const oldest = inWindow.length ? Math.min(...inWindow.map(([at]) => at)) : null;
   return {
     perDay: limits.perDayUnits,
     usedToday,
     remainingToday: Math.max(0, limits.perDayUnits - usedToday),
+    requestsToday: history[history.length - 1].requests,
+    resetsAt: nextSchoolMidnight().toISOString(),
     burst: limits.burstUnits,
+    burstWindowMinutes: BURST_WINDOW_MS / 60_000,
+    usedRecently,
     remainingNow: Math.max(0, limits.burstUnits - usedRecently),
-    costs: { test: 5, grading: 3, rewrite: 2, other: 1 },
+    // When the oldest request in the window stops counting, freeing its credits; null when nothing is in it.
+    burstFreesAt: oldest === null ? null : new Date(oldest + BURST_WINDOW_MS).toISOString(),
+    history,
+    costs: {
+      test: { min: TEST_CREDITS.min, max: TEST_CREDITS.max },
+      grading: { min: GRADING_CREDITS.min, max: GRADING_CREDITS.max },
+      rewrite: 2,
+      other: 1,
+    },
   };
 }

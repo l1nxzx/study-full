@@ -21,10 +21,11 @@ import { useAiStatus } from "@/hooks/useAiStatus";
 import { useNotes } from "@/hooks/useNotes";
 import { useSubjects } from "@/hooks/useSubjects";
 import { rememberWritingTest } from "@/hooks/useTestWritingWatcher";
+import { QuestionMix } from "@/components/tests/QuestionMix";
 import { TestTemplatePicker } from "@/components/tests/TestTemplatePicker";
 import { formatDateShort } from "@/lib/date";
 import { DIFFICULTY_LABELS, DURATIONS, LOGIC_LABELS, testTitle, THINKING_LABELS } from "@/lib/testLabels";
-import { describePlan } from "@/lib/testPlan";
+import { describePlan, MAX_QUESTIONS, testWritingCredits } from "@/lib/testPlan";
 import { FRESHNESS } from "@/lib/freshness";
 
 const MAX_NOTES = 15;
@@ -68,6 +69,10 @@ export function NewTestPage() {
   const [logic, setLogic] = useState<testsApi.TestLogic>("medium");
   const [duration, setDuration] = useState<string>("45");
   const [instructions, setInstructions] = useState("");
+  // Your own number of questions; null while it's worked out from the settings.
+  const [totalOverride, setTotalOverride] = useState<number | null>(null);
+  // How many questions are multiple choice; by default none, every answer is written.
+  const [choiceWanted, setChoiceWanted] = useState(0);
   // Set once you change a setting by hand; until then a template may be applied automatically.
   const [touched, setTouched] = useState(false);
   const byHand =
@@ -82,7 +87,19 @@ export function NewTestPage() {
   // The subject the chosen notes share, if they share one: its template is offered first.
   const chosenSubjects = new Set((notes || []).filter((n) => selected.has(n.id)).map((n) => n.subjectId));
   const templateSubject = chosenSubjects.size === 1 ? [...chosenSubjects][0] : null;
-  const plan = describePlan({ difficulty, thinking, logic, durationMinutes: Number(duration) });
+  const baseSettings = { difficulty, thinking, logic, durationMinutes: Number(duration), questionCount: totalOverride, choiceQuestions: choiceWanted };
+  const plan = describePlan(baseSettings);
+  // The settings as they go to the server: only what differs from the defaults.
+  const settings: testsApi.TestSettings = {
+    difficulty,
+    thinking,
+    logic,
+    durationMinutes: Number(duration),
+    ...(instructions.trim() ? { instructions: instructions.trim() } : {}),
+    ...(totalOverride !== null ? { questionCount: plan.total } : {}),
+    ...(plan.choice > 0 ? { choiceQuestions: plan.choice } : {}),
+  };
+  const credits = testWritingCredits(baseSettings, Math.max(1, selected.size));
   // Until the student picks a subject, show the subject of the preselected note (if any).
   const effectiveSubject =
     subjectFilter === "auto" ? (notes?.find((n) => selected.has(n.id))?.subjectId ?? "all") : subjectFilter;
@@ -120,13 +137,7 @@ export function NewTestPage() {
       testsApi.createTest({
         noteIds: [...selected],
         ...(title.trim() ? { title: title.trim() } : {}),
-        settings: {
-          difficulty,
-          thinking,
-          logic,
-          durationMinutes: Number(duration),
-          ...(instructions.trim() ? { instructions: instructions.trim() } : {}),
-        },
+        settings,
       }),
     onSuccess: (test) => {
       rememberWritingTest(test.id);
@@ -139,7 +150,7 @@ export function NewTestPage() {
     <Page>
       <PageHeader
         title="New test"
-        description="A long written test from your notes: no answer options, every answer in your own words."
+        description="A long test from your notes: written answers in your own words, with as many multiple-choice questions as you want."
       />
 
       {writing.length > 0 && (
@@ -224,13 +235,15 @@ export function NewTestPage() {
           <div className="divide-y divide-rule">
             <SettingRow label="Template">
               <TestTemplatePicker
-                settings={{ difficulty, thinking, logic, durationMinutes: Number(duration), ...(instructions.trim() ? { instructions } : {}) }}
+                settings={settings}
                 onApply={(t) => {
                   setDifficulty(t.difficulty);
                   setThinking(t.thinking);
                   setLogic(t.logic);
                   setDuration(String(t.durationMinutes));
                   setInstructions(t.instructions ?? "");
+                  setTotalOverride(t.questionCount ?? null);
+                  setChoiceWanted(t.choiceQuestions ?? 0);
                 }}
                 subjectId={templateSubject}
                 untouched={!touched}
@@ -272,6 +285,23 @@ export function NewTestPage() {
                 className="w-full sm:w-auto"
               />
             </SettingRow>
+            <SettingRow label="Questions">
+              <QuestionMix
+                total={plan.total}
+                auto={plan.auto}
+                overridden={totalOverride !== null}
+                onTotalChange={(n) => {
+                  setTouched(true);
+                  setTotalOverride(n);
+                  // Keep the multiple-choice part within the new total ("all" stays all).
+                  setChoiceWanted((c) => (c >= plan.total ? MAX_QUESTIONS : Math.min(c, n ?? plan.auto)));
+                }}
+                choice={plan.choice}
+                onChoiceChange={byHand(setChoiceWanted)}
+                durationMinutes={Number(duration)}
+                plannedMinutes={plan.minutes}
+              />
+            </SettingRow>
             <SettingRow label="Notes for the AI" hint="Optional. Anything that helps it write the test you need.">
               <Textarea
                 value={instructions}
@@ -293,7 +323,19 @@ export function NewTestPage() {
           <div className="min-w-0" aria-live="polite">
             <p className="text-sm text-fg">
               <span className="font-medium tabular">{plan.total} questions</span>
-              <span className="text-fg-muted"> · {duration} min · {plan.parts.join(", ")}</span>
+              <span className="text-fg-muted tabular">
+                {" "}
+                · {Math.max(Number(duration), Math.round(plan.minutes))} min · {plan.points} points
+              </span>
+            </p>
+            <p className="mt-0.5 text-[0.8125rem] text-fg-muted">
+              {plan.choice === 0
+                ? "All written"
+                : plan.written === 0
+                  ? "All multiple choice"
+                  : `${plan.written} written, ${plan.choice} multiple choice`}
+              {" · "}
+              {plan.parts.join(", ")}
             </p>
             <p className="mt-0.5 text-meta text-fg-faint">
               {plan.problems > 0
@@ -301,7 +343,13 @@ export function NewTestPage() {
                 : ""}
               Points follow the work each question takes.
             </p>
-            {aiEnabled !== false && <AiAllowance cost={5} className="mt-1 block" />}
+            {aiEnabled !== false && (
+              <AiAllowance
+                cost={credits}
+                costHint="More questions, harder settings and more notes use more credits."
+                className="mt-1 block"
+              />
+            )}
             <InlineError className="mt-2">{create.error ? getErrorMessage(create.error, "Couldn't create the test") : null}</InlineError>
           </div>
           <Button size="lg" onClick={() => create.mutate()} disabled={selected.size === 0 || aiEnabled === false || create.isPending} className="sm:ml-auto">

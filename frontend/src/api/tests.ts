@@ -10,7 +10,13 @@ export interface TestSettings {
   logic: TestLogic;
   durationMinutes: number;
   instructions?: string;
+  /** The student's own number of questions; null or absent means it's worked out from the settings. */
+  questionCount?: number | null;
+  /** How many of the questions are multiple choice (A-D); the rest are written. */
+  choiceQuestions?: number;
 }
+
+export type QuestionFormat = "written" | "choice";
 
 export interface TestQuestion {
   id: string;
@@ -22,9 +28,15 @@ export interface TestQuestion {
   kind?: "recall" | "understanding" | "deep" | null;
   /** A problem to reason through rather than a plain written answer. */
   problem?: boolean;
+  /** "written" on tests made before multiple choice existed. */
+  format?: QuestionFormat;
+  /** Multiple choice: the four options, A to D. The answer is stored as the letter. */
+  options?: string[];
   /** Only present once the attempt has been graded. */
   modelAnswer?: string;
   criteria?: string[];
+  /** Multiple choice, once graded: the index of the correct option. */
+  correctOption?: number;
 }
 
 export type AttemptStatus = "in_progress" | "grading" | "submitted" | "graded";

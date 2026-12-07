@@ -227,12 +227,32 @@ export interface SavedSharedNote {
   ownerName: string | null;
 }
 
-/** The account's AI allowance (units: a test costs 5, grading 3, a rewrite 2, anything else 1). */
+export interface AiUsageDay {
+  /** School day, YYYY-MM-DD (Europe/Bratislava). */
+  day: string;
+  units: number;
+  requests: number;
+}
+
+/**
+ * The account's AI allowance, in credits. A test costs 2 to 15 by its size and difficulty, grading
+ * 1 to 6 by its written answers, a rewrite 2, anything else 1.
+ */
 export interface AiUsage {
   perDay: number;
   usedToday: number;
   remainingToday: number;
+  requestsToday: number;
+  /** When today's allowance starts again (midnight in Bratislava), ISO. */
+  resetsAt: string;
+  /** Credits that may be used within any `burstWindowMinutes`. */
   burst: number;
+  burstWindowMinutes: number;
+  usedRecently: number;
   remainingNow: number;
-  costs: { test: number; grading: number; rewrite: number; other: number };
+  /** When the oldest request in the window stops counting; null when the window is empty. */
+  burstFreesAt: string | null;
+  /** The last 14 school days, oldest first, ending today. */
+  history: AiUsageDay[];
+  costs: { test: { min: number; max: number }; grading: { min: number; max: number }; rewrite: number; other: number };
 }
