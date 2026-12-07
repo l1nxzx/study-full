@@ -17,7 +17,7 @@ export function AiAllowance({
   costHint?: string;
 }) {
   const { data } = useAiUsage();
-  if (!data) return null;
+  if (!data?.costs) return null; // not loaded, or an older server without this answer
   const low = data.remainingToday <= Math.max(5, data.perDay * 0.1);
   const empty = data.remainingToday === 0 || (cost !== undefined && data.remainingToday < cost);
   const { test, grading, rewrite, other } = data.costs;

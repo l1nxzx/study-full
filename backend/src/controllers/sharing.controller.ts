@@ -15,6 +15,10 @@ export const publish = asyncHandler(async (req: Request, res: Response) => {
   res.json(await sharingService.publishVersion(req.user!, String(req.params.id)));
 });
 
+export const block = asyncHandler(async (req: Request, res: Response) => {
+  res.json(await sharingService.blockPerson(req.user!, String(req.params.id), req.body.email));
+});
+
 export const listSaved = asyncHandler(async (req: Request, res: Response) => {
   res.json(await sharingService.listSavedSharedNotes(req.user!));
 });

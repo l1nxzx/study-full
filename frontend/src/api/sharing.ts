@@ -10,8 +10,13 @@ export function getSharing(noteId: string) {
   return apiClient.get<NoteSharing>(`/notes/${noteId}/sharing`).then((r) => r.data);
 }
 
-export function updateSharing(noteId: string, input: { linkAccess: LinkAccess; linkVersion: LinkVersion; allowCopy: boolean; people: Pick<SharedPerson, "email" | "role">[] }) {
+export function updateSharing(noteId: string, input: { linkAccess: LinkAccess; linkVersion: LinkVersion; allowCopy: boolean; blocked: string[]; people: Pick<SharedPerson, "email" | "role">[] }) {
   return apiClient.put<NoteSharing>(`/notes/${noteId}/sharing`, input).then((r) => r.data);
+}
+
+// Takes away someone's access at once and keeps them from being added again.
+export function blockPerson(noteId: string, email: string) {
+  return apiClient.post<NoteSharing>(`/notes/${noteId}/sharing/block`, { email }).then((r) => r.data);
 }
 
 // Publishes the note as it is now as the link's next version.
