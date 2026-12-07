@@ -10,6 +10,10 @@ import { updateSharedNoteSchema } from "../models/sharing.model";
 const router = Router();
 
 router.get("/", requireAuth, controller.listSharedWithMe);
+// Shared notes added to the account's own list (before /:token, which would match "saved").
+router.get("/saved", requireAuth, controller.listSaved);
+router.delete("/saved/:noteId", requireAuth, controller.unsave);
+router.put("/:token/saved", requireAuth, controller.save);
 router.get("/:token", optionalAuth, controller.open);
 router.patch("/:token", requireAuth, validateBody(updateSharedNoteSchema), controller.update);
 router.post("/:token/attachments", requireAuth, upload.single("file"), controller.addFigure);

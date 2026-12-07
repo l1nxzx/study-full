@@ -21,10 +21,20 @@ import { addAttachment, listAttachmentsForNote } from "./attachments.service";
 //   published     { version, publishedAt, sourceUpdatedMs } of that version (its count goes up by one
 //                 each time); the text itself is in noteSnapshots/<noteId>
 // Editors always work on the live note, and the owner always sees it.
+//   allowCopy     false: viewers can't select, copy or print the text (default true)
+//
+// Signed-in people can add a shared note to their own list (savedNotes/<userId>_<noteId>). That is a
+// bookmark, not a copy: opening it goes through the same access check, so it stops working the
+// moment the owner withdraws access, and the list then says so.
 
 const notes = db.collection("notes");
 const users = db.collection("users");
 const snapshots = db.collection("noteSnapshots");
+const saved = db.collection("savedNotes");
+
+function savedId(userId: string, noteId: string) {
+  return `${userId}_${noteId}`;
+}
 
 type LinkVersion = "live" | "published";
 interface PublishedMeta {
@@ -71,6 +81,7 @@ function sharingView(note: any) {
     token: (note.shareToken as string | undefined) ?? null,
     linkAccess: (note.linkAccess as "restricted" | "anyone" | undefined) ?? "restricted",
     linkVersion: ((note.linkVersion as LinkVersion | undefined) ?? "live") as LinkVersion,
+    allowCopy: note.allowCopy !== false,
     people: ((note.sharedWith ?? []) as SharedPerson[]).map(({ email, role }) => ({ email, role })),
     published: published
       ? { version: published.version, publishedAt: published.publishedAt, hasChanges: updatedMs(note) > published.sourceUpdatedMs }
@@ -122,6 +133,7 @@ export async function updateSharing(owner: AuthPayload, noteId: string, input: U
     shareToken: note.shareToken ?? newToken(),
     linkAccess: input.linkAccess,
     linkVersion,
+    allowCopy: input.allowCopy ?? note.allowCopy !== false,
     sharedWith: people,
     sharedEmails: people.map((p) => p.email),
   };
@@ -159,7 +171,12 @@ export async function openSharedNote(token: string, viewer: Viewer) {
   const role = roleFor(note, viewer);
   if (!role) throw denied(viewer);
 
-  const [owner, attachments, text] = await Promise.all([users.doc(note.userId).get(), listAttachmentsForNote(note.id), viewedText(note, role)]);
+  const [owner, attachments, text, savedDoc] = await Promise.all([
+    users.doc(note.userId).get(),
+    listAttachmentsForNote(note.id),
+    viewedText(note, role),
+    viewer && role !== "owner" ? saved.doc(savedId(viewer.userId, note.id)).get() : null,
+  ]);
   const published = note.linkVersion === "published" ? (note.published as PublishedMeta | undefined) : undefined;
   const ownerData = owner.data();
   // The owner's address is shown only to people the note was shared with by name, never on an open link.
@@ -168,6 +185,10 @@ export async function openSharedNote(token: string, viewer: Viewer) {
     role,
     signedIn: Boolean(viewer),
     owner: { name: ownerData?.name ?? null, email: listed ? (ownerData?.email ?? null) : null },
+    // Viewers may select, copy and print the text (editors and the owner always may).
+    allowCopy: role !== "viewer" || note.allowCopy !== false,
+    // In this account's own notes list.
+    saved: Boolean(savedDoc?.exists),
     // "published": this is the version the owner published; "live": the note as it is now.
     showing: showsPublished(note, role) ? ("published" as const) : ("live" as const),
     // The published version, when the link shows one (editors are told viewers see it).
@@ -239,6 +260,53 @@ export async function listSharedWithMe(viewer: AuthPayload) {
       owner: owners.get(n.userId) ?? { name: null, email: null },
     }))
     .sort((a, b) => (b.updatedAt ?? "").localeCompare(a.updatedAt ?? ""));
+}
+
+// Adds a shared note to this account's notes list (only while it can open it).
+export async function saveSharedNote(viewer: AuthPayload, token: string) {
+  const note = await noteByToken(token);
+  const role = roleFor(note, viewer);
+  if (!role) throw denied(viewer);
+  if (role === "owner") throw AppError.badRequest("This is your own note; it is already in your notes.", "OWN_NOTE");
+  const text = await viewedText(note, role);
+  await saved.doc(savedId(viewer.userId, note.id)).set({
+    userId: viewer.userId,
+    noteId: note.id,
+    token,
+    title: text.title,
+    addedAt: new Date().toISOString(),
+  });
+}
+
+// Removes it from the list. Works whether or not the note can still be opened.
+export async function unsaveSharedNote(viewer: AuthPayload, noteId: string) {
+  await saved.doc(savedId(viewer.userId, noteId)).delete();
+}
+
+// The shared notes this account added to its list, each with whether it can still be opened. Only
+// what the link allows is returned: the title of a note no longer accessible is the one it had when
+// it was added.
+export async function listSavedSharedNotes(viewer: AuthPayload) {
+  const refs = (await saved.where("userId", "==", viewer.userId).get()).docs.map((d) => d.data());
+  if (refs.length === 0) return [];
+  const noteDocs = await db.getAll(...refs.map((r) => notes.doc(r.noteId)));
+  const byId = new Map(noteDocs.filter((d) => d.exists).map((d) => [d.id, { id: d.id, ...d.data() } as any]));
+  const ownerIds = [...new Set([...byId.values()].map((n) => n.userId as string))];
+  const ownerDocs = ownerIds.length ? await db.getAll(...ownerIds.map((id) => users.doc(id))) : [];
+  const owners = new Map(ownerDocs.map((d) => [d.id, (d.data()?.name as string | undefined) ?? null]));
+
+  return Promise.all(
+    refs.map(async (ref) => {
+      const note = byId.get(ref.noteId);
+      const role = note ? roleFor(note, viewer) : null;
+      const base = { noteId: ref.noteId as string, token: ref.token as string, addedAt: ref.addedAt as string };
+      if (!note || !role || role === "owner") {
+        return { ...base, access: "lost" as const, title: ref.title as string, date: null, role: null, ownerName: null };
+      }
+      const text = await viewedText(note, role);
+      return { ...base, access: "ok" as const, title: text.title, date: text.date, role: role as ShareRole, ownerName: owners.get(note.userId) ?? null };
+    })
+  );
 }
 
 // A note this account may read: its own, one shared with its email, or one open to anyone with the

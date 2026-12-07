@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback } from "react";
 import * as sharingApi from "@/api/sharing";
-import type { NoteSharing, SharedNote } from "@/types";
+import type { NoteSharing, SavedSharedNote, SharedNote } from "@/types";
 
 export function useNoteSharing(noteId: string | undefined, enabled = true) {
   return useQuery({
@@ -15,10 +15,11 @@ export function useNoteSharing(noteId: string | undefined, enabled = true) {
 export function useUpdateSharing(noteId: string) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (input: Pick<NoteSharing, "linkAccess" | "linkVersion" | "people">) =>
+    mutationFn: (input: Pick<NoteSharing, "linkAccess" | "linkVersion" | "allowCopy" | "people">) =>
       sharingApi.updateSharing(noteId, {
         linkAccess: input.linkAccess,
         linkVersion: input.linkVersion,
+        allowCopy: input.allowCopy,
         people: input.people.map(({ email, role }) => ({ email, role })),
       }),
     onMutate: async (input) => {
@@ -69,4 +70,35 @@ export function useAutosaveSharedNote(token: string | undefined) {
     },
     [token, queryClient]
   );
+}
+
+export function useSavedSharedNotes(enabled = true) {
+  return useQuery({ queryKey: ["shared", "saved"], queryFn: sharingApi.listSavedSharedNotes, enabled, staleTime: 60_000 });
+}
+
+// Adding to or removing from the notes list changes the list and the shared page's button.
+export function useSaveSharedNote() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (token: string) => sharingApi.saveSharedNote(token),
+    onMutate: (token) => {
+      queryClient.setQueryData<SharedNote>(["shared", token], (d) => (d ? { ...d, saved: true } : d));
+    },
+    onSettled: () => queryClient.invalidateQueries({ queryKey: ["shared"] }),
+  });
+}
+
+export function useUnsaveSharedNote() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (noteId: string) => sharingApi.unsaveSharedNote(noteId),
+    onMutate: async (noteId) => {
+      await queryClient.cancelQueries({ queryKey: ["shared", "saved"] });
+      queryClient.setQueryData<SavedSharedNote[]>(["shared", "saved"], (list) => list?.filter((n) => n.noteId !== noteId));
+      queryClient.setQueriesData<unknown>({ queryKey: ["shared"] }, (d: unknown) =>
+        d && !Array.isArray(d) && (d as SharedNote).note?.id === noteId ? { ...(d as SharedNote), saved: false } : d
+      );
+    },
+    onSettled: () => queryClient.invalidateQueries({ queryKey: ["shared"] }),
+  });
 }

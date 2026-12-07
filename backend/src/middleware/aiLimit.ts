@@ -83,3 +83,21 @@ export function aiLimit(units = 1) {
     }
   };
 }
+
+// What the account has left, for the app to show. Read-only: it never counts as a use.
+export async function aiUsageFor(userId: string) {
+  const status = await accountStatus(userId);
+  const limits = status?.superadmin ? AI_LIMITS.superadmin : AI_LIMITS.user;
+  const doc = await usage.doc(`${userId}_${schoolDay()}`).get();
+  const usedToday = Number(doc.data()?.units ?? 0);
+  const now = Date.now();
+  const usedRecently = (recent.get(userId) ?? []).filter(([at]) => now - at < BURST_WINDOW_MS).reduce((sum, [, u]) => sum + u, 0);
+  return {
+    perDay: limits.perDayUnits,
+    usedToday,
+    remainingToday: Math.max(0, limits.perDayUnits - usedToday),
+    burst: limits.burstUnits,
+    remainingNow: Math.max(0, limits.burstUnits - usedRecently),
+    costs: { test: 5, grading: 3, rewrite: 2, other: 1 },
+  };
+}

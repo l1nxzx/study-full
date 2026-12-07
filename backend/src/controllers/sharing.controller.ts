@@ -15,6 +15,20 @@ export const publish = asyncHandler(async (req: Request, res: Response) => {
   res.json(await sharingService.publishVersion(req.user!, String(req.params.id)));
 });
 
+export const listSaved = asyncHandler(async (req: Request, res: Response) => {
+  res.json(await sharingService.listSavedSharedNotes(req.user!));
+});
+
+export const save = asyncHandler(async (req: Request, res: Response) => {
+  await sharingService.saveSharedNote(req.user!, String(req.params.token));
+  res.status(204).send();
+});
+
+export const unsave = asyncHandler(async (req: Request, res: Response) => {
+  await sharingService.unsaveSharedNote(req.user!, String(req.params.noteId));
+  res.status(204).send();
+});
+
 export const listSharedWithMe = asyncHandler(async (req: Request, res: Response) => {
   res.json(await sharingService.listSharedWithMe(req.user!));
 });

@@ -14,6 +14,9 @@ import {
 
 const router = Router();
 
+// How much of the allowance is left (not counted as a use).
+router.get("/usage", controller.usage);
+
 // Each request is counted against the account's AI allowance after it is validated (see middleware/aiLimit.ts).
 router.post("/summary", validateBody(summaryRequestSchema), aiLimit(1), controller.summary);
 router.post("/explain", validateBody(explainRequestSchema), aiLimit(1), controller.explain);

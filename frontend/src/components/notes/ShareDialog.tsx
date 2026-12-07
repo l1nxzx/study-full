@@ -5,6 +5,7 @@ import { getErrorMessage } from "@/api/client";
 import { shareUrl } from "@/api/sharing";
 import { InlineError } from "@/components/shared/EmptyState";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -49,12 +50,12 @@ export function ShareDialog({ open, onOpenChange, noteId, noteTitle }: { open: b
   const [inputError, setInputError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
 
-  const current: NoteSharing = sharing ?? { token: null, linkAccess: "restricted", linkVersion: "live", people: [], published: null };
+  const current: NoteSharing = sharing ?? { token: null, linkAccess: "restricted", linkVersion: "live", allowCopy: true, people: [], published: null };
   const ownEmail = user?.email.toLowerCase() ?? "";
 
   // Every change sends the whole setting, with the parts not being changed as they are.
-  function save(next: Partial<Pick<NoteSharing, "linkAccess" | "linkVersion" | "people">>) {
-    return update.mutateAsync({ linkAccess: current.linkAccess, linkVersion: current.linkVersion, people: current.people, ...next });
+  function save(next: Partial<Pick<NoteSharing, "linkAccess" | "linkVersion" | "allowCopy" | "people">>) {
+    return update.mutateAsync({ linkAccess: current.linkAccess, linkVersion: current.linkVersion, allowCopy: current.allowCopy, people: current.people, ...next });
   }
 
   function addPeople(e: FormEvent) {
@@ -287,6 +288,25 @@ export function ShareDialog({ open, onOpenChange, noteId, noteTitle }: { open: b
             </div>
           </div>
         </section>
+
+        <label className="flex cursor-pointer items-start gap-3">
+          <Checkbox
+            className="mt-0.5"
+            checked={current.allowCopy}
+            disabled={isLoading}
+            onCheckedChange={(checked) =>
+              void save({ allowCopy: checked === true }).catch((err) =>
+                toast({ title: "Couldn't change copying", description: getErrorMessage(err), variant: "destructive" })
+              )
+            }
+          />
+          <span className="min-w-0">
+            <span className="block text-[0.8125rem] font-medium text-fg">Viewers can copy the text</span>
+            <span className="block text-meta text-fg-muted">
+              When off, selecting, copying and printing are turned off for viewers. It deters copying but can't stop a screenshot.
+            </span>
+          </span>
+        </label>
 
         <InlineError>{loadError ? getErrorMessage(loadError, "Could not load who this note is shared with") : null}</InlineError>
 

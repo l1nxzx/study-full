@@ -11,6 +11,7 @@ import { useAiStatus } from "@/hooks/useAiStatus";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
 import { useCloseOnBack } from "@/lib/closeOnBack";
 import { cn } from "@/lib/utils";
+import { AiAllowance } from "./AiAllowance";
 
 const TABS: { mode: AiToolMode; label: string }[] = [
   { mode: "none", label: "Ask" },
@@ -66,6 +67,7 @@ export function AiPanel() {
               {activeNote ? <>Working from "{activeNote.title}"</> : "General study help"}
             </p>
           </div>
+          {aiEnabled !== false && <AiAllowance className="shrink-0" />}
           <button type="button" onClick={close} className={iconButton} title="Close assistant" aria-label="Close assistant">
             <X className="size-4" />
           </button>
