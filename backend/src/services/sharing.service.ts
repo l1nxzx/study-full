@@ -16,9 +16,23 @@ import { addAttachment, listAttachmentsForNote } from "./attachments.service";
 //   linkAccess    "restricted" (default) or "anyone"
 //   sharedWith    [{ email, role }]
 //   sharedEmails  the same emails, for the "shared with me" query (array-contains)
+//   linkVersion   "live" (default): the link shows the note as it is now; "published": viewers see
+//                 the version the owner last published, until they publish again
+//   published     { version, publishedAt, sourceUpdatedMs } of that version (its count goes up by one
+//                 each time); the text itself is in noteSnapshots/<noteId>
+// Editors always work on the live note, and the owner always sees it.
 
 const notes = db.collection("notes");
 const users = db.collection("users");
+const snapshots = db.collection("noteSnapshots");
+
+type LinkVersion = "live" | "published";
+interface PublishedMeta {
+  version: number;
+  publishedAt: string;
+  /** The note's updatedAt (ms) when this version was taken: later edits are unpublished changes. */
+  sourceUpdatedMs: number;
+}
 
 export type AccessRole = "owner" | ShareRole;
 type Viewer = Pick<AuthPayload, "userId" | "email"> | undefined;
@@ -41,13 +55,55 @@ function roleFor(note: any, viewer: Viewer): AccessRole | null {
   return null;
 }
 
+function updatedMs(note: any): number {
+  return note.updatedAt?.toMillis?.() ?? 0;
+}
+
+// Viewers of a note in "published" mode see the published version; everyone else the live note.
+function showsPublished(note: any, role: AccessRole): boolean {
+  return role === "viewer" && note.linkVersion === "published" && Boolean(note.published);
+}
+
 // Only what the owner entered: whether an address has an account is never revealed.
 function sharingView(note: any) {
+  const published = note.published as PublishedMeta | undefined;
   return {
     token: (note.shareToken as string | undefined) ?? null,
     linkAccess: (note.linkAccess as "restricted" | "anyone" | undefined) ?? "restricted",
+    linkVersion: ((note.linkVersion as LinkVersion | undefined) ?? "live") as LinkVersion,
     people: ((note.sharedWith ?? []) as SharedPerson[]).map(({ email, role }) => ({ email, role })),
+    published: published
+      ? { version: published.version, publishedAt: published.publishedAt, hasChanges: updatedMs(note) > published.sourceUpdatedMs }
+      : null,
   };
+}
+
+// Takes a copy of the note as it is now as the next published version.
+async function writeSnapshot(note: any): Promise<PublishedMeta> {
+  const meta: PublishedMeta = {
+    version: ((note.published as PublishedMeta | undefined)?.version ?? 0) + 1,
+    publishedAt: new Date().toISOString(),
+    sourceUpdatedMs: updatedMs(note),
+  };
+  await snapshots.doc(note.id).set({
+    userId: note.userId,
+    noteId: note.id,
+    version: meta.version,
+    publishedAt: meta.publishedAt,
+    title: note.title,
+    date: note.date,
+    contentMarkdown: note.contentMarkdown ?? "",
+  });
+  return meta;
+}
+
+// The text viewers see: the published version where the link shows one, otherwise the live note.
+async function viewedText(note: any, role: AccessRole): Promise<{ title: string; date: string; contentMarkdown: string }> {
+  if (showsPublished(note, role)) {
+    const snap = (await snapshots.doc(note.id).get()).data();
+    if (snap) return { title: snap.title, date: snap.date, contentMarkdown: snap.contentMarkdown ?? "" };
+  }
+  return { title: note.title, date: note.date, contentMarkdown: note.contentMarkdown ?? "" };
 }
 
 export async function getSharing(userId: string, noteId: string) {
@@ -61,12 +117,24 @@ export async function updateSharing(owner: AuthPayload, noteId: string, input: U
   const byEmail = new Map<string, ShareRole>();
   for (const person of input.people) if (person.email !== ownerEmail) byEmail.set(person.email, person.role);
   const people = [...byEmail].map(([email, role]) => ({ email, role }));
-  const fields = {
+  const linkVersion: LinkVersion = input.linkVersion ?? note.linkVersion ?? "live";
+  const fields: Record<string, unknown> = {
     shareToken: note.shareToken ?? newToken(),
     linkAccess: input.linkAccess,
+    linkVersion,
     sharedWith: people,
     sharedEmails: people.map((p) => p.email),
   };
+  // Switching to a published version for the first time publishes version 1.
+  if (linkVersion === "published" && !note.published) fields.published = await writeSnapshot(note);
+  await setNoteSharing(owner.userId, noteId, fields);
+  return sharingView({ ...note, ...fields });
+}
+
+// Publishes the note as it is now as the link's next version (and makes the link show it).
+export async function publishVersion(owner: AuthPayload, noteId: string) {
+  const note = await getNoteRaw(owner.userId, noteId);
+  const fields = { shareToken: note.shareToken ?? newToken(), linkVersion: "published", published: await writeSnapshot(note) };
   await setNoteSharing(owner.userId, noteId, fields);
   return sharingView({ ...note, ...fields });
 }
@@ -91,7 +159,8 @@ export async function openSharedNote(token: string, viewer: Viewer) {
   const role = roleFor(note, viewer);
   if (!role) throw denied(viewer);
 
-  const [owner, attachments] = await Promise.all([users.doc(note.userId).get(), listAttachmentsForNote(note.id)]);
+  const [owner, attachments, text] = await Promise.all([users.doc(note.userId).get(), listAttachmentsForNote(note.id), viewedText(note, role)]);
+  const published = note.linkVersion === "published" ? (note.published as PublishedMeta | undefined) : undefined;
   const ownerData = owner.data();
   // The owner's address is shown only to people the note was shared with by name, never on an open link.
   const listed = role !== "owner" && (note.sharedEmails ?? []).includes(viewer?.email?.toLowerCase());
@@ -99,12 +168,15 @@ export async function openSharedNote(token: string, viewer: Viewer) {
     role,
     signedIn: Boolean(viewer),
     owner: { name: ownerData?.name ?? null, email: listed ? (ownerData?.email ?? null) : null },
+    // "published": this is the version the owner published; "live": the note as it is now.
+    showing: showsPublished(note, role) ? ("published" as const) : ("live" as const),
+    // The published version, when the link shows one (editors are told viewers see it).
+    published: published ? { version: published.version, publishedAt: published.publishedAt } : null,
     note: {
       id: note.id,
-      title: note.title,
-      date: note.date,
-      contentMarkdown: note.contentMarkdown ?? "",
-      updatedAt: note.updatedAt?.toDate?.().toISOString() ?? null,
+      ...text,
+      // A published version doesn't reveal when the live note last changed.
+      updatedAt: showsPublished(note, role) ? null : (note.updatedAt?.toDate?.().toISOString() ?? null),
       // Only the pictures placed in the text; the owner's original source files stay private.
       attachments: role === "owner" ? attachments : attachments.filter((a: any) => a.purpose === "figure"),
     },
@@ -174,6 +246,8 @@ export async function listSharedWithMe(viewer: AuthPayload) {
 export async function getReadableNote(viewer: AuthPayload, noteId: string) {
   const doc = await notes.doc(noteId).get();
   const note = doc.exists ? ({ id: doc.id, ...doc.data() } as any) : null;
-  if (!note || !roleFor(note, viewer)) throw AppError.notFound("note");
-  return note;
+  const role = note ? roleFor(note, viewer) : null;
+  if (!note || !role) throw AppError.notFound("note");
+  // A viewer studies what they can read: the published version where the link shows one.
+  return showsPublished(note, role) ? { ...note, ...(await viewedText(note, role)) } : note;
 }

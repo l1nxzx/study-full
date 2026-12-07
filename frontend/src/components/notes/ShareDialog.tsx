@@ -1,4 +1,5 @@
-import { Check, Globe, Link2, Lock } from "lucide-react";
+import { formatDistanceToNow, parseISO } from "date-fns";
+import { Check, Globe, History, Link2, Lock, Radio } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { getErrorMessage } from "@/api/client";
 import { shareUrl } from "@/api/sharing";
@@ -9,10 +10,10 @@ import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useAuth } from "@/hooks/useAuth";
-import { useNoteSharing, useUpdateSharing } from "@/hooks/useSharing";
+import { useNoteSharing, usePublishVersion, useUpdateSharing } from "@/hooks/useSharing";
 import { useToast } from "@/hooks/useToast";
 import { cn } from "@/lib/utils";
-import type { LinkAccess, NoteSharing, ShareRole } from "@/types";
+import type { LinkAccess, LinkVersion, NoteSharing, ShareRole } from "@/types";
 
 const EMAIL = /^[^\s@,;]+@[^\s@,;]+\.[^\s@,;]+$/;
 
@@ -42,16 +43,18 @@ export function ShareDialog({ open, onOpenChange, noteId, noteTitle }: { open: b
   const { toast } = useToast();
   const { data: sharing, isLoading, error: loadError } = useNoteSharing(noteId, open);
   const update = useUpdateSharing(noteId);
+  const publish = usePublishVersion(noteId);
   const [draft, setDraft] = useState("");
   const [newRole, setNewRole] = useState<ShareRole>("viewer");
   const [inputError, setInputError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
 
-  const current: NoteSharing = sharing ?? { token: null, linkAccess: "restricted", people: [] };
+  const current: NoteSharing = sharing ?? { token: null, linkAccess: "restricted", linkVersion: "live", people: [], published: null };
   const ownEmail = user?.email.toLowerCase() ?? "";
 
-  function save(next: Pick<NoteSharing, "linkAccess" | "people">) {
-    return update.mutateAsync(next);
+  // Every change sends the whole setting, with the parts not being changed as they are.
+  function save(next: Partial<Pick<NoteSharing, "linkAccess" | "linkVersion" | "people">>) {
+    return update.mutateAsync({ linkAccess: current.linkAccess, linkVersion: current.linkVersion, people: current.people, ...next });
   }
 
   function addPeople(e: FormEvent) {
@@ -92,6 +95,19 @@ export function ShareDialog({ open, onOpenChange, noteId, noteTitle }: { open: b
     );
   }
 
+  function changeLinkVersion(value: LinkVersion) {
+    void save({ linkVersion: value }).catch((err) =>
+      toast({ title: "Couldn't change what the link shows", description: getErrorMessage(err), variant: "destructive" })
+    );
+  }
+
+  function publishCurrent() {
+    publish.mutate(undefined, {
+      onSuccess: (data) => toast({ title: data.published ? `Version ${data.published.version} is now at the link` : "The link shows your note as it is now" }),
+      onError: (err) => toast({ title: "Couldn't update the shared version", description: getErrorMessage(err), variant: "destructive" }),
+    });
+  }
+
   async function copyLink() {
     let token = current.token;
     if (!token) {
@@ -114,13 +130,14 @@ export function ShareDialog({ open, onOpenChange, noteId, noteTitle }: { open: b
   }
 
   const anyone = current.linkAccess === "anyone";
+  const publishedMode = current.linkVersion === "published";
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-lg">
         <DialogHeader>
           <DialogTitle className="truncate">Share "{noteTitle}"</DialogTitle>
-          <DialogDescription>People see the note as it is now and every change after, until you stop sharing.</DialogDescription>
+          <DialogDescription>Choose who can open the link and which version of the note it shows.</DialogDescription>
         </DialogHeader>
 
         <form onSubmit={addPeople} className="space-y-2">
@@ -225,6 +242,48 @@ export function ShareDialog({ open, onOpenChange, noteId, noteTitle }: { open: b
                   ? "Anyone with the link can read it, no account needed. Only the editors above can change it."
                   : "Only the people above can open it with the link, after signing in."}
               </p>
+            </div>
+          </div>
+        </section>
+
+        <section>
+          <h3 className="mb-2 text-[0.8125rem] font-medium text-fg">Link shows</h3>
+          <div className="flex items-start gap-3">
+            <span aria-hidden className="flex size-8 shrink-0 items-center justify-center rounded-full bg-tint text-fg-muted">
+              {publishedMode ? <History className="size-4" /> : <Radio className="size-4" />}
+            </span>
+            <div className="min-w-0 flex-1">
+              <Select value={current.linkVersion} onValueChange={(v) => changeLinkVersion(v as LinkVersion)} disabled={isLoading}>
+                <SelectTrigger className="-ml-2 h-8 w-auto gap-1.5 border-transparent bg-transparent px-2 font-medium hover:bg-tint sm:h-8" aria-label="Which version the link shows">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent className="w-64" align="start">
+                  <SelectItem value="live">Latest version</SelectItem>
+                  <SelectItem value="published">A published version</SelectItem>
+                </SelectContent>
+              </Select>
+              {!publishedMode && <p className="mt-0.5 text-meta text-fg-muted">Every change you make appears at the link straight away.</p>}
+              {publishedMode && !current.published && <p className="mt-0.5 text-meta text-fg-muted">Publishing version 1...</p>}
+              {publishedMode && current.published && (
+                <>
+                  <p className="mt-0.5 text-meta text-fg-muted">
+                    Viewers see version {current.published.version}, published {formatDistanceToNow(parseISO(current.published.publishedAt), { addSuffix: true })}.
+                    Your changes stay private until you update it. Editors work on the latest.
+                  </p>
+                  {current.published.hasChanges ? (
+                    <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1.5">
+                      <Button size="sm" variant="outline" onClick={publishCurrent} disabled={publish.isPending}>
+                        {publish.isPending ? "Updating..." : "Update to current version"}
+                      </Button>
+                      <span className="text-meta text-fg-faint">You've changed the note since version {current.published.version}.</span>
+                    </div>
+                  ) : (
+                    <p className="mt-1 flex items-center gap-1 text-meta text-fg-faint">
+                      <Check className="size-3.5" /> Same as your note now
+                    </p>
+                  )}
+                </>
+              )}
             </div>
           </div>
         </section>

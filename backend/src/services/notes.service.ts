@@ -6,6 +6,13 @@ import { invalidateStatsAnswers } from "../utils/statsCache";
 import { deleteAllAttachmentsForNote, listAttachmentsForNote, pruneUnusedFigureImages } from "./attachments.service";
 
 const collection = db.collection("notes");
+// The version of a note its owner published for a share link (see sharing.service.ts).
+const snapshots = db.collection("noteSnapshots");
+
+// Text whose pictures must be kept: the published version still shows them.
+async function publishedText(id: string): Promise<string> {
+  return ((await snapshots.doc(id).get()).data()?.contentMarkdown as string | undefined) ?? "";
+}
 
 interface ListFilters {
   subjectId?: string;
@@ -79,7 +86,8 @@ export function updateNote(userId: string, id: string, input: UpdateNoteInput, o
     await collection.doc(id).update({ ...input, updatedAt: FieldValue.serverTimestamp() });
     if (input.contentMarkdown !== undefined && (options.prune ?? !options.lean)) {
       // Housekeeping: a failure here must not fail the save.
-      await pruneUnusedFigureImages(id, input.contentMarkdown).catch((err) => console.error("Could not remove unused pictures:", err));
+      const inUse = input.contentMarkdown + "\n" + (await publishedText(id).catch(() => ""));
+      await pruneUnusedFigureImages(id, inUse).catch((err) => console.error("Could not remove unused pictures:", err));
     }
     if (options.lean) return { id, ...input };
     return getNoteWithAttachments(userId, id);
@@ -90,6 +98,7 @@ export function deleteNote(userId: string, id: string) {
   return notesCache.afterWrite(userId, async () => {
     await getNoteRaw(userId, id);
     await deleteAllAttachmentsForNote(id);
+    await snapshots.doc(id).delete();
     await collection.doc(id).delete();
   });
 }
