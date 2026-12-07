@@ -11,7 +11,10 @@ export function cachedStatsAnswer<T>(userId: string, key: string, compute: () =>
   const hit = answers.get(full);
   if (hit && Date.now() - hit.at < ANSWER_MS) return hit.value as Promise<T>;
   const value = compute();
-  answers.set(full, { at: Date.now(), value });
+  const now = Date.now();
+  // Expired answers are dropped now and then, so memory doesn't grow with the number of accounts.
+  if (answers.size > 1000) for (const [k, v] of answers) if (now - v.at >= ANSWER_MS) answers.delete(k);
+  answers.set(full, { at: now, value });
   value.catch(() => {
     if (answers.get(full)?.value === value) answers.delete(full);
   });

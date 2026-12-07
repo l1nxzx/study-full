@@ -8,6 +8,8 @@ export interface AccountStatus {
   disabled: boolean;
   /** Tokens issued at or before this time (ms) are no longer accepted. */
   sessionsValidFrom: number;
+  /** Read from the user document (set by hand in the Firebase console), never from the token. */
+  superadmin: boolean;
 }
 
 const TTL_MS = 5 * 60_000;
@@ -19,7 +21,7 @@ export async function accountStatus(userId: string): Promise<AccountStatus | nul
   const doc = await db.collection("users").doc(userId).get();
   const data = doc.data();
   const status: AccountStatus | null = doc.exists
-    ? { disabled: data?.disabled === true, sessionsValidFrom: Number(data?.sessionsValidFrom ?? 0) }
+    ? { disabled: data?.disabled === true, sessionsValidFrom: Number(data?.sessionsValidFrom ?? 0), superadmin: data?.role === "superadmin" }
     : null;
   cache.set(userId, { at: Date.now(), status });
   return status;

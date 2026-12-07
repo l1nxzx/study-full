@@ -24,7 +24,7 @@ Browser (React SPA / PWA) --/api (axios, Bearer token)--> Express API --firebase
 | `controllers/`            | Thin: read `req.user!.userId`, params and query, call a service, set the status code. Wrapped in `asyncHandler`                                        |
 | `services/`               | Business logic and all Firestore/Storage/OpenAI access                                                                                                 |
 | `models/`                 | zod schemas for request bodies and the inferred input types                                                                                            |
-| `middleware/`             | `auth.ts` (`requireAuth`), `requireSuperAdmin.ts`, `rateLimit.ts` (general 600/15 min, auth 20/15 min, AI 20/10 min), `upload.ts`, `validate.ts`, `errorHandler.ts` |
+| `middleware/`             | `auth.ts` (`requireAuth`), `requireSuperAdmin.ts`, `rateLimit.ts` (general 900/15 min per account or 300 per address without a session; sign-in 10/15 min per email and address plus 100/15 min per address), `aiLimit.ts` (AI allowance per account, see AI), `upload.ts`, `validate.ts`, `errorHandler.ts` |
 | `utils/`                  | `AppError`, `jwt`, `password`, caches (`userCache`, `statsCache`), `userQueue`, `accountStatus`, `noteMarkup`, `referralCode`, `colorPalette`          |
 
 All errors use one JSON shape, `{ error: { code, message, details? } }`: `AppError` for expected failures, `VALIDATION_ERROR` (400) for zod, `INTERNAL_ERROR` (500) otherwise (with a `debug` message outside production).
@@ -48,7 +48,7 @@ All errors use one JSON shape, `{ error: { code, message, details? } }`: `AppErr
 
 ### AI
 
-`openai.service.ts` holds every prompt: summary, explain, quiz, flashcards, ask, chat, rewrite, test generation and grading. Models come from `OPENAI_MODEL_DEFAULT` / `OPENAI_MODEL_ADVANCED`. Routes under `/api/ai` and test submit/regrade use `aiRateLimiter`; deterministic results are cached in memory (`aiCache.service.ts`). Tests are written in the background after the request returns (stored first as "being written", marked failed after a timeout, e.g. a restart). Test planning (`testPlan.ts`) decides question count, mix and points in code before the AI writes anything.
+`openai.service.ts` holds every prompt: summary, explain, quiz, flashcards, ask, chat, rewrite, test generation and grading. Models come from `OPENAI_MODEL_DEFAULT` / `OPENAI_MODEL_ADVANCED`. Every route that calls the AI uses `aiLimit(units)` (`middleware/aiLimit.ts`), after `requireAuth` and validation: a burst limit per account in memory (15 units per 10 minutes) and a daily allowance in Firestore (60 units per day, the day in `Europe/Bratislava`, counted in a transaction on `aiUsage/<userId>_<day>`). The superadmin (`role: "superadmin"` on the user document, read through `accountStatus`, cached up to 5 minutes) gets 300 per 10 minutes and 3000 per day. Writing a test costs 5 units, grading 3, a rewrite 2, everything else 1. A request is counted when it is let through, so failed and cached answers count too. Limits are in `AI_LIMITS`. Refusals are 429 `AI_RATE_LIMITED` or `AI_DAILY_LIMIT`; deterministic results are cached in memory (`aiCache.service.ts`). Tests are written in the background after the request returns (stored first as "being written", marked failed after a timeout, e.g. a restart). Test planning (`testPlan.ts`) decides question count, mix and points in code before the AI writes anything.
 
 ### Files
 
@@ -95,6 +95,7 @@ All collections are top-level. User-owned documents carry `userId`; list queries
 | `users`                                             | account, `role`, `disabled`, `sessionsValidFrom`, `preferences`                |
 | `emailClaims`, `referralCodes`, `redemptions`       | sign-up gate (not user-owned)                                                  |
 | `adminAudit`                                        | admin action log                                                               |
+| `aiUsage`                                           | AI units used per account per day (`<userId>_<YYYY-MM-DD>`), written only by `aiLimit` |
 | `subjects`, `classes`, `classSessions`              | subjects, weekly lessons, individual lesson occurrences                        |
 | `scheduleIntegrations`, `scheduleEvents`            | iCal connection and imported events                                            |
 | `notes`, `attachments`                              | note Markdown (max 200,000 chars), sharing fields (see Sharing notes), and file metadata (`purpose`, picture size) |

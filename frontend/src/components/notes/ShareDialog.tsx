@@ -178,15 +178,8 @@ export function ShareDialog({ open, onOpenChange, noteId, noteTitle }: { open: b
               </li>
               {current.people.map((person) => (
                 <li key={person.email} className="flex items-center gap-3 py-2.5">
-                  <Initial text={person.name || person.email} />
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm text-fg">{person.name || person.email}</p>
-                    {person.hasAccount === false ? (
-                      <p className="text-meta text-fg-faint">{person.name ? `${person.email} · ` : ""}No account yet. They need to sign up with this address to open it.</p>
-                    ) : (
-                      person.name && <p className="truncate text-meta text-fg-faint">{person.email}</p>
-                    )}
-                  </div>
+                  <Initial text={person.email} />
+                  <p className="min-w-0 flex-1 truncate text-sm text-fg">{person.email}</p>
                   <Select value={person.role} onValueChange={(v) => changeRole(person.email, v)}>
                     <SelectTrigger className="h-8 w-[6.5rem] border-transparent bg-transparent text-[0.8125rem] hover:bg-tint sm:h-8" aria-label={`Access for ${person.email}`}>
                       <SelectValue>{ROLE_LABELS[person.role]}</SelectValue>
