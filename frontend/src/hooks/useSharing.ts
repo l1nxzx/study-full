@@ -1,0 +1,60 @@
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useCallback } from "react";
+import * as sharingApi from "@/api/sharing";
+import type { NoteSharing, SharedNote } from "@/types";
+
+export function useNoteSharing(noteId: string | undefined, enabled = true) {
+  return useQuery({
+    queryKey: ["sharing", noteId],
+    queryFn: () => sharingApi.getSharing(noteId!),
+    enabled: Boolean(noteId) && enabled,
+  });
+}
+
+// Optimistic: the dialog shows the change at once and goes back if the server refuses.
+export function useUpdateSharing(noteId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (input: Pick<NoteSharing, "linkAccess" | "people">) =>
+      sharingApi.updateSharing(noteId, { linkAccess: input.linkAccess, people: input.people.map(({ email, role }) => ({ email, role })) }),
+    onMutate: async (input) => {
+      await queryClient.cancelQueries({ queryKey: ["sharing", noteId] });
+      const previous = queryClient.getQueryData<NoteSharing>(["sharing", noteId]);
+      if (previous) queryClient.setQueryData<NoteSharing>(["sharing", noteId], { ...previous, ...input });
+      return { previous };
+    },
+    onError: (_err, _input, context) => {
+      if (context?.previous) queryClient.setQueryData(["sharing", noteId], context.previous);
+    },
+    onSuccess: (data) => queryClient.setQueryData(["sharing", noteId], data),
+  });
+}
+
+export function useSharedNote(token: string | undefined) {
+  return useQuery({
+    queryKey: ["shared", token],
+    queryFn: () => sharingApi.openSharedNote(token!),
+    enabled: Boolean(token),
+    // Access can be taken away at any moment: a refusal is final, not retried.
+    retry: (count, err) => !(err as { response?: { status?: number } })?.response?.status && count < 3,
+    staleTime: 30_000,
+  });
+}
+
+export function useSharedWithMe() {
+  return useQuery({ queryKey: ["shared", "with-me"], queryFn: sharingApi.listSharedWithMe, staleTime: 60_000 });
+}
+
+// Live saving for an editor of a shared note (see useAutosaveNote).
+export function useAutosaveSharedNote(token: string | undefined) {
+  const queryClient = useQueryClient();
+  return useCallback(
+    async (input: { title?: string; contentMarkdown?: string }, options: { prune?: boolean } = {}) => {
+      if (!token) return;
+      await queryClient.cancelQueries({ queryKey: ["shared", token] });
+      queryClient.setQueryData<SharedNote>(["shared", token], (data) => (data ? { ...data, note: { ...data.note, ...input } } : data));
+      await sharingApi.autosaveSharedNote(token, input, options);
+    },
+    [token, queryClient]
+  );
+}

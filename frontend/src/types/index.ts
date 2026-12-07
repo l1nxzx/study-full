@@ -158,3 +158,46 @@ export interface ApiError {
     details?: Record<string, unknown>;
   };
 }
+
+// Sharing a note (backend: services/sharing.service.ts).
+export type ShareRole = "viewer" | "editor";
+export type LinkAccess = "restricted" | "anyone";
+
+export interface SharedPerson {
+  email: string;
+  role: ShareRole;
+  /** False while nobody has signed up with this address: they need an account to open the note. */
+  hasAccount?: boolean;
+  name?: string | null;
+}
+
+export interface NoteSharing {
+  /** The link's id (/s/<token>); null until the note is shared for the first time. */
+  token: string | null;
+  linkAccess: LinkAccess;
+  people: SharedPerson[];
+}
+
+export interface SharedNote {
+  role: "owner" | ShareRole;
+  signedIn: boolean;
+  owner: { name: string | null; email: string | null };
+  note: {
+    id: string;
+    title: string;
+    date: string;
+    contentMarkdown: string;
+    updatedAt: string | null;
+    attachments: Attachment[];
+  };
+}
+
+export interface SharedWithMeNote {
+  id: string;
+  token: string;
+  title: string;
+  date: string;
+  updatedAt: string | null;
+  role: ShareRole;
+  owner: { name: string | null; email: string | null };
+}

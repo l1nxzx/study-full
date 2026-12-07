@@ -3,7 +3,8 @@ import { db } from "../config/firebase";
 import { AppError } from "../utils/AppError";
 import type { QuizQuestion } from "../models/ai.model";
 import type { CreateQuizAttemptInput, QuizAnswer, UpdateQuizAttemptInput } from "../models/quizAttempt.model";
-import { getNoteRaw } from "./notes.service";
+import { getReadableNote } from "./sharing.service";
+import type { AuthPayload } from "../types";
 
 const collection = db.collection("quizAttempts");
 
@@ -60,9 +61,10 @@ export async function getQuizAttempt(userId: string, id: string) {
   return { ...toSummary(doc.id, data), questions: data.questions as QuizQuestion[], answers: (data.answers ?? []) as QuizAnswer[] };
 }
 
-export async function createQuizAttempt(userId: string, input: CreateQuizAttemptInput) {
+export async function createQuizAttempt(user: AuthPayload, input: CreateQuizAttemptInput) {
+  const userId = user.userId;
   try {
-    const note = await getNoteRaw(userId, input.noteIds[0]);
+    const note = await getReadableNote(user, input.noteIds[0]);
     const now = new Date().toISOString();
     const answers: QuizAnswer[] = input.questions.map(() => ({ checked: false }));
     const docRef = collection.doc();
@@ -70,7 +72,7 @@ export async function createQuizAttempt(userId: string, input: CreateQuizAttempt
       userId,
       noteIds: input.noteIds,
       noteId: input.noteIds[0],
-      subjectId: note.subjectId ?? null,
+      subjectId: note.userId === userId ? (note.subjectId ?? null) : null,
       title: note.title,
       settings: input.settings,
       questions: input.questions,

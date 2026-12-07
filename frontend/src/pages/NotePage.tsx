@@ -1,4 +1,4 @@
-import { BookOpenText, ChevronDown, ClipboardPen, Eye, MessagesSquare, Pencil, Trash2, Type, Wand2 } from "lucide-react";
+import { BookOpenText, ChevronDown, ClipboardPen, Eye, MessagesSquare, Pencil, Trash2, Type, UserPlus, Wand2 } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { lazy, Suspense, useEffect, useState } from "react";
 import { Link, Navigate, useNavigate, useParams } from "react-router-dom";
@@ -11,6 +11,7 @@ import { NoteAssetsProvider } from "@/components/notes/figure/NoteAssets";
 import { NoteStatsSection } from "@/components/stats/EntityStats";
 import { MarkdownRenderer } from "@/components/notes/MarkdownRenderer";
 import { NoteEditor } from "@/components/notes/NoteEditor";
+import { ShareDialog } from "@/components/notes/ShareDialog";
 import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
 import { usePressMenu } from "@/components/shared/PressMenu";
 import { InlineError } from "@/components/shared/EmptyState";
@@ -75,6 +76,7 @@ export function NotePage() {
   const [isRichEditing, setIsRichEditing] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [rewriteOpen, setRewriteOpen] = useState(false);
+  const [shareOpen, setShareOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   // Right click or long press on blank space: the same actions as the Edit menu, minus Delete.
@@ -211,7 +213,7 @@ export function NotePage() {
             <span>{readingMinutes(note.contentMarkdown)} min read</span>
           </p>
 
-          <div className="-ml-2.5 flex items-center gap-1 sm:ml-0">
+          <div className="-ml-2.5 flex flex-wrap items-center gap-1 sm:ml-0">
             <Button variant="ghost" size="sm" asChild>
               <Link to={`/notes/${note.id}/read`} title="Read as a paper notebook">
                 <BookOpenText /> Notebook
@@ -219,6 +221,9 @@ export function NotePage() {
             </Button>
             <Button variant="ghost" size="sm" onClick={openStudyTools}>
               <MessagesSquare /> Study with assistant
+            </Button>
+            <Button variant="ghost" size="sm" onClick={() => setShareOpen(true)} title="Share with people or by link">
+              <UserPlus /> Share
             </Button>
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
@@ -297,6 +302,8 @@ export function NotePage() {
         isLoading={deleteNote.isPending}
         onConfirm={handleDelete}
       />
+
+      <ShareDialog open={shareOpen} onOpenChange={setShareOpen} noteId={note.id} noteTitle={note.title} />
 
       <AiRewriteDialog
         open={rewriteOpen}

@@ -2,7 +2,8 @@ import { invalidateStatsAnswers } from "../utils/statsCache";
 import { db } from "../config/firebase";
 import { AppError } from "../utils/AppError";
 import type { ChatMessage, CreateConversationInput, UpdateConversationInput } from "../models/conversation.model";
-import { getNoteRaw } from "./notes.service";
+import { getReadableNote } from "./sharing.service";
+import type { AuthPayload } from "../types";
 
 const collection = db.collection("conversations");
 
@@ -74,12 +75,14 @@ export async function getConversation(userId: string, id: string) {
   return { ...toSummary(doc.id, data), messages: (data.messages ?? []) as ChatMessage[] };
 }
 
-export async function createConversation(userId: string, input: CreateConversationInput) {
+export async function createConversation(user: AuthPayload, input: CreateConversationInput) {
+  const userId = user.userId;
   try {
     let subjectId: string | null = null;
     if (input.noteId) {
-      const note = await getNoteRaw(userId, input.noteId);
-      subjectId = note.subjectId ?? null;
+      // A note shared with this account files the chat under no subject (the subject is the owner's).
+      const note = await getReadableNote(user, input.noteId);
+      subjectId = note.userId === userId ? (note.subjectId ?? null) : null;
     }
     const messages = fitMessages(input.messages);
     const now = new Date().toISOString();

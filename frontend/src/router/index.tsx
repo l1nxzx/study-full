@@ -25,6 +25,8 @@ const pages = {
   test: () => import("@/pages/TestPage").then((m) => m.TestPage),
   testAttempt: () => import("@/pages/TestAttemptPage").then((m) => m.TestAttemptPage),
   admin: () => import("@/pages/AdminPage").then((m) => m.AdminPage),
+  sharedLink: () => import("@/pages/SharedNotePage").then((m) => m.SharedLinkPage),
+  shared: () => import("@/pages/SharedNotePage").then((m) => m.SharedNotePage),
 };
 
 function page(load: () => Promise<ComponentType>) {
@@ -38,6 +40,8 @@ export function preloadPages() {
 export const router = createBrowserRouter([
   { path: "/login", element: <LoginPage /> },
   { path: "/register", element: <RegisterPage /> },
+  // A shared note's link: open to anyone the owner allowed, with or without an account.
+  { path: "/s/:token", lazy: page(pages.sharedLink), hydrateFallbackElement: null },
   {
     element: <ProtectedRoute />,
     // Only shown for the moment a page chunk is read from the device on a cold launch.
@@ -53,6 +57,7 @@ export const router = createBrowserRouter([
           { path: "notes", element: <NotesListPage /> },
           { path: "notes/new", lazy: page(pages.noteNew) },
           { path: "notes/:id", lazy: page(pages.note) },
+          { path: "shared/:token", lazy: page(pages.shared) },
           { path: "tasks", element: <TasksPage /> },
           { path: "subjects/:id", lazy: page(pages.subject) },
           { path: "class-sessions/:id", lazy: page(pages.classSession) },

@@ -1,5 +1,7 @@
 import { Router } from "express";
 import * as controller from "../controllers/notes.controller";
+import * as sharing from "../controllers/sharing.controller";
+import { updateSharingSchema } from "../models/sharing.model";
 import { validateBody } from "../middleware/validate";
 import { createNoteSchema, updateNoteSchema } from "../models/note.model";
 import { upload } from "../middleware/upload";
@@ -11,6 +13,8 @@ router.post("/", validateBody(createNoteSchema), controller.create);
 router.get("/:id", controller.getOne);
 router.patch("/:id", validateBody(updateNoteSchema), controller.update);
 router.delete("/:id", controller.remove);
+router.get("/:id/sharing", sharing.getSharing);
+router.put("/:id/sharing", validateBody(updateSharingSchema), sharing.updateSharing);
 router.post("/:id/attachments", upload.single("file"), controller.addAttachment);
 router.delete("/:id/attachments/:attachmentId", controller.removeAttachment);
 

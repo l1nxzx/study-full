@@ -1,0 +1,27 @@
+import { z } from "zod";
+
+export const shareRoleSchema = z.enum(["viewer", "editor"]);
+
+export const updateSharingSchema = z.object({
+  // "restricted": only the people listed can open the link (signed in). "anyone": anyone with the
+  // link can read the note, without an account; editing still needs to be one of the editors.
+  linkAccess: z.enum(["restricted", "anyone"]),
+  people: z
+    .array(
+      z.object({
+        email: z.string().trim().toLowerCase().email("Enter a valid email address").max(254),
+        role: shareRoleSchema,
+      })
+    )
+    .max(50, "A note can be shared with at most 50 people"),
+});
+
+// What someone the note is shared with may change: the text and the title, never where it is filed.
+export const updateSharedNoteSchema = z.object({
+  title: z.string().trim().min(1).max(200).optional(),
+  contentMarkdown: z.string().max(200_000).optional(),
+});
+
+export type ShareRole = z.infer<typeof shareRoleSchema>;
+export type UpdateSharingInput = z.infer<typeof updateSharingSchema>;
+export type UpdateSharedNoteInput = z.infer<typeof updateSharedNoteSchema>;

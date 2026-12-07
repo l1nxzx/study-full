@@ -18,10 +18,14 @@ import testsRoutes from "./tests.routes";
 import testAttemptsRoutes from "./testAttempts.routes";
 import activityRoutes from "./activity.routes";
 import statsRoutes from "./stats.routes";
+import sharedRoutes from "./shared.routes";
 
 const router = Router();
 
 router.use("/auth", authRoutes);
+
+// Shared notes: open to visitors without an account where the owner allowed it (see the routes).
+router.use("/shared", sharedRoutes);
 
 // Everything below requires a valid session.
 router.use("/subjects", requireAuth, subjectsRoutes);

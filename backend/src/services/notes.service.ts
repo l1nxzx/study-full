@@ -93,3 +93,11 @@ export function deleteNote(userId: string, id: string) {
     await collection.doc(id).delete();
   });
 }
+
+// Who the note is shared with. Not a change to the note itself, so its updatedAt stays.
+export function setNoteSharing(userId: string, id: string, fields: Record<string, unknown>) {
+  return notesCache.afterWrite(userId, async () => {
+    await getNoteRaw(userId, id);
+    await collection.doc(id).update(fields);
+  });
+}
