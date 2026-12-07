@@ -1,10 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import axios from "axios";
-import { Check, ChevronDown } from "lucide-react";
+import { Check, ChevronDown, X } from "lucide-react";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link, Navigate, useNavigate, useParams } from "react-router-dom";
 import { apiClient, getErrorMessage, TOKEN_STORAGE_KEY } from "@/api/client";
 import * as testsApi from "@/api/tests";
+import { AiAllowance } from "@/components/ai-panel/AiAllowance";
 import { Page } from "@/components/layout/PageHeader";
 import { InlineMarkdown } from "@/components/notes/InlineMarkdown";
 import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
@@ -18,6 +19,7 @@ import { usePauseRefresh } from "@/hooks/usePauseRefresh";
 import { setActivityHint } from "@/lib/activity";
 import { clearBackup, readBackup, writeBackup } from "@/lib/testAttemptBackup";
 import { formatClock, formatDuration, formatPoints, scoreTone } from "@/lib/testLabels";
+import { gradingCredits } from "@/lib/testPlan";
 import { cn } from "@/lib/utils";
 
 type Answers = Record<string, string>;
@@ -46,6 +48,55 @@ function AnswerField({ value, onChange, label, disabled }: { value: string; onCh
       spellCheck
       className="block min-h-28 w-full resize-none overflow-hidden rounded-md border border-rule-strong bg-canvas px-4 py-3 font-serif text-[1rem] leading-[1.7] text-fg transition-colors placeholder:text-fg-faint hover:border-fg-faint/60 focus-visible:border-accent focus-visible:outline-none disabled:opacity-60"
     />
+  );
+}
+
+const LETTERS = ["A", "B", "C", "D"] as const;
+
+const isChoice = (q: testsApi.TestQuestion) => q.format === "choice" && (q.options?.length ?? 0) > 0;
+
+// The four options of a multiple-choice question. Picking one stores its letter; picking it again clears it.
+function ChoiceField({
+  options,
+  value,
+  onChange,
+  label,
+}: {
+  options: string[];
+  value: string;
+  onChange: (v: string) => void;
+  label: string;
+}) {
+  return (
+    <div role="radiogroup" aria-label={label} className="space-y-1.5">
+      {options.map((option, i) => {
+        const letter = LETTERS[i]!;
+        const picked = value === letter;
+        return (
+          <button
+            key={letter}
+            type="button"
+            role="radio"
+            aria-checked={picked}
+            onClick={() => onChange(picked ? "" : letter)}
+            className={cn(
+              "flex w-full items-baseline gap-3 rounded-md border px-3.5 py-2.5 text-left transition-colors",
+              picked ? "border-accent bg-accent/12" : "border-rule-strong hover:border-fg-faint/60 hover:bg-tint"
+            )}
+          >
+            <span
+              className={cn(
+                "flex size-6 shrink-0 translate-y-0.5 items-center justify-center rounded-full border text-meta font-medium tabular",
+                picked ? "border-accent bg-accent text-on-accent" : "border-rule-strong text-fg-muted"
+              )}
+            >
+              {letter}
+            </span>
+            <InlineMarkdown className="min-w-0 flex-1 font-serif text-[1rem] leading-relaxed text-fg" content={option} />
+          </button>
+        );
+      })}
+    </div>
   );
 }
 
@@ -205,6 +256,8 @@ function TakeTest({ attempt, onSubmitted }: { attempt: testsApi.TestAttempt; onS
   });
 
   const answeredCount = questions.filter((q) => (answers[q.id] ?? "").trim()).length;
+  // Grading reads only the written answers with the AI; multiple choice is marked instantly.
+  const gradingCost = gradingCredits(questions.filter((q) => !isChoice(q) && (answers[q.id] ?? "").trim()).length);
   const estimatedSeconds = attempt.test.estimatedMinutes * 60;
 
   if (submit.isPending) return <GradingScreen />;
@@ -276,7 +329,16 @@ function TakeTest({ attempt, onSubmitted }: { attempt: testsApi.TestAttempt; onS
                   </span>
                 </div>
                 <div className="pl-9">
-                  <AnswerField value={answers[q.id] ?? ""} onChange={(v) => setAnswers((a) => ({ ...a, [q.id]: v }))} label={`Answer to question ${i + 1}`} />
+                  {isChoice(q) ? (
+                    <ChoiceField
+                      options={q.options!}
+                      value={answers[q.id] ?? ""}
+                      onChange={(v) => setAnswers((a) => ({ ...a, [q.id]: v }))}
+                      label={`Options for question ${i + 1}`}
+                    />
+                  ) : (
+                    <AnswerField value={answers[q.id] ?? ""} onChange={(v) => setAnswers((a) => ({ ...a, [q.id]: v }))} label={`Answer to question ${i + 1}`} />
+                  )}
                   {/* Only the question itself, as on a real test: no topic, note or kind of question. */}
                   <p className="mt-1.5 flex justify-end text-meta text-fg-faint">
                     <span>{answered ? <Check className="inline size-3.5 text-ok" aria-label="Answered" /> : `about ${q.estimatedMinutes} min`}</span>
@@ -317,9 +379,12 @@ function TakeTest({ attempt, onSubmitted }: { attempt: testsApi.TestAttempt; onS
       </div>
 
       <div className="mt-14 flex flex-col gap-3 border-t border-rule pt-6 sm:flex-row sm:items-center sm:justify-between">
-        <p className="text-sm text-fg-muted">
-          {answeredCount === questions.length ? "Every question has an answer." : `${questions.length - answeredCount} still unanswered.`}
-        </p>
+        <div>
+          <p className="text-sm text-fg-muted">
+            {answeredCount === questions.length ? "Every question has an answer." : `${questions.length - answeredCount} still unanswered.`}
+          </p>
+          <AiAllowance cost={gradingCost} costHint="Grading reads your written answers; multiple choice is free." className="mt-0.5 block" />
+        </div>
         <Button size="lg" onClick={() => setConfirmOpen(true)}>
           Hand in for grading
         </Button>
@@ -390,6 +455,9 @@ function QuestionResult({ index, question, grade, answer }: { index: number; que
         </span>
       </div>
 
+      {isChoice(question) ? (
+        <ChoiceResult question={question} grade={grade} answer={answer} tone={tone} />
+      ) : (
       <div className="mt-4 space-y-4 pl-9">
         <div>
           <p className="mb-1 text-meta text-fg-faint">Your answer</p>
@@ -439,7 +507,73 @@ function QuestionResult({ index, question, grade, answer }: { index: number; que
           )}
         </div>
       </div>
+      )}
     </li>
+  );
+}
+
+// A graded multiple-choice question: every option, with the right one and your pick marked, and why.
+function ChoiceResult({
+  question,
+  grade,
+  answer,
+  tone,
+}: {
+  question: testsApi.TestQuestion;
+  grade: testsApi.QuestionGrade;
+  answer: string;
+  tone: "ok" | "warn" | "bad";
+}) {
+  const picked = LETTERS.indexOf(answer.trim().toUpperCase() as (typeof LETTERS)[number]);
+  const correct = question.correctOption ?? -1;
+  return (
+    <div className="mt-4 space-y-4 pl-9">
+      <ul className="space-y-1.5">
+        {question.options!.map((option, i) => {
+          const isCorrect = i === correct;
+          const isPicked = i === picked;
+          return (
+            <li
+              key={i}
+              className={cn(
+                "flex items-baseline gap-3 rounded-md border px-3.5 py-2",
+                isCorrect ? "border-ok/60" : isPicked ? "border-bad/60" : "border-rule"
+              )}
+            >
+              <span
+                className={cn(
+                  "flex size-6 shrink-0 translate-y-0.5 items-center justify-center rounded-full border text-meta font-medium tabular",
+                  isCorrect ? "border-ok text-ok" : isPicked ? "border-bad text-bad" : "border-rule-strong text-fg-faint"
+                )}
+              >
+                {LETTERS[i]}
+              </span>
+              <InlineMarkdown
+                className={cn("min-w-0 flex-1 font-serif text-[0.9375rem] leading-relaxed", isCorrect || isPicked ? "text-fg" : "text-fg-muted")}
+                content={option}
+              />
+              {isCorrect ? (
+                <span className="flex shrink-0 items-center gap-1 text-meta text-ok">
+                  <Check className="size-3.5" aria-hidden />
+                  {isPicked ? "Your answer" : "Correct"}
+                </span>
+              ) : isPicked ? (
+                <span className="flex shrink-0 items-center gap-1 text-meta text-bad">
+                  <X className="size-3.5" aria-hidden />
+                  Your answer
+                </span>
+              ) : null}
+            </li>
+          );
+        })}
+      </ul>
+      {picked < 0 && <p className="text-sm text-fg-faint">No answer.</p>}
+      {(grade.feedback || question.modelAnswer) && (
+        <div className={cn("border-l-2 pl-3", picked < 0 ? "border-rule-strong" : toneBorder[tone])}>
+          <InlineMarkdown className="text-[0.9375rem] text-fg" content={grade.feedback || question.modelAnswer || ""} />
+        </div>
+      )}
+    </div>
   );
 }
 

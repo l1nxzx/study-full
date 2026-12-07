@@ -6,6 +6,10 @@ export const testSettingsSchema = z.object({
   logic: z.enum(["low", "medium", "high"]),
   durationMinutes: z.number().int().min(10).max(120),
   instructions: z.string().trim().max(3000).optional(),
+  // The student's own number of questions; absent (or null) means it is worked out from the settings.
+  questionCount: z.number().int().min(3).max(40).nullable().optional(),
+  // How many of the questions are multiple choice (A-D); the rest are written. Absent means none.
+  choiceQuestions: z.number().int().min(0).max(40).optional(),
 });
 
 export const createTestSchema = z.object({

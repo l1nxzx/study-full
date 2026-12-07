@@ -97,8 +97,13 @@ ask for material beyond the notes.
 Writing runs in the background on the server: the test is stored at once as "being written", its page
 says so (and that you can leave), the Tests list and the New test page show it, and a toast says when it's
 ready or failed wherever you are. A failed test can be written again or deleted.
-Every answer is handwritten (a textarea, no options), saved to the server as you type with a local backup,
-so a refresh or a dropped connection loses nothing. Handing in sends the answers to be graded: each
+Questions are written (a textarea) or multiple choice (four options, A to D; written only if the student asks for
+some). The New test page shows the automatic number of questions with a stepper to set your own ("Use automatic"
+goes back), and steppers plus All written / Half and half / All A-D for the split, with a two-tone bar; multiple
+choice comes first on the test. The footer shows the credits the test will use, which grow with its size, difficulty
+and notes. Answers are saved to the server as you type with a local backup,
+so a refresh or a dropped connection loses nothing. Handing in sends the answers to be graded (multiple choice is marked at once without AI; the graded view lists
+the options with the right one and your pick marked): each
 question has points, partial credit in half points, feedback, the expected answer and what to revisit.
 Grading is evidence-based: for every criterion the grader quotes the part of the answer that meets it
 before giving points, and an answer that meets every criterion with nothing wrong gets full points.

@@ -152,6 +152,13 @@ export const testQuestionsSchema = z.object({
         modelAnswer: z.string().min(1),
         criteria: z.array(z.string()).default([]),
         basis: z.string().catch(""),
+        // Multiple-choice slots only: four options and the letter of the correct one.
+        options: z.array(z.string()).catch([]).default([]),
+        correct: z
+          .string()
+          .transform((s) => s.trim().toUpperCase().slice(0, 1))
+          .catch("")
+          .default(""),
       })
     )
     .default([]),

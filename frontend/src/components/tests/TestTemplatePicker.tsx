@@ -23,7 +23,9 @@ function sameSettings(a: TestSettings, b: TestSettings) {
     a.thinking === b.thinking &&
     a.logic === b.logic &&
     a.durationMinutes === b.durationMinutes &&
-    (a.instructions ?? "").trim() === (b.instructions ?? "").trim()
+    (a.instructions ?? "").trim() === (b.instructions ?? "").trim() &&
+    (a.questionCount ?? null) === (b.questionCount ?? null) &&
+    (a.choiceQuestions ?? 0) === (b.choiceQuestions ?? 0)
   );
 }
 
