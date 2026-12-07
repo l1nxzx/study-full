@@ -1,6 +1,6 @@
 import { Router } from "express";
 import * as controller from "../controllers/ai.controller";
-import { aiRateLimiter } from "../middleware/rateLimit";
+import { aiLimit } from "../middleware/aiLimit";
 import { validateBody } from "../middleware/validate";
 import {
   askRequestSchema,
@@ -14,14 +14,13 @@ import {
 
 const router = Router();
 
-router.use(aiRateLimiter);
-
-router.post("/summary", validateBody(summaryRequestSchema), controller.summary);
-router.post("/explain", validateBody(explainRequestSchema), controller.explain);
-router.post("/quiz", validateBody(quizRequestSchema), controller.quiz);
-router.post("/flashcards", validateBody(flashcardsRequestSchema), controller.flashcards);
-router.post("/ask", validateBody(askRequestSchema), controller.ask);
-router.post("/chat", validateBody(chatRequestSchema), controller.chat);
-router.post("/rewrite", validateBody(rewriteRequestSchema), controller.rewrite);
+// Each request is counted against the account's AI allowance after it is validated (see middleware/aiLimit.ts).
+router.post("/summary", validateBody(summaryRequestSchema), aiLimit(1), controller.summary);
+router.post("/explain", validateBody(explainRequestSchema), aiLimit(1), controller.explain);
+router.post("/quiz", validateBody(quizRequestSchema), aiLimit(1), controller.quiz);
+router.post("/flashcards", validateBody(flashcardsRequestSchema), aiLimit(1), controller.flashcards);
+router.post("/ask", validateBody(askRequestSchema), aiLimit(1), controller.ask);
+router.post("/chat", validateBody(chatRequestSchema), aiLimit(1), controller.chat);
+router.post("/rewrite", validateBody(rewriteRequestSchema), aiLimit(2), controller.rewrite);
 
 export default router;

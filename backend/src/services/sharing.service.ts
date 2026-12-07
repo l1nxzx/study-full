@@ -41,23 +41,12 @@ function roleFor(note: any, viewer: Viewer): AccessRole | null {
   return null;
 }
 
-async function accountsByEmail(emails: string[]): Promise<Map<string, { name: string | null }>> {
-  const found = new Map<string, { name: string | null }>();
-  for (let i = 0; i < emails.length; i += 30) {
-    const chunk = emails.slice(i, i + 30);
-    const snapshot = await users.where("email", "in", chunk).select("email", "name").get();
-    for (const doc of snapshot.docs) found.set(doc.data().email, { name: doc.data().name ?? null });
-  }
-  return found;
-}
-
-async function sharingView(note: any) {
-  const people = (note.sharedWith ?? []) as SharedPerson[];
-  const accounts = people.length ? await accountsByEmail(people.map((p) => p.email)) : new Map();
+// Only what the owner entered: whether an address has an account is never revealed.
+function sharingView(note: any) {
   return {
     token: (note.shareToken as string | undefined) ?? null,
     linkAccess: (note.linkAccess as "restricted" | "anyone" | undefined) ?? "restricted",
-    people: people.map((p) => ({ ...p, hasAccount: accounts.has(p.email), name: accounts.get(p.email)?.name ?? null })),
+    people: ((note.sharedWith ?? []) as SharedPerson[]).map(({ email, role }) => ({ email, role })),
   };
 }
 

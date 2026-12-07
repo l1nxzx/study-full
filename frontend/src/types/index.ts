@@ -166,9 +166,6 @@ export type LinkAccess = "restricted" | "anyone";
 export interface SharedPerson {
   email: string;
   role: ShareRole;
-  /** False while nobody has signed up with this address: they need an account to open the note. */
-  hasAccount?: boolean;
-  name?: string | null;
 }
 
 export interface NoteSharing {

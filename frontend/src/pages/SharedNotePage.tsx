@@ -194,17 +194,10 @@ function PublicSharedNote({ token }: { token: string }) {
               <Meta data={data} />
               <div className="-ml-2.5 mt-3 flex flex-wrap items-center gap-1">
                 <AccessBadge role="viewer" />
-                <Button variant="ghost" size="sm" onClick={() => setAssistantInfo(true)} aria-describedby="assistant-needs-account">
+                <Button variant="ghost" size="sm" onClick={() => setAssistantInfo(true)}>
                   <Lock className="text-fg-faint" /> Study with assistant
                 </Button>
               </div>
-              <p id="assistant-needs-account" className="mt-3 border-l-2 border-rule-strong pl-3 text-[0.8125rem] leading-relaxed text-fg-muted">
-                You're viewing without an account, so this note is read-only and the study assistant is off.{" "}
-                <Link to={`/login?next=${next}`} className="font-medium text-accent underline-offset-4 hover:underline">
-                  Sign in
-                </Link>{" "}
-                to study it with the assistant.
-              </p>
             </header>
             <NoteBody data={data} />
           </>
