@@ -162,6 +162,8 @@ export interface ApiError {
 // Sharing a note (backend: services/sharing.service.ts).
 export type ShareRole = "viewer" | "editor";
 export type LinkAccess = "restricted" | "anyone";
+/** What the link shows viewers: the note as it is now, or the version the owner last published. */
+export type LinkVersion = "live" | "published";
 
 export interface SharedPerson {
   email: string;
@@ -172,13 +174,20 @@ export interface NoteSharing {
   /** The link's id (/s/<token>); null until the note is shared for the first time. */
   token: string | null;
   linkAccess: LinkAccess;
+  linkVersion: LinkVersion;
   people: SharedPerson[];
+  /** The last published version (counted from 1); null until the note is first published. */
+  published: { version: number; publishedAt: string; hasChanges: boolean } | null;
 }
 
 export interface SharedNote {
   role: "owner" | ShareRole;
   signedIn: boolean;
   owner: { name: string | null; email: string | null };
+  /** "published": the page shows the version the owner published; "live": the note as it is now. */
+  showing: LinkVersion;
+  /** The version viewers see when the link shows a published one (editors still edit the live note). */
+  published: { version: number; publishedAt: string } | null;
   note: {
     id: string;
     title: string;

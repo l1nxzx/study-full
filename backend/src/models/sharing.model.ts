@@ -6,6 +6,9 @@ export const updateSharingSchema = z.object({
   // "restricted": only the people listed can open the link (signed in). "anyone": anyone with the
   // link can read the note, without an account; editing still needs to be one of the editors.
   linkAccess: z.enum(["restricted", "anyone"]),
+  // What the link shows to viewers: the note as it is now ("live"), or the last version the owner
+  // published ("published"). Omitted: unchanged.
+  linkVersion: z.enum(["live", "published"]).optional(),
   people: z
     .array(
       z.object({

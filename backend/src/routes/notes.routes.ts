@@ -15,6 +15,7 @@ router.patch("/:id", validateBody(updateNoteSchema), controller.update);
 router.delete("/:id", controller.remove);
 router.get("/:id/sharing", sharing.getSharing);
 router.put("/:id/sharing", validateBody(updateSharingSchema), sharing.updateSharing);
+router.post("/:id/sharing/publish", sharing.publish);
 router.post("/:id/attachments", upload.single("file"), controller.addAttachment);
 router.delete("/:id/attachments/:attachmentId", controller.removeAttachment);
 

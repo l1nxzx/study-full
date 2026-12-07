@@ -15,8 +15,12 @@ export function useNoteSharing(noteId: string | undefined, enabled = true) {
 export function useUpdateSharing(noteId: string) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (input: Pick<NoteSharing, "linkAccess" | "people">) =>
-      sharingApi.updateSharing(noteId, { linkAccess: input.linkAccess, people: input.people.map(({ email, role }) => ({ email, role })) }),
+    mutationFn: (input: Pick<NoteSharing, "linkAccess" | "linkVersion" | "people">) =>
+      sharingApi.updateSharing(noteId, {
+        linkAccess: input.linkAccess,
+        linkVersion: input.linkVersion,
+        people: input.people.map(({ email, role }) => ({ email, role })),
+      }),
     onMutate: async (input) => {
       await queryClient.cancelQueries({ queryKey: ["sharing", noteId] });
       const previous = queryClient.getQueryData<NoteSharing>(["sharing", noteId]);
@@ -26,6 +30,14 @@ export function useUpdateSharing(noteId: string) {
     onError: (_err, _input, context) => {
       if (context?.previous) queryClient.setQueryData(["sharing", noteId], context.previous);
     },
+    onSuccess: (data) => queryClient.setQueryData(["sharing", noteId], data),
+  });
+}
+
+export function usePublishVersion(noteId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: () => sharingApi.publishVersion(noteId),
     onSuccess: (data) => queryClient.setQueryData(["sharing", noteId], data),
   });
 }

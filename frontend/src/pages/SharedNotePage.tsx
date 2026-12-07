@@ -46,11 +46,20 @@ function Meta({ data }: { data: SharedNote }) {
         </>
       )}
       <span>{formatDateLong(data.note.date)}</span>
-      {updated && (
+      {data.showing === "published" && data.published ? (
         <>
           <span aria-hidden className="text-fg-faint">·</span>
-          <span>Updated {updated}</span>
+          <span title="The owner published this version of the note; later changes appear when they publish again">
+            Version {data.published.version}, published {formatDistanceToNow(parseISO(data.published.publishedAt), { addSuffix: true })}
+          </span>
         </>
+      ) : (
+        updated && (
+          <>
+            <span aria-hidden className="text-fg-faint">·</span>
+            <span>Updated {updated}</span>
+          </>
+        )
       )}
     </p>
   );
@@ -308,6 +317,11 @@ export function SharedNotePage() {
             </Button>
           )}
         </div>
+        {canEdit && data.published && (
+          <p className="mt-3 text-[0.8125rem] text-fg-faint">
+            You're editing the latest version. Viewers see version {data.published.version} until the owner publishes your changes.
+          </p>
+        )}
         {!canEdit && (
           <p className="mt-3 text-[0.8125rem] text-fg-faint">
             <Sparkles className="mr-1 inline size-3.5 align-[-2px]" />

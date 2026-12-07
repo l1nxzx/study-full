@@ -11,6 +11,10 @@ export const updateSharing = asyncHandler(async (req: Request, res: Response) =>
   res.json(await sharingService.updateSharing(req.user!, String(req.params.id), req.body));
 });
 
+export const publish = asyncHandler(async (req: Request, res: Response) => {
+  res.json(await sharingService.publishVersion(req.user!, String(req.params.id)));
+});
+
 export const listSharedWithMe = asyncHandler(async (req: Request, res: Response) => {
   res.json(await sharingService.listSharedWithMe(req.user!));
 });
