@@ -1,4 +1,5 @@
-import { BookOpenText, ChevronDown, ClipboardPen, Eye, MessagesSquare, Pencil, Trash2, Type, UserPlus, Wand2 } from "lucide-react";
+import { formatDistanceToNow } from "date-fns";
+import { BookOpenText, ChevronDown, ClipboardPen, Eye, History, MessagesSquare, Pencil, Trash2, Type, UserPlus, Wand2 } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { lazy, Suspense, useEffect, useState } from "react";
 import { Link, Navigate, useNavigate, useParams } from "react-router-dom";
@@ -12,6 +13,7 @@ import { NoteStatsSection } from "@/components/stats/EntityStats";
 import { MarkdownRenderer } from "@/components/notes/MarkdownRenderer";
 import { NoteEditor } from "@/components/notes/NoteEditor";
 import { ShareDialog } from "@/components/notes/ShareDialog";
+import { VersionHistoryDialog } from "@/components/notes/VersionHistoryDialog";
 import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
 import { usePressMenu } from "@/components/shared/PressMenu";
 import { InlineError } from "@/components/shared/EmptyState";
@@ -77,6 +79,7 @@ export function NotePage() {
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [rewriteOpen, setRewriteOpen] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
+  const [historyOpen, setHistoryOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   // Right click or long press on blank space: the same actions as the Edit menu, minus Delete.
@@ -151,6 +154,8 @@ export function NotePage() {
     openAiPanel();
   }
 
+  // Shared notes: the last change was an editor's (who, and when, link to the history).
+  const editedBySomeoneElse = Boolean(note.lastEditedBy && note.lastEditedBy.userId !== note.userId);
   const alterations = findAlterations(note.contentMarkdown);
   const additions = findAdditions(note.contentMarkdown);
   const notesHiddenForQuiz = panelOpen && toolMode === "quiz" && !notesRevealed;
@@ -211,6 +216,14 @@ export function NotePage() {
             <span>{formatDateLong(note.date)}</span>
             <span aria-hidden className="text-fg-faint">·</span>
             <span>{readingMinutes(note.contentMarkdown)} min read</span>
+            {editedBySomeoneElse && (
+              <>
+                <span aria-hidden className="text-fg-faint">·</span>
+                <button type="button" onClick={() => setHistoryOpen(true)} className="rounded-sm text-left transition-colors hover:text-fg" title="See version history">
+                  Edited by {note.lastEditedBy?.email ?? "someone"} {formatDistanceToNow(new Date(note.lastEditedAt ?? note.updatedAt), { addSuffix: true })}
+                </button>
+              </>
+            )}
           </p>
 
           <div className="-ml-2.5 flex flex-wrap items-center gap-1 sm:ml-0">
@@ -247,6 +260,9 @@ export function NotePage() {
                 </DropdownMenuItem>
                 <DropdownMenuItem onSelect={() => navigate(`/tests/new?noteIds=${note.id}`)}>
                   <ClipboardPen /> Make a test from it
+                </DropdownMenuItem>
+                <DropdownMenuItem onSelect={() => setHistoryOpen(true)}>
+                  <History /> Version history
                 </DropdownMenuItem>
                 <DropdownMenuSeparator />
                 <DropdownMenuItem variant="destructive" onSelect={() => setConfirmDelete(true)}>
@@ -302,6 +318,8 @@ export function NotePage() {
         isLoading={deleteNote.isPending}
         onConfirm={handleDelete}
       />
+
+      <VersionHistoryDialog open={historyOpen} onOpenChange={setHistoryOpen} note={note} />
 
       <ShareDialog open={shareOpen} onOpenChange={setShareOpen} noteId={note.id} noteTitle={note.title} />
 

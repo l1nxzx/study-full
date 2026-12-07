@@ -15,13 +15,25 @@ import { cn } from "@/lib/utils";
  *
  * Where the figure sits in the text (floating left or right so the text flows around it, or
  * on a row of its own) and how wide it is come from the spec; the styles are in index.css.
+ *
+ * On narrow screens (phones, below STACK_QUERY) the label columns would squeeze the drawing, so
+ * the figure is "stacked": the drawing takes the full width, labels naming its upper half sit in
+ * rows above it and the others in rows below, each near the part it names, with the arrow running
+ * down or up to it. Wider screens keep the columns.
  */
 
 const GAP = 5;
+const STACK_QUERY = "(max-width: 47.99rem)";
+/** Room between a band of labels and the drawing, so the arrows have some length. */
+const ARROW_ROOM = 14;
+const ROW_GAP = 4;
 
 interface Placed {
   side: LabelSide;
   top: number;
+  /** Stacked figures only: where the label starts across, and how wide it is. */
+  left?: number;
+  width?: number;
   /** Arrow from (sx, sy) at the label to (ax, ay) at the part; null when the part wasn't found. */
   sx: number;
   sy: number;
@@ -37,6 +49,14 @@ interface Placement {
   /** Width in px of the label column on each side (0 where there are no labels). */
   gutterLeft: number;
   gutterRight: number;
+  /** Labels in rows above and below a full-width drawing (narrow screens). */
+  stacked: boolean;
+  padTop: number;
+  padBottom: number;
+}
+
+function stackQueryMatches(): boolean {
+  return typeof window !== "undefined" && window.matchMedia(STACK_QUERY).matches;
 }
 
 // Text is measured on a canvas to size the label columns to the labels they hold.
@@ -99,6 +119,92 @@ export function FigureContent({ spec, onPlace, activeLabel }: FigureContentProps
   const hasLeft = spec.labels.some((_, i) => sideOf(i) === "left");
   const hasRight = spec.labels.some((_, i) => sideOf(i) === "right");
 
+  // Labels in rows above (parts in the upper half) and below the drawing, which takes the full
+  // width. Each label is centred over its part where it fits, pushed along the row where it would
+  // touch the one before, and moved to the next row out where the row is full.
+  const stackedPlacement = useCallback(
+    (raw: { i: number; ax: number | null; ay: number | null; h: number }[], a: DOMRect, s: DOMRect): Placement => {
+      const W = s.width;
+      const artHeight = a.height * (W / a.width); // the drawing keeps its shape at the full width
+      const sample = labelEls.current.find(Boolean);
+      const ctx = textMeasurer();
+      let lineHeight = 15;
+      if (ctx && sample) {
+        const cs = getComputedStyle(sample);
+        ctx.font = `${cs.fontStyle} ${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
+        lineHeight = parseFloat(cs.fontSize) * 1.25 || lineHeight;
+      }
+      const maxWidth = Math.max(4 * 16, W * 0.5);
+
+      // Where each part is, as shares of the drawing (the same at any width).
+      const artLeft = a.left - s.left;
+      const artTop = a.top - s.top;
+      const entries = raw.map((r) => {
+        const fx = r.ax === null ? 0.5 : (r.ax - artLeft) / a.width;
+        const fy = r.ay === null ? 1 : (r.ay - artTop) / a.height;
+        const natural = (ctx ? ctx.measureText(spec.labels[r.i].text).width : 80) + 2;
+        const width = round(Math.min(maxWidth, natural));
+        const lines = Math.ceil(natural / maxWidth);
+        return { i: r.i, fx, fy, found: r.ax !== null, width, h: lines * lineHeight, band: fy < 0.5 ? ("top" as const) : ("bottom" as const) };
+      });
+
+      type Row = { cursor: number; height: number; items: { i: number; left: number }[] };
+      function pack(list: typeof entries): Row[] {
+        const rows: Row[] = [];
+        for (const e of [...list].sort((p, q) => p.fx - q.fx)) {
+          const want = Math.min(Math.max(e.fx * W - e.width / 2, 0), W - e.width);
+          let row = rows.find((r) => Math.max(want, r.cursor) + e.width <= W);
+          if (!row) {
+            row = { cursor: 0, height: 0, items: [] };
+            rows.push(row);
+          }
+          const left = Math.max(want, row.cursor);
+          row.items.push({ i: e.i, left: round(left) });
+          row.cursor = left + e.width + GAP * 2;
+          row.height = Math.max(row.height, e.h);
+        }
+        return rows;
+      }
+      const top = pack(entries.filter((e) => e.band === "top"));
+      const bottom = pack(entries.filter((e) => e.band === "bottom"));
+      const bandHeight = (rows: Row[]) => (rows.length ? rows.reduce((sum, r) => sum + r.height, 0) + ROW_GAP * (rows.length - 1) + ARROW_ROOM : 0);
+      const padTop = round(bandHeight(top));
+      const padBottom = round(bandHeight(bottom));
+
+      const items: Placed[] = new Array(spec.labels.length);
+      const byIndex = new Map(entries.map((e) => [e.i, e]));
+      const place = (rows: Row[], band: "top" | "bottom") => {
+        let offset = 0; // from the drawing outwards
+        for (const row of rows) {
+          for (const { i, left } of row.items) {
+            const e = byIndex.get(i)!;
+            const labelTop = band === "top" ? padTop - ARROW_ROOM - offset - e.h : padTop + artHeight + ARROW_ROOM + offset;
+            const ax = e.found ? round(e.fx * W) : null;
+            const ay = e.found ? round(padTop + e.fy * artHeight) : null;
+            items[i] = {
+              side: guessed[i],
+              top: round(labelTop),
+              left,
+              width: e.width,
+              // The arrow leaves the label's edge facing the drawing, as close above the part as the label allows.
+              sx: round(Math.min(Math.max(ax ?? left + e.width / 2, left + 4), left + e.width - 4)),
+              sy: round(band === "top" ? labelTop + e.h + 2 : labelTop - 2),
+              ax,
+              ay,
+            };
+          }
+          offset += row.height + ROW_GAP;
+        }
+      };
+      place(top, "top");
+      place(bottom, "bottom");
+
+      const height = round(padTop + artHeight + padBottom);
+      return { items, width: round(W), height, minHeight: 0, gutterLeft: 0, gutterRight: 0, stacked: true, padTop, padBottom };
+    },
+    [spec.labels, guessed]
+  );
+
   const measure = useCallback(() => {
     const stage = stageRef.current;
     const art = artRef.current;
@@ -139,6 +245,12 @@ export function FigureContent({ spec, onPlace, activeLabel }: FigureContentProps
       const cs = getComputedStyle(sample);
       ctx.font = `${cs.fontStyle} ${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
     }
+    if (stackQueryMatches()) {
+      const next = stackedPlacement(raw, a, s);
+      setPlacement((prev) => (prev && JSON.stringify(prev) === JSON.stringify(next) ? prev : next));
+      return;
+    }
+
     const textScale = (spec.textSize ?? DEFAULT_TEXT_SIZE) / DEFAULT_TEXT_SIZE;
     const limit = Math.min(9 * 16 * textScale, s.width * 0.34);
     const need = { left: 0, right: 0 };
@@ -195,15 +307,18 @@ export function FigureContent({ spec, onPlace, activeLabel }: FigureContentProps
       minHeight: round(minHeight),
       gutterLeft: columnWidth(need.left),
       gutterRight: columnWidth(need.right),
+      stacked: false,
+      padTop: 0,
+      padBottom: 0,
     };
     setPlacement((prev) => (prev && JSON.stringify(prev) === JSON.stringify(next) ? prev : next));
-  }, [spec.labels, spec.textSize, drawing]);
+  }, [spec.labels, spec.textSize, drawing, stackedPlacement]);
 
   const labelsKey = JSON.stringify(spec.labels);
   useLayoutEffect(() => {
     measure();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [measure, labelsKey, hasLeft, hasRight, image?.url, spec.width, spec.align, spec.textSize, placement?.gutterLeft, placement?.gutterRight]);
+  }, [measure, labelsKey, hasLeft, hasRight, image?.url, spec.width, spec.align, spec.textSize, placement?.gutterLeft, placement?.gutterRight, placement?.stacked, placement?.padTop]);
 
   useEffect(() => {
     const stage = stageRef.current;
@@ -212,7 +327,12 @@ export function FigureContent({ spec, onPlace, activeLabel }: FigureContentProps
     observer.observe(stage);
     // Label heights change when the fonts arrive.
     void document.fonts?.ready.then(() => measure());
-    return () => observer.disconnect();
+    const query = window.matchMedia(STACK_QUERY);
+    query.addEventListener("change", measure);
+    return () => {
+      observer.disconnect();
+      query.removeEventListener("change", measure);
+    };
   }, [measure, spec.labels.length]);
 
   function handleClick(e: MouseEvent) {
@@ -260,19 +380,22 @@ export function FigureContent({ spec, onPlace, activeLabel }: FigureContentProps
   const scale = (spec.textSize ?? DEFAULT_TEXT_SIZE) / DEFAULT_TEXT_SIZE;
   const guess = `clamp(${+(5 * scale).toFixed(2)}rem, ${+(24 * scale).toFixed(1)}%, ${+(9 * scale).toFixed(2)}rem)`;
   const column = (used: boolean, measured: number | undefined) => (!used ? "0px" : measured ? `${measured}px` : guess);
+  const stacked = placement?.stacked ?? false;
   const stageStyle: CSSProperties & Record<string, string | number | undefined> = {
-    "--fig-lg": column(hasLeft, placement?.gutterLeft),
-    "--fig-rg": column(hasRight, placement?.gutterRight),
+    "--fig-lg": stacked ? "0px" : column(hasLeft, placement?.gutterLeft),
+    "--fig-rg": stacked ? "0px" : column(hasRight, placement?.gutterRight),
+    paddingTop: stacked ? placement?.padTop : undefined,
+    paddingBottom: stacked ? placement?.padBottom : undefined,
     "--fig-text": spec.textSize !== null ? `${spec.textSize}px` : undefined,
     "--fig-arrow-w": spec.arrowSize !== null && spec.arrowSize !== DEFAULT_ARROW_SIZE ? spec.arrowSize : undefined,
     "--fig-text-color": colorToCss(spec.textColor),
     "--fig-arrow-color": colorToCss(spec.arrowColor),
-    minHeight: placement?.minHeight,
+    minHeight: stacked ? undefined : placement?.minHeight,
   };
 
   return (
     <>
-      <div ref={stageRef} className="study-figure-stage" style={stageStyle}>
+      <div ref={stageRef} className="study-figure-stage" data-stacked={stacked ? "" : undefined} style={stageStyle}>
         <div
           ref={artRef}
           className={cn("study-figure-art", onPlace && "study-figure-art-placing")}
@@ -314,8 +437,12 @@ export function FigureContent({ spec, onPlace, activeLabel }: FigureContentProps
                     labelEls.current[i] = el;
                   }}
                   className={cn("study-figure-label", activeLabel === i && "study-figure-label-active")}
-                  data-side={sideOf(i)}
-                  style={{ top: p?.top ?? 0, visibility: p ? "visible" : "hidden" }}
+                  data-side={stacked ? "stacked" : sideOf(i)}
+                  style={{
+                    top: p?.top ?? 0,
+                    ...(stacked && p ? { left: p.left, width: p.width } : {}),
+                    visibility: p ? "visible" : "hidden",
+                  }}
                 >
                   {l.text}
                 </div>

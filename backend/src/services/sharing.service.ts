@@ -5,6 +5,7 @@ import type { AuthPayload } from "../types";
 import type { ShareRole, UpdateSharedNoteInput, UpdateSharingInput } from "../models/sharing.model";
 import { getNoteRaw, setNoteSharing, updateNote } from "./notes.service";
 import { addAttachment, listAttachmentsForNote } from "./attachments.service";
+import { keepVersion } from "./noteVersions.service";
 
 // Sharing a note, the way a shared document works: the owner lists people by email, each a viewer
 // or an editor, and chooses whether anyone with the link may read it too. The link carries a
@@ -137,6 +138,8 @@ export async function updateSharing(owner: AuthPayload, noteId: string, input: U
     sharedWith: people,
     sharedEmails: people.map((p) => p.email),
   };
+  // Shared for the first time: the note as it is now is kept for good, whatever editors do later.
+  if (!note.shareToken) await keepVersion(note, "before-sharing");
   // Switching to a published version for the first time publishes version 1.
   if (linkVersion === "published" && !note.published) fields.published = await writeSnapshot(note);
   await setNoteSharing(owner.userId, noteId, fields);
@@ -146,6 +149,7 @@ export async function updateSharing(owner: AuthPayload, noteId: string, input: U
 // Publishes the note as it is now as the link's next version (and makes the link show it).
 export async function publishVersion(owner: AuthPayload, noteId: string) {
   const note = await getNoteRaw(owner.userId, noteId);
+  if (!note.shareToken) await keepVersion(note, "before-sharing");
   const fields = { shareToken: note.shareToken ?? newToken(), linkVersion: "published", published: await writeSnapshot(note) };
   await setNoteSharing(owner.userId, noteId, fields);
   return sharingView({ ...note, ...fields });
@@ -220,7 +224,7 @@ export async function updateSharedNote(
   options: { lean?: boolean; prune?: boolean }
 ) {
   const note = await editableByToken(token, viewer);
-  const result = await updateNote(note.userId, note.id, input, options);
+  const result = await updateNote(note.userId, note.id, input, { ...options, by: { userId: viewer.userId, email: viewer.email } });
   if (options.lean) return result;
   return { ...result, attachments: (result as any).attachments?.filter((a: any) => a.purpose === "figure") ?? [] };
 }

@@ -3,6 +3,7 @@ import { asyncHandler } from "../utils/asyncHandler";
 import { AppError } from "../utils/AppError";
 import * as notesService from "../services/notes.service";
 import * as attachmentsService from "../services/attachments.service";
+import { listVersions, getVersion } from "../services/noteVersions.service";
 
 export const list = asyncHandler(async (req: Request, res: Response) => {
   const { subjectId, sessionId } = req.query as { subjectId?: string; sessionId?: string };
@@ -24,6 +25,7 @@ export const update = asyncHandler(async (req: Request, res: Response) => {
   const updated = await notesService.updateNote(req.user!.userId, String(req.params.id), req.body, {
     lean,
     prune: lean ? req.query.prune === "1" : undefined,
+    by: { userId: req.user!.userId, email: req.user!.email },
   });
   res.json(updated);
 });
@@ -48,4 +50,23 @@ export const addAttachment = asyncHandler(async (req: Request, res: Response) =>
 export const removeAttachment = asyncHandler(async (req: Request, res: Response) => {
   await attachmentsService.deleteAttachment(req.user!.userId, String(req.params.id), String(req.params.attachmentId));
   res.status(204).send();
+});
+
+// Version history (owner only): the list, one version's text, and restoring it.
+export const versions = asyncHandler(async (req: Request, res: Response) => {
+  await notesService.getNoteRaw(req.user!.userId, String(req.params.id)); // ensures ownership
+  res.json(await listVersions(String(req.params.id)));
+});
+
+export const version = asyncHandler(async (req: Request, res: Response) => {
+  res.json(await getVersion(req.user!.userId, String(req.params.id), String(req.params.versionId)));
+});
+
+export const restoreVersion = asyncHandler(async (req: Request, res: Response) => {
+  res.json(
+    await notesService.restoreVersion(req.user!.userId, String(req.params.id), String(req.params.versionId), {
+      userId: req.user!.userId,
+      email: req.user!.email,
+    })
+  );
 });

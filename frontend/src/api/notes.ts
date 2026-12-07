@@ -1,5 +1,5 @@
 import { apiClient } from "./client";
-import type { Attachment, Note, NoteDetail } from "@/types";
+import type { Attachment, Note, NoteDetail, NoteVersion, NoteVersionSummary } from "@/types";
 
 export interface NoteInput {
   title: string;
@@ -50,4 +50,18 @@ export function uploadAttachment(noteId: string, file: File, purpose: "source" |
 
 export function deleteAttachment(noteId: string, attachmentId: string) {
   return apiClient.delete(`/notes/${noteId}/attachments/${attachmentId}`);
+}
+
+// Version history of a shared note (owner only).
+export function listVersions(noteId: string) {
+  return apiClient.get<NoteVersionSummary[]>(`/notes/${noteId}/versions`).then((r) => r.data);
+}
+
+export function getVersion(noteId: string, versionId: string) {
+  return apiClient.get<NoteVersion>(`/notes/${noteId}/versions/${versionId}`).then((r) => r.data);
+}
+
+// Puts the version back; the note as it was is kept as a version first.
+export function restoreVersion(noteId: string, versionId: string) {
+  return apiClient.post<NoteDetail>(`/notes/${noteId}/versions/${versionId}/restore`).then((r) => r.data);
 }

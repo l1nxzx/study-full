@@ -37,8 +37,9 @@ export function clearPersistedCache() {
   return del(CACHE_KEY).catch(() => {});
 }
 
-// Search results and server status are only useful live.
-const NOT_PERSISTED = new Set(["search", "system"]);
+// Search results and server status are only useful live; note versions can be large and are
+// only looked at now and then.
+const NOT_PERSISTED = new Set(["search", "system", "note-versions"]);
 
 export const persistOptions: Omit<PersistQueryClientOptions, "queryClient"> = {
   persister,

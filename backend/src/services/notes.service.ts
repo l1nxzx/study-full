@@ -4,6 +4,7 @@ import { CreateNoteInput, UpdateNoteInput } from "../models/note.model";
 import { userCache } from "../utils/userCache";
 import { invalidateStatsAnswers } from "../utils/statsCache";
 import { deleteAllAttachmentsForNote, listAttachmentsForNote, pruneUnusedFigureImages } from "./attachments.service";
+import { beforeSharedEdit, deleteVersions, getVersion, keepVersion, versionTexts, type Editor } from "./noteVersions.service";
 
 const collection = db.collection("notes");
 // The version of a note its owner published for a share link (see sharing.service.ts).
@@ -80,13 +81,25 @@ export function createNote(userId: string, input: CreateNoteInput) {
 // it answers with what was stored instead of re-reading the note with its files (and signing
 // their links) each time. Removing pictures the text no longer uses is housekeeping that a
 // normal save does and a lean one does only when asked (`prune`, sent when an editor closes).
-export function updateNote(userId: string, id: string, input: UpdateNoteInput, options: { lean?: boolean; prune?: boolean } = {}) {
+// `by` is who is saving (the owner, or an editor of a shared note): a shared note keeps earlier
+// versions of its text (noteVersions.service.ts).
+export function updateNote(
+  userId: string,
+  id: string,
+  input: UpdateNoteInput,
+  options: { lean?: boolean; prune?: boolean; by?: Editor } = {}
+) {
   return notesCache.afterWrite(userId, async () => {
-    await getNoteRaw(userId, id);
-    await collection.doc(id).update({ ...input, updatedAt: FieldValue.serverTimestamp() });
+    const note = await getNoteRaw(userId, id);
+    const textChanges =
+      (input.contentMarkdown !== undefined && input.contentMarkdown !== note.contentMarkdown) || (input.title !== undefined && input.title !== note.title);
+    const tracking = textChanges && note.shareToken ? await beforeSharedEdit(note, options.by ?? { userId, email: null }) : {};
+    await collection.doc(id).update({ ...input, ...tracking, updatedAt: FieldValue.serverTimestamp() });
     if (input.contentMarkdown !== undefined && (options.prune ?? !options.lean)) {
-      // Housekeeping: a failure here must not fail the save.
-      const inUse = input.contentMarkdown + "\n" + (await publishedText(id).catch(() => ""));
+      // Housekeeping: a failure here must not fail the save. Pictures the published version or a
+      // kept version still shows are kept too.
+      const kept = await Promise.all([publishedText(id), versionTexts(id)]).catch(() => [] as string[]);
+      const inUse = [input.contentMarkdown, ...kept].join("\n");
       await pruneUnusedFigureImages(id, inUse).catch((err) => console.error("Could not remove unused pictures:", err));
     }
     if (options.lean) return { id, ...input };
@@ -99,6 +112,7 @@ export function deleteNote(userId: string, id: string) {
     await getNoteRaw(userId, id);
     await deleteAllAttachmentsForNote(id);
     await snapshots.doc(id).delete();
+    await deleteVersions(id);
     await collection.doc(id).delete();
   });
 }
@@ -108,5 +122,23 @@ export function setNoteSharing(userId: string, id: string, fields: Record<string
   return notesCache.afterWrite(userId, async () => {
     await getNoteRaw(userId, id);
     await collection.doc(id).update(fields);
+  });
+}
+
+// Puts an earlier version's title and text back. The note as it is now is kept as a version
+// first, so the restore can be undone.
+export function restoreVersion(userId: string, id: string, versionId: string, by: Editor) {
+  return notesCache.afterWrite(userId, async () => {
+    const note = await getNoteRaw(userId, id);
+    const version = await getVersion(userId, id, versionId);
+    await keepVersion(note, "before-restore");
+    await collection.doc(id).update({
+      title: version.title,
+      contentMarkdown: version.contentMarkdown,
+      lastEditedBy: { userId: by.userId, email: by.email },
+      lastEditedAt: Date.now(),
+      updatedAt: FieldValue.serverTimestamp(),
+    });
+    return getNoteWithAttachments(userId, id);
   });
 }

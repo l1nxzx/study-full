@@ -729,8 +729,11 @@
       width: max(var(--fig-w, 60%), 72%);
     }
 
-    /* Labels need room on both sides of the drawing: a labelled figure uses the full width. */
-    .study-figure[data-labeled] {
+    /* On a phone every figure uses the full width, so drawings stay legible; a labelled one puts
+       its labels above and below the drawing (Figure.tsx). */
+    .study-figure,
+    .study-figure[data-align="left"],
+    .study-figure[data-align="right"] {
       width: 100%;
     }
   }
@@ -810,6 +813,12 @@
     width: var(--fig-rg, 0px);
     padding-left: 0.45rem;
     text-align: left;
+  }
+
+  /* Narrow screens: labels in rows above and below the drawing (placed by Figure.tsx). */
+  .study-figure-label[data-side="stacked"] {
+    padding: 0;
+    text-align: center;
   }
 
   .study-figure-label-active {
