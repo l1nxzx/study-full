@@ -23,6 +23,7 @@ import { keepVersion } from "./noteVersions.service";
 //                 each time); the text itself is in noteSnapshots/<noteId>
 // Editors always work on the live note, and the owner always sees it.
 //   allowCopy     false: viewers can't select, copy or print the text (default true)
+//   blockedEmails people who may never open the note (not even with an open link) or be added
 //
 // Signed-in people can add a shared note to their own list (savedNotes/<userId>_<noteId>). That is a
 // bookmark, not a copy: opening it goes through the same access check, so it stops working the
@@ -60,6 +61,7 @@ function newToken() {
 function roleFor(note: any, viewer: Viewer): AccessRole | null {
   if (viewer && note.userId === viewer.userId) return "owner";
   const email = viewer?.email?.toLowerCase();
+  if (email && ((note.blockedEmails ?? []) as string[]).includes(email)) return null;
   const person = email ? (note.sharedWith as SharedPerson[] | undefined)?.find((p) => p.email === email) : undefined;
   if (person) return person.role;
   if (note.linkAccess === "anyone") return "viewer";
@@ -83,6 +85,7 @@ function sharingView(note: any) {
     linkAccess: (note.linkAccess as "restricted" | "anyone" | undefined) ?? "restricted",
     linkVersion: ((note.linkVersion as LinkVersion | undefined) ?? "live") as LinkVersion,
     allowCopy: note.allowCopy !== false,
+    blocked: ((note.blockedEmails ?? []) as string[]).slice(),
     people: ((note.sharedWith ?? []) as SharedPerson[]).map(({ email, role }) => ({ email, role })),
     published: published
       ? { version: published.version, publishedAt: published.publishedAt, hasChanges: updatedMs(note) > published.sourceUpdatedMs }
@@ -129,6 +132,9 @@ export async function updateSharing(owner: AuthPayload, noteId: string, input: U
   const byEmail = new Map<string, ShareRole>();
   for (const person of input.people) if (person.email !== ownerEmail) byEmail.set(person.email, person.role);
   const people = [...byEmail].map(([email, role]) => ({ email, role }));
+  const blocked = [...new Set((input.blocked ?? note.blockedEmails ?? []) as string[])].filter((e) => e !== ownerEmail);
+  const clash = people.find((p) => blocked.includes(p.email));
+  if (clash) throw AppError.badRequest(`${clash.email} is blocked from this note. Unblock them first.`, "EMAIL_BLOCKED");
   const linkVersion: LinkVersion = input.linkVersion ?? note.linkVersion ?? "live";
   const fields: Record<string, unknown> = {
     shareToken: note.shareToken ?? newToken(),
@@ -137,11 +143,27 @@ export async function updateSharing(owner: AuthPayload, noteId: string, input: U
     allowCopy: input.allowCopy ?? note.allowCopy !== false,
     sharedWith: people,
     sharedEmails: people.map((p) => p.email),
+    blockedEmails: blocked,
   };
   // Shared for the first time: the note as it is now is kept for good, whatever editors do later.
   if (!note.shareToken) await keepVersion(note, "before-sharing");
   // Switching to a published version for the first time publishes version 1.
   if (linkVersion === "published" && !note.published) fields.published = await writeSnapshot(note);
+  await setNoteSharing(owner.userId, noteId, fields);
+  return sharingView({ ...note, ...fields });
+}
+
+// Blocks someone at once: they lose any access (also through an open link) and can't be added again
+// until unblocked. Their earlier changes stay; the version history can undo them.
+export async function blockPerson(owner: AuthPayload, noteId: string, email: string) {
+  const note = await getNoteRaw(owner.userId, noteId);
+  if (email === owner.email.toLowerCase()) throw AppError.badRequest("You can't block yourself.", "OWN_EMAIL");
+  const people = ((note.sharedWith ?? []) as SharedPerson[]).filter((p) => p.email !== email);
+  const fields = {
+    sharedWith: people,
+    sharedEmails: people.map((p) => p.email),
+    blockedEmails: [...new Set([...((note.blockedEmails ?? []) as string[]), email])],
+  };
   await setNoteSharing(owner.userId, noteId, fields);
   return sharingView({ ...note, ...fields });
 }
@@ -211,6 +233,7 @@ export async function openSharedNote(token: string, viewer: Viewer) {
 async function editableByToken(token: string, viewer: AuthPayload) {
   const note = await noteByToken(token);
   const role = roleFor(note, viewer);
+  if (!role) throw denied(viewer);
   if (role !== "owner" && role !== "editor") {
     throw new AppError(403, "VIEW_ONLY", "You can view this note but not edit it. Ask its owner to make you an editor.");
   }

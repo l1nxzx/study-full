@@ -15,11 +15,12 @@ export function useNoteSharing(noteId: string | undefined, enabled = true) {
 export function useUpdateSharing(noteId: string) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (input: Pick<NoteSharing, "linkAccess" | "linkVersion" | "allowCopy" | "people">) =>
+    mutationFn: (input: Pick<NoteSharing, "linkAccess" | "linkVersion" | "allowCopy" | "blocked" | "people">) =>
       sharingApi.updateSharing(noteId, {
         linkAccess: input.linkAccess,
         linkVersion: input.linkVersion,
         allowCopy: input.allowCopy,
+        blocked: input.blocked,
         people: input.people.map(({ email, role }) => ({ email, role })),
       }),
     onMutate: async (input) => {
@@ -31,6 +32,14 @@ export function useUpdateSharing(noteId: string) {
     onError: (_err, _input, context) => {
       if (context?.previous) queryClient.setQueryData(["sharing", noteId], context.previous);
     },
+    onSuccess: (data) => queryClient.setQueryData(["sharing", noteId], data),
+  });
+}
+
+export function useBlockPerson(noteId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (email: string) => sharingApi.blockPerson(noteId, email),
     onSuccess: (data) => queryClient.setQueryData(["sharing", noteId], data),
   });
 }

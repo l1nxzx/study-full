@@ -1,8 +1,9 @@
 import { formatDistanceToNow, parseISO } from "date-fns";
-import { Check, Globe, History, Link2, Lock, Radio } from "lucide-react";
+import { Check, ChevronDown, Globe, Link2, Lock } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { getErrorMessage } from "@/api/client";
 import { shareUrl } from "@/api/sharing";
+import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
 import { InlineError } from "@/components/shared/EmptyState";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -11,7 +12,7 @@ import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useAuth } from "@/hooks/useAuth";
-import { useNoteSharing, usePublishVersion, useUpdateSharing } from "@/hooks/useSharing";
+import { useBlockPerson, useNoteSharing, usePublishVersion, useUpdateSharing } from "@/hooks/useSharing";
 import { useToast } from "@/hooks/useToast";
 import { cn } from "@/lib/utils";
 import type { LinkAccess, LinkVersion, NoteSharing, ShareRole } from "@/types";
@@ -20,9 +21,12 @@ const EMAIL = /^[^\s@,;]+@[^\s@,;]+\.[^\s@,;]+$/;
 
 const ROLE_LABELS: Record<ShareRole, string> = { viewer: "Viewer", editor: "Editor" };
 
+// A quiet select that reads as text until it is opened.
+const inlineSelect = "h-8 w-auto gap-1 border-transparent bg-transparent px-2 text-[0.8125rem] hover:bg-tint sm:h-8";
+
 function Initial({ text }: { text: string }) {
   return (
-    <span aria-hidden className="flex size-8 shrink-0 items-center justify-center rounded-full bg-tint text-[0.8125rem] font-medium uppercase text-fg-muted">
+    <span aria-hidden className="flex size-7 shrink-0 items-center justify-center rounded-full bg-tint text-meta font-medium uppercase text-fg-muted">
       {text.slice(0, 1)}
     </span>
   );
@@ -38,24 +42,47 @@ async function copyText(text: string) {
 }
 
 // Sharing a note works like sharing a document: add people by email as viewers or editors, and
-// choose whether anyone with the link may read it. Every change is saved as it is made.
+// choose whether anyone with the link may read it. Every change is saved as it is made. What is
+// used often (people, who can open the link) is always shown; the rest is under "More settings".
 export function ShareDialog({ open, onOpenChange, noteId, noteTitle }: { open: boolean; onOpenChange: (open: boolean) => void; noteId: string; noteTitle: string }) {
   const { user } = useAuth();
   const { toast } = useToast();
   const { data: sharing, isLoading, error: loadError } = useNoteSharing(noteId, open);
   const update = useUpdateSharing(noteId);
   const publish = usePublishVersion(noteId);
+  const block = useBlockPerson(noteId);
   const [draft, setDraft] = useState("");
   const [newRole, setNewRole] = useState<ShareRole>("viewer");
   const [inputError, setInputError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
+  const [moreOpen, setMoreOpen] = useState(false);
+  const [confirmBlock, setConfirmBlock] = useState<string | null>(null);
 
-  const current: NoteSharing = sharing ?? { token: null, linkAccess: "restricted", linkVersion: "live", allowCopy: true, people: [], published: null };
+  const current: NoteSharing = sharing ?? {
+    token: null,
+    linkAccess: "restricted",
+    linkVersion: "live",
+    allowCopy: true,
+    blocked: [],
+    people: [],
+    published: null,
+  };
   const ownEmail = user?.email.toLowerCase() ?? "";
 
   // Every change sends the whole setting, with the parts not being changed as they are.
-  function save(next: Partial<Pick<NoteSharing, "linkAccess" | "linkVersion" | "allowCopy" | "people">>) {
-    return update.mutateAsync({ linkAccess: current.linkAccess, linkVersion: current.linkVersion, allowCopy: current.allowCopy, people: current.people, ...next });
+  function save(next: Partial<Pick<NoteSharing, "linkAccess" | "linkVersion" | "allowCopy" | "blocked" | "people">>) {
+    return update.mutateAsync({
+      linkAccess: current.linkAccess,
+      linkVersion: current.linkVersion,
+      allowCopy: current.allowCopy,
+      blocked: current.blocked,
+      people: current.people,
+      ...next,
+    });
+  }
+
+  function failed(title: string) {
+    return (err: unknown) => toast({ title, description: getErrorMessage(err), variant: "destructive" });
   }
 
   function addPeople(e: FormEvent) {
@@ -74,38 +101,50 @@ export function ShareDialog({ open, onOpenChange, noteId, noteTitle }: { open: b
       setInputError("That's you. You already own this note.");
       return;
     }
+    const blocked = emails.filter((email) => current.blocked.includes(email));
+    if (blocked.length) {
+      setInputError(`${blocked.join(", ")} ${blocked.length === 1 ? "is" : "are"} blocked from this note. Unblock under More settings first.`);
+      setMoreOpen(true);
+      return;
+    }
     setInputError(null);
     const people = [...current.people.filter((p) => !emails.includes(p.email)), ...emails.map((email) => ({ email, role: newRole }))];
-    void save({ linkAccess: current.linkAccess, people }).then(
+    void save({ people }).then(
       () => setDraft(""),
       (err) => setInputError(getErrorMessage(err, "Could not share the note"))
     );
   }
 
   function changeRole(email: string, value: string) {
+    if (value === "block") {
+      setConfirmBlock(email);
+      return;
+    }
     const people =
       value === "remove" ? current.people.filter((p) => p.email !== email) : current.people.map((p) => (p.email === email ? { ...p, role: value as ShareRole } : p));
-    void save({ linkAccess: current.linkAccess, people }).catch((err) =>
-      toast({ title: "Couldn't change access", description: getErrorMessage(err), variant: "destructive" })
-    );
+    void save({ people }).catch(failed("Couldn't change access"));
   }
 
-  function changeLinkAccess(value: LinkAccess) {
-    void save({ linkAccess: value, people: current.people }).catch((err) =>
-      toast({ title: "Couldn't change who can open the link", description: getErrorMessage(err), variant: "destructive" })
-    );
+  function blockConfirmed() {
+    const email = confirmBlock;
+    if (!email) return;
+    block.mutate(email, {
+      onSuccess: () => {
+        setConfirmBlock(null);
+        toast({ title: `${email} is blocked`, description: "They can no longer open this note." });
+      },
+      onError: failed("Couldn't block them"),
+    });
   }
 
-  function changeLinkVersion(value: LinkVersion) {
-    void save({ linkVersion: value }).catch((err) =>
-      toast({ title: "Couldn't change what the link shows", description: getErrorMessage(err), variant: "destructive" })
-    );
+  function unblock(email: string) {
+    void save({ blocked: current.blocked.filter((e) => e !== email) }).catch(failed("Couldn't unblock them"));
   }
 
   function publishCurrent() {
     publish.mutate(undefined, {
       onSuccess: (data) => toast({ title: data.published ? `Version ${data.published.version} is now at the link` : "The link shows your note as it is now" }),
-      onError: (err) => toast({ title: "Couldn't update the shared version", description: getErrorMessage(err), variant: "destructive" }),
+      onError: failed("Couldn't update the shared version"),
     });
   }
 
@@ -114,9 +153,9 @@ export function ShareDialog({ open, onOpenChange, noteId, noteTitle }: { open: b
     if (!token) {
       // The link is made the first time it is needed.
       try {
-        token = (await save({ linkAccess: current.linkAccess, people: current.people })).token;
+        token = (await save({})).token;
       } catch (err) {
-        toast({ title: "Couldn't create the link", description: getErrorMessage(err), variant: "destructive" });
+        failed("Couldn't create the link")(err);
         return;
       }
     }
@@ -132,13 +171,22 @@ export function ShareDialog({ open, onOpenChange, noteId, noteTitle }: { open: b
 
   const anyone = current.linkAccess === "anyone";
   const publishedMode = current.linkVersion === "published";
+  const unpublished = publishedMode && current.published?.hasChanges;
+  // What "More settings" holds, readable while it is closed.
+  const summary = [
+    publishedMode ? (current.published ? `Version ${current.published.version}` : "Published version") : "Latest version",
+    current.allowCopy ? null : "No copying",
+    current.blocked.length ? `${current.blocked.length} blocked` : null,
+  ]
+    .filter(Boolean)
+    .join(" · ");
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-lg">
+      <DialogContent className="gap-4 sm:max-w-lg">
         <DialogHeader>
           <DialogTitle className="truncate">Share "{noteTitle}"</DialogTitle>
-          <DialogDescription>Choose who can open the link and which version of the note it shows.</DialogDescription>
+          <DialogDescription className="text-[0.8125rem]">Nobody gets an email: send people the link.</DialogDescription>
         </DialogHeader>
 
         <form onSubmit={addPeople} className="space-y-2">
@@ -180,33 +228,33 @@ export function ShareDialog({ open, onOpenChange, noteId, noteTitle }: { open: b
         <section>
           <h3 className="mb-1 text-[0.8125rem] font-medium text-fg">People with access</h3>
           {isLoading ? (
-            <div className="space-y-3 py-2">
-              <Skeleton className="h-8 w-2/3" />
-              <Skeleton className="h-8 w-1/2" />
+            <div className="space-y-2 py-1">
+              <Skeleton className="h-7 w-2/3" />
+              <Skeleton className="h-7 w-1/2" />
             </div>
           ) : (
-            <ul className="divide-y divide-rule">
-              <li className="flex items-center gap-3 py-2.5">
+            <ul className="max-h-56 divide-y divide-rule overflow-y-auto">
+              <li className="flex items-center gap-3 py-1.5">
                 <Initial text={user?.name || ownEmail} />
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm text-fg">{user?.name ? `${user.name} (you)` : "You"}</p>
-                  <p className="truncate text-meta text-fg-faint">{ownEmail}</p>
-                </div>
-                <span className="pr-1 text-[0.8125rem] text-fg-faint">Owner</span>
+                <p className="min-w-0 flex-1 truncate text-sm text-fg">
+                  {ownEmail} <span className="text-fg-faint">(you)</span>
+                </p>
+                <span className="px-2 text-[0.8125rem] text-fg-faint">Owner</span>
               </li>
               {current.people.map((person) => (
-                <li key={person.email} className="flex items-center gap-3 py-2.5">
+                <li key={person.email} className="flex items-center gap-3 py-1">
                   <Initial text={person.email} />
                   <p className="min-w-0 flex-1 truncate text-sm text-fg">{person.email}</p>
                   <Select value={person.role} onValueChange={(v) => changeRole(person.email, v)}>
-                    <SelectTrigger className="h-8 w-[6.5rem] border-transparent bg-transparent text-[0.8125rem] hover:bg-tint sm:h-8" aria-label={`Access for ${person.email}`}>
+                    <SelectTrigger className={inlineSelect} aria-label={`Access for ${person.email}`}>
                       <SelectValue>{ROLE_LABELS[person.role]}</SelectValue>
                     </SelectTrigger>
                     <SelectContent align="end" className="w-44">
                       <SelectItem value="viewer">Viewer</SelectItem>
                       <SelectItem value="editor">Editor</SelectItem>
-                      <SelectItem value="remove" className="text-bad">
-                        Remove access
+                      <SelectItem value="remove">Remove access</SelectItem>
+                      <SelectItem value="block" className="text-bad">
+                        Block
                       </SelectItem>
                     </SelectContent>
                   </Select>
@@ -214,99 +262,121 @@ export function ShareDialog({ open, onOpenChange, noteId, noteTitle }: { open: b
               ))}
             </ul>
           )}
-          {current.people.length > 0 && (
-            <p className="mt-1 text-meta text-fg-faint">Nobody gets an email: send them the link. Viewers can read and study it; editors can also change it.</p>
-          )}
         </section>
 
-        <section>
-          <h3 className="mb-2 text-[0.8125rem] font-medium text-fg">General access</h3>
-          <div className="flex items-start gap-3">
-            <span
-              aria-hidden
-              className={cn("flex size-8 shrink-0 items-center justify-center rounded-full", anyone ? "bg-accent-fill/15 text-accent" : "bg-tint text-fg-muted")}
-            >
-              {anyone ? <Globe className="size-4" /> : <Lock className="size-4" />}
-            </span>
-            <div className="min-w-0 flex-1">
-              <Select value={current.linkAccess} onValueChange={(v) => changeLinkAccess(v as LinkAccess)} disabled={isLoading}>
-                <SelectTrigger className="-ml-2 h-8 w-auto gap-1.5 border-transparent bg-transparent px-2 font-medium hover:bg-tint sm:h-8" aria-label="Who can open the link">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent className="w-64" align="start">
-                  <SelectItem value="restricted">Restricted</SelectItem>
-                  <SelectItem value="anyone">Anyone with the link</SelectItem>
-                </SelectContent>
-              </Select>
-              <p className="mt-0.5 text-meta text-fg-muted">
-                {anyone
-                  ? "Anyone with the link can read it, no account needed. Only the editors above can change it."
-                  : "Only the people above can open it with the link, after signing in."}
-              </p>
-            </div>
+        <section className="flex items-center gap-3">
+          <span
+            aria-hidden
+            className={cn("flex size-7 shrink-0 items-center justify-center rounded-full", anyone ? "bg-accent-fill/15 text-accent" : "bg-tint text-fg-muted")}
+          >
+            {anyone ? <Globe className="size-3.5" /> : <Lock className="size-3.5" />}
+          </span>
+          <div className="min-w-0 flex-1">
+            <Select value={current.linkAccess} onValueChange={(v) => void save({ linkAccess: v as LinkAccess }).catch(failed("Couldn't change who can open the link"))} disabled={isLoading}>
+              <SelectTrigger className={cn(inlineSelect, "-ml-2 font-medium")} aria-label="Who can open the link">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent className="w-64" align="start">
+                <SelectItem value="restricted">Restricted</SelectItem>
+                <SelectItem value="anyone">Anyone with the link</SelectItem>
+              </SelectContent>
+            </Select>
+            <p className="text-meta text-fg-muted">
+              {anyone ? "Anyone with the link can view, no account needed." : "Only the people above, signed in."}
+            </p>
           </div>
         </section>
 
-        <section>
-          <h3 className="mb-2 text-[0.8125rem] font-medium text-fg">Link shows</h3>
-          <div className="flex items-start gap-3">
-            <span aria-hidden className="flex size-8 shrink-0 items-center justify-center rounded-full bg-tint text-fg-muted">
-              {publishedMode ? <History className="size-4" /> : <Radio className="size-4" />}
-            </span>
-            <div className="min-w-0 flex-1">
-              <Select value={current.linkVersion} onValueChange={(v) => changeLinkVersion(v as LinkVersion)} disabled={isLoading}>
-                <SelectTrigger className="-ml-2 h-8 w-auto gap-1.5 border-transparent bg-transparent px-2 font-medium hover:bg-tint sm:h-8" aria-label="Which version the link shows">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent className="w-64" align="start">
-                  <SelectItem value="live">Latest version</SelectItem>
-                  <SelectItem value="published">A published version</SelectItem>
-                </SelectContent>
-              </Select>
-              {!publishedMode && <p className="mt-0.5 text-meta text-fg-muted">Every change you make appears at the link straight away.</p>}
-              {publishedMode && !current.published && <p className="mt-0.5 text-meta text-fg-muted">Publishing version 1...</p>}
-              {publishedMode && current.published && (
-                <>
-                  <p className="mt-0.5 text-meta text-fg-muted">
-                    Viewers see version {current.published.version}, published {formatDistanceToNow(parseISO(current.published.publishedAt), { addSuffix: true })}.
-                    Your changes stay private until you update it. Editors work on the latest.
-                  </p>
-                  {current.published.hasChanges ? (
-                    <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1.5">
+        <section className="-mx-1">
+          <button
+            type="button"
+            onClick={() => setMoreOpen((v) => !v)}
+            aria-expanded={moreOpen}
+            className="flex w-full items-center gap-2 rounded-md px-1 py-1.5 text-left text-[0.8125rem] transition-colors hover:bg-tint/60"
+          >
+            <ChevronDown className={cn("size-4 shrink-0 text-fg-faint transition-transform", !moreOpen && "-rotate-90")} />
+            <span className="font-medium text-fg">More settings</span>
+            {!moreOpen && (
+              <span className={cn("ml-auto truncate text-meta", unpublished ? "text-warn" : "text-fg-faint")}>
+                {unpublished ? "Changes not published" : summary}
+              </span>
+            )}
+          </button>
+
+          {moreOpen && (
+            <div className="mt-2 space-y-4 px-1 pl-7">
+              <div>
+                <div className="flex items-center justify-between gap-3">
+                  <span className="text-[0.8125rem] text-fg">Link shows</span>
+                  <Select value={current.linkVersion} onValueChange={(v) => void save({ linkVersion: v as LinkVersion }).catch(failed("Couldn't change what the link shows"))} disabled={isLoading}>
+                    <SelectTrigger className={cn(inlineSelect, "-mr-2")} aria-label="Which version the link shows">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent className="w-56" align="end">
+                      <SelectItem value="live">Latest version</SelectItem>
+                      <SelectItem value="published">A published version</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+                <p className="text-meta text-fg-muted">
+                  {!publishedMode
+                    ? "Every change appears at the link straight away."
+                    : !current.published
+                      ? "Publishing version 1..."
+                      : `Viewers see version ${current.published.version}, published ${formatDistanceToNow(parseISO(current.published.publishedAt), { addSuffix: true })}. Editors work on the latest.`}
+                </p>
+                {publishedMode && current.published && (
+                  current.published.hasChanges ? (
+                    <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1">
                       <Button size="sm" variant="outline" onClick={publishCurrent} disabled={publish.isPending}>
                         {publish.isPending ? "Updating..." : "Update to current version"}
                       </Button>
-                      <span className="text-meta text-fg-faint">You've changed the note since version {current.published.version}.</span>
+                      <span className="text-meta text-warn">Changed since version {current.published.version}</span>
                     </div>
                   ) : (
-                    <p className="mt-1 flex items-center gap-1 text-meta text-fg-faint">
+                    <p className="mt-0.5 flex items-center gap-1 text-meta text-fg-faint">
                       <Check className="size-3.5" /> Same as your note now
                     </p>
-                  )}
-                </>
-              )}
-            </div>
-          </div>
-        </section>
+                  )
+                )}
+              </div>
 
-        <label className="flex cursor-pointer items-start gap-3">
-          <Checkbox
-            className="mt-0.5"
-            checked={current.allowCopy}
-            disabled={isLoading}
-            onCheckedChange={(checked) =>
-              void save({ allowCopy: checked === true }).catch((err) =>
-                toast({ title: "Couldn't change copying", description: getErrorMessage(err), variant: "destructive" })
-              )
-            }
-          />
-          <span className="min-w-0">
-            <span className="block text-[0.8125rem] font-medium text-fg">Viewers can copy the text</span>
-            <span className="block text-meta text-fg-muted">
-              When off, selecting, copying and printing are turned off for viewers. It deters copying but can't stop a screenshot.
-            </span>
-          </span>
-        </label>
+              <label className="flex cursor-pointer items-start gap-2.5">
+                <Checkbox
+                  className="mt-0.5"
+                  checked={current.allowCopy}
+                  disabled={isLoading}
+                  onCheckedChange={(checked) => void save({ allowCopy: checked === true }).catch(failed("Couldn't change copying"))}
+                />
+                <span className="min-w-0">
+                  <span className="block text-[0.8125rem] text-fg">Viewers can copy the text</span>
+                  <span className="block text-meta text-fg-muted">When off: no selecting, copying or printing. Can't stop a screenshot.</span>
+                </span>
+              </label>
+
+              <div>
+                <p className="text-[0.8125rem] text-fg">Blocked</p>
+                {current.blocked.length === 0 ? (
+                  <p className="text-meta text-fg-muted">Nobody. Block someone from their access menu above, or from the version history.</p>
+                ) : (
+                  <>
+                    <p className="text-meta text-fg-muted">They can't open the note, even with the link, and can't be added.</p>
+                    <ul className="mt-1 divide-y divide-rule">
+                      {current.blocked.map((email) => (
+                        <li key={email} className="flex items-center justify-between gap-3 py-1">
+                          <span className="min-w-0 truncate text-[0.8125rem] text-fg-muted">{email}</span>
+                          <Button variant="ghost" size="sm" onClick={() => unblock(email)} disabled={update.isPending}>
+                            Unblock
+                          </Button>
+                        </li>
+                      ))}
+                    </ul>
+                  </>
+                )}
+              </div>
+            </div>
+          )}
+        </section>
 
         <InlineError>{loadError ? getErrorMessage(loadError, "Could not load who this note is shared with") : null}</InlineError>
 
@@ -317,6 +387,17 @@ export function ShareDialog({ open, onOpenChange, noteId, noteTitle }: { open: b
           <Button onClick={() => onOpenChange(false)}>Done</Button>
         </DialogFooter>
       </DialogContent>
+
+      <ConfirmDialog
+        open={confirmBlock !== null}
+        onOpenChange={(o) => !o && setConfirmBlock(null)}
+        title={`Block ${confirmBlock ?? ""}?`}
+        description="They lose access to this note at once, also through the link, and can't be added again until you unblock them. Changes they made stay; the version history can undo them."
+        confirmLabel="Block"
+        destructive
+        isLoading={block.isPending}
+        onConfirm={blockConfirmed}
+      />
     </Dialog>
   );
 }

@@ -2,6 +2,8 @@ import { z } from "zod";
 
 export const shareRoleSchema = z.enum(["viewer", "editor"]);
 
+const email = z.string().trim().toLowerCase().email("Enter a valid email address").max(254);
+
 export const updateSharingSchema = z.object({
   // "restricted": only the people listed can open the link (signed in). "anyone": anyone with the
   // link can read the note, without an account; editing still needs to be one of the editors.
@@ -11,6 +13,8 @@ export const updateSharingSchema = z.object({
   linkVersion: z.enum(["live", "published"]).optional(),
   // Whether viewers may select, copy and print the text. Omitted: unchanged (default true).
   allowCopy: z.boolean().optional(),
+  // People who may never open the note, even with an open link, and can't be added. Omitted: unchanged.
+  blocked: z.array(email).max(200).optional(),
   people: z
     .array(
       z.object({
@@ -26,6 +30,8 @@ export const updateSharedNoteSchema = z.object({
   title: z.string().trim().min(1).max(200).optional(),
   contentMarkdown: z.string().max(200_000).optional(),
 });
+
+export const blockPersonSchema = z.object({ email });
 
 export type ShareRole = z.infer<typeof shareRoleSchema>;
 export type UpdateSharingInput = z.infer<typeof updateSharingSchema>;

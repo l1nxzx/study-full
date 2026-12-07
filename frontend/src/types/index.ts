@@ -180,6 +180,8 @@ export interface NoteSharing {
   linkVersion: LinkVersion;
   /** Whether viewers may select, copy and print the text. */
   allowCopy: boolean;
+  /** People who may never open the note (not even with an open link) and can't be added. */
+  blocked: string[];
   people: SharedPerson[];
   /** The last published version (counted from 1); null until the note is first published. */
   published: { version: number; publishedAt: string; hasChanges: boolean } | null;
