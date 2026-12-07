@@ -7,6 +7,15 @@ export const TOKEN_STORAGE_KEY = "study.token";
 // requests go to /api on the current origin, which Vite proxies to the local backend.
 const apiOrigin = (import.meta.env.VITE_API_URL ?? "").replace(/\/+$/, "").replace(/\/api$/, "");
 
+// Sent after a request that may have used the AI allowance, so what is shown as left is read again.
+export const AI_USED_EVENT = "study:ai-used";
+const AI_REQUEST = /^\/(ai\/(?!usage)|tests(\/[^/]+\/retry)?$|test-attempts\/[^/]+\/(submit|regrade)$)/;
+function announceAiUse(config?: { method?: string; url?: string }) {
+  if (config?.method?.toLowerCase() === "post" && config.url && AI_REQUEST.test(config.url)) {
+    window.dispatchEvent(new Event(AI_USED_EVENT));
+  }
+}
+
 export const apiClient = axios.create({
   baseURL: `${apiOrigin}/api`,
 });
@@ -20,8 +29,12 @@ apiClient.interceptors.request.use((config) => {
 });
 
 apiClient.interceptors.response.use(
-  (response) => response,
+  (response) => {
+    announceAiUse(response.config);
+    return response;
+  },
   (error) => {
+    announceAiUse(error.config);
     if (error.response?.status === 401 && !error.config?.url?.includes("/auth/login")) {
       localStorage.removeItem(TOKEN_STORAGE_KEY);
       // A shared link stays open for a visitor whose saved session ran out: it is shown as to anyone without an account.

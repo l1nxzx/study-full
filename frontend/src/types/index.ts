@@ -175,6 +175,8 @@ export interface NoteSharing {
   token: string | null;
   linkAccess: LinkAccess;
   linkVersion: LinkVersion;
+  /** Whether viewers may select, copy and print the text. */
+  allowCopy: boolean;
   people: SharedPerson[];
   /** The last published version (counted from 1); null until the note is first published. */
   published: { version: number; publishedAt: string; hasChanges: boolean } | null;
@@ -184,6 +186,10 @@ export interface SharedNote {
   role: "owner" | ShareRole;
   signedIn: boolean;
   owner: { name: string | null; email: string | null };
+  /** False: selecting, copying and printing the text are turned off for this person. */
+  allowCopy: boolean;
+  /** In this account's own notes list (signed in only). */
+  saved: boolean;
   /** "published": the page shows the version the owner published; "live": the note as it is now. */
   showing: LinkVersion;
   /** The version viewers see when the link shows a published one (editors still edit the live note). */
@@ -206,4 +212,27 @@ export interface SharedWithMeNote {
   updatedAt: string | null;
   role: ShareRole;
   owner: { name: string | null; email: string | null };
+}
+
+/** A shared note added to this account's notes list: a bookmark, opened through the same access check. */
+export interface SavedSharedNote {
+  noteId: string;
+  token: string;
+  addedAt: string;
+  /** "lost": the owner withdrew access or deleted it; the title is the one it had when added. */
+  access: "ok" | "lost";
+  title: string;
+  date: string | null;
+  role: ShareRole | null;
+  ownerName: string | null;
+}
+
+/** The account's AI allowance (units: a test costs 5, grading 3, a rewrite 2, anything else 1). */
+export interface AiUsage {
+  perDay: number;
+  usedToday: number;
+  remainingToday: number;
+  burst: number;
+  remainingNow: number;
+  costs: { test: number; grading: number; rewrite: number; other: number };
 }

@@ -1,5 +1,5 @@
 import { formatDistanceToNow, parseISO } from "date-fns";
-import { Eye, Lock, MessagesSquare, Pencil, Sparkles } from "lucide-react";
+import { BookmarkMinus, BookmarkPlus, Eye, Lock, MessagesSquare, Pencil, Sparkles } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 import axios from "axios";
 import { lazy, Suspense, useEffect, useState, type ReactNode } from "react";
@@ -14,7 +14,9 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Skeleton, SkeletonLines } from "@/components/ui/skeleton";
 import { useAiPanel } from "@/hooks/useAiPanel";
 import { useAuth } from "@/hooks/useAuth";
-import { useAutosaveSharedNote, useSharedNote } from "@/hooks/useSharing";
+import { useAutosaveSharedNote, useSavedSharedNotes, useSaveSharedNote, useSharedNote, useUnsaveSharedNote } from "@/hooks/useSharing";
+import { useToast } from "@/hooks/useToast";
+import { getErrorMessage } from "@/api/client";
 import { findAlterations } from "@/lib/aiMarkup";
 import { formatDateLong } from "@/lib/date";
 import type { SharedNote } from "@/types";
@@ -78,12 +80,26 @@ function AccessBadge({ role }: { role: SharedNote["role"] }) {
   );
 }
 
+// When the owner turned copying off, the text can't be selected, copied, dragged or printed here.
+// That deters copying; it can't prevent it (the text is on the screen).
+function blockEvent(e: { preventDefault: () => void }) {
+  e.preventDefault();
+}
+
 function NoteBody({ data }: { data: SharedNote }) {
+  const locked = !data.allowCopy;
   return (
     <NoteAssetsProvider attachments={data.note.attachments}>
-      <article>
+      <article
+        className={locked ? "select-none [-webkit-touch-callout:none] print:hidden" : undefined}
+        onCopy={locked ? blockEvent : undefined}
+        onCut={locked ? blockEvent : undefined}
+        onDragStart={locked ? blockEvent : undefined}
+        onContextMenu={locked ? blockEvent : undefined}
+      >
         <MarkdownRenderer content={data.note.contentMarkdown} />
       </article>
+      {locked && <p className="hidden text-sm print:block">The owner of this note turned printing off.</p>}
     </NoteAssetsProvider>
   );
 }
@@ -103,6 +119,9 @@ function Problem({ error, token }: { error: unknown; token: string }) {
   const { user, isAuthenticated, logout } = useAuth();
   const next = encodeURIComponent(`/s/${token}`);
   const code = errorCode(error);
+  const { data: savedNotes } = useSavedSharedNotes(isAuthenticated);
+  const savedEntry = savedNotes?.find((n) => n.token === token);
+  const unsave = useUnsaveSharedNote();
 
   let title = "This note couldn't be loaded";
   let text: ReactNode = "Check your connection and try again.";
@@ -160,6 +179,19 @@ function Problem({ error, token }: { error: unknown; token: string }) {
       <h1 className="text-lg font-semibold text-fg">{title}</h1>
       <p className="mt-1 text-sm leading-relaxed text-fg-muted">{text}</p>
       {action && <div className="mt-5">{action}</div>}
+      {savedEntry && (
+        <p className="mt-6 border-t border-rule pt-4 text-[0.8125rem] text-fg-muted">
+          It's still in your notes list.{" "}
+          <button
+            type="button"
+            className="font-medium text-accent underline-offset-4 hover:underline"
+            onClick={() => unsave.mutate(savedEntry.noteId, { onSuccess: () => (window.location.href = "/notes") })}
+            disabled={unsave.isPending}
+          >
+            Remove it from my notes
+          </button>
+        </p>
+      )}
     </div>
   );
 }
@@ -250,6 +282,9 @@ export function SharedNotePage() {
   const queryClient = useQueryClient();
   const { setActiveNote, open: openAiPanel, toolMode, setToolMode } = useAiPanel();
   const [isEditing, setIsEditing] = useState(false);
+  const save = useSaveSharedNote();
+  const unsave = useUnsaveSharedNote();
+  const { toast } = useToast();
 
   const noteId = data?.note.id;
   const noteTitle = data?.note.title;
@@ -314,6 +349,37 @@ export function SharedNotePage() {
               title={hasPendingCorrections ? "The owner has AI corrections to accept or reject first" : "Edit this note"}
             >
               <Pencil /> Edit
+            </Button>
+          )}
+          {data.saved ? (
+            <Button
+              variant="ghost"
+              size="sm"
+              disabled={unsave.isPending}
+              title="Take it out of your notes list. The link keeps working."
+              onClick={() =>
+                unsave.mutate(data.note.id, {
+                  onSuccess: () => toast({ title: "Removed from your notes" }),
+                  onError: (err) => toast({ title: "Couldn't remove it", description: getErrorMessage(err), variant: "destructive" }),
+                })
+              }
+            >
+              <BookmarkMinus /> Remove from my notes
+            </Button>
+          ) : (
+            <Button
+              variant="ghost"
+              size="sm"
+              disabled={save.isPending}
+              title="List it with your own notes. It stays the owner's note and shows only what they share."
+              onClick={() =>
+                save.mutate(token, {
+                  onSuccess: () => toast({ title: "Added to your notes", description: "It stays the owner's note and shows only what they share." }),
+                  onError: (err) => toast({ title: "Couldn't add it", description: getErrorMessage(err), variant: "destructive" }),
+                })
+              }
+            >
+              <BookmarkPlus /> Add to my notes
             </Button>
           )}
         </div>

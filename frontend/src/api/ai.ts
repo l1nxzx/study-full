@@ -1,4 +1,5 @@
 import { apiClient } from "./client";
+import type { AiUsage } from "@/types";
 
 export interface SummaryResult {
   quickSummary: string;
@@ -79,4 +80,9 @@ export interface RewriteOptions {
 
 export function rewriteNote(noteId: string, options: RewriteOptions) {
   return apiClient.post<RewriteResult>("/ai/rewrite", { noteId, ...options }).then((r) => r.data);
+}
+
+// What is left of the account's AI allowance (reading it doesn't use any).
+export function getAiUsage() {
+  return apiClient.get<AiUsage>("/ai/usage").then((r) => r.data);
 }

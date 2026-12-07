@@ -4,6 +4,7 @@ import { protectFigures, restoreFigures } from "../utils/figures";
 import { markNotExamined, stripForTesting, stripReviewMarkup, stripReviewTagsOnly } from "../utils/noteMarkup";
 import { getReadableNote } from "../services/sharing.service";
 import type { AuthPayload } from "../types";
+import { aiUsageFor } from "../middleware/aiLimit";
 import * as aiService from "../services/openai.service";
 import { buildCacheKey, getCached, hashText, ONE_HOUR_MS, setCached } from "../services/aiCache.service";
 
@@ -95,4 +96,8 @@ export const rewrite = asyncHandler(async (req: Request, res: Response) => {
   );
   const expected = req.body.scope === "selection" ? (selection?.used ?? []) : cleanContent.used;
   res.json({ ...result, rewritten: restoreFigures(result.rewritten, figures, expected) });
+});
+
+export const usage = asyncHandler(async (req: Request, res: Response) => {
+  res.json(await aiUsageFor(req.user!.userId));
 });

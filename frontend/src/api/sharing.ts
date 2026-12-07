@@ -1,5 +1,5 @@
 import { apiClient } from "./client";
-import type { Attachment, LinkAccess, LinkVersion, NoteSharing, SharedNote, SharedPerson, SharedWithMeNote } from "@/types";
+import type { Attachment, LinkAccess, LinkVersion, NoteSharing, SavedSharedNote, SharedNote, SharedPerson, SharedWithMeNote } from "@/types";
 
 // The address people open: /s/<token> on this site.
 export function shareUrl(token: string) {
@@ -10,7 +10,7 @@ export function getSharing(noteId: string) {
   return apiClient.get<NoteSharing>(`/notes/${noteId}/sharing`).then((r) => r.data);
 }
 
-export function updateSharing(noteId: string, input: { linkAccess: LinkAccess; linkVersion: LinkVersion; people: Pick<SharedPerson, "email" | "role">[] }) {
+export function updateSharing(noteId: string, input: { linkAccess: LinkAccess; linkVersion: LinkVersion; allowCopy: boolean; people: Pick<SharedPerson, "email" | "role">[] }) {
   return apiClient.put<NoteSharing>(`/notes/${noteId}/sharing`, input).then((r) => r.data);
 }
 
@@ -38,4 +38,17 @@ export function uploadSharedFigure(token: string, file: File) {
   return apiClient
     .post<Attachment>(`/shared/${token}/attachments`, formData, { headers: { "Content-Type": "multipart/form-data" } })
     .then((r) => r.data);
+}
+
+// Shared notes added to this account's notes list (bookmarks, not copies).
+export function listSavedSharedNotes() {
+  return apiClient.get<SavedSharedNote[]>("/shared/saved").then((r) => r.data);
+}
+
+export function saveSharedNote(token: string) {
+  return apiClient.put(`/shared/${token}/saved`).then(() => undefined);
+}
+
+export function unsaveSharedNote(noteId: string) {
+  return apiClient.delete(`/shared/saved/${noteId}`).then(() => undefined);
 }

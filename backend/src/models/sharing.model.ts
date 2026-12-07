@@ -9,6 +9,8 @@ export const updateSharingSchema = z.object({
   // What the link shows to viewers: the note as it is now ("live"), or the last version the owner
   // published ("published"). Omitted: unchanged.
   linkVersion: z.enum(["live", "published"]).optional(),
+  // Whether viewers may select, copy and print the text. Omitted: unchanged (default true).
+  allowCopy: z.boolean().optional(),
   people: z
     .array(
       z.object({

@@ -5,6 +5,7 @@ import { useMemo, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { getErrorMessage } from "@/api/client";
 import * as testsApi from "@/api/tests";
+import { AiAllowance } from "@/components/ai-panel/AiAllowance";
 import { Page, PageHeader, Section } from "@/components/layout/PageHeader";
 import { InlineError } from "@/components/shared/EmptyState";
 import { SubjectSwatch } from "@/components/shared/SubjectSwatch";
@@ -300,6 +301,7 @@ export function NewTestPage() {
                 : ""}
               Points follow the work each question takes.
             </p>
+            {aiEnabled !== false && <AiAllowance cost={5} className="mt-1 block" />}
             <InlineError className="mt-2">{create.error ? getErrorMessage(create.error, "Couldn't create the test") : null}</InlineError>
           </div>
           <Button size="lg" onClick={() => create.mutate()} disabled={selected.size === 0 || aiEnabled === false || create.isPending} className="sm:ml-auto">
