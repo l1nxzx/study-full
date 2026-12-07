@@ -9,6 +9,7 @@ import { InlineError } from "@/components/shared/EmptyState";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Segmented } from "@/components/ui/segmented";
 import { Textarea } from "@/components/ui/textarea";
+import { useAiPanel } from "@/hooks/useAiPanel";
 import { cn } from "@/lib/utils";
 import { DIFFICULTY_OPTIONS } from "./options";
 import { QuizRunner } from "./QuizRunner";
@@ -70,6 +71,7 @@ function QuizHistory({ noteId, onOpen, opening }: { noteId: string; onOpen: (id:
 }
 
 export function QuizTool({ noteId, noteTitle, active }: { noteId: string; noteTitle: string; active: boolean }) {
+  const shared = useAiPanel().activeNote?.shared ?? false;
   const queryClient = useQueryClient();
   const [numQuestions, setNumQuestions] = useState<5 | 10 | 15 | 20>(10);
   const [difficulty, setDifficulty] = useState<"easy" | "medium" | "hard">("medium");
@@ -204,12 +206,14 @@ export function QuizTool({ noteId, noteTitle, active }: { noteId: string; noteTi
         <BeyondNotesOption checked={includeBeyondNotes} onChange={setIncludeBeyondNotes} />
       </ToolSetup>
 
-      <p className="mt-4 text-meta text-fg-faint">
-        Want a long written test instead?{" "}
-        <Link to={`/tests/new?noteIds=${noteId}`} className="text-accent underline-offset-4 hover:underline">
-          Create a test from this note
-        </Link>
-      </p>
+      {!shared && (
+        <p className="mt-4 text-meta text-fg-faint">
+          Want a long written test instead?{" "}
+          <Link to={`/tests/new?noteIds=${noteId}`} className="text-accent underline-offset-4 hover:underline">
+            Create a test from this note
+          </Link>
+        </p>
+      )}
 
       <QuizHistory noteId={noteId} onOpen={(id) => openExisting.mutate(id)} opening={openExisting.isPending} />
     </div>

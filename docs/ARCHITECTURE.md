@@ -33,7 +33,7 @@ All errors use one JSON shape, `{ error: { code, message, details? } }`: `AppErr
 
 - `POST /api/auth/register` needs a referral code. In one Firestore transaction it validates and redeems the code (`referralCodes`, `redemptions`), claims the email (`emailClaims`) and creates the user, so two sign-ups cannot take the same last use or address.
 - `POST /api/auth/login` returns a JWT (`JWT_SECRET`, lifetime `JWT_EXPIRES_IN`, default 7d) carrying `userId`, `email` and the exact issue time `issuedMs`. The client sends it as `Authorization: Bearer <token>` and keeps it in `localStorage` (`study.token`).
-- `requireAuth` runs on every route except `/api/auth/*`. It calls `accountStatus(userId)` (in-memory, 5 minute TTL, cleared at once by admin actions) and rejects: unknown account (401), disabled (403 `ACCOUNT_DISABLED`), or token issued at or before `sessionsValidFrom` (401 `SESSION_ENDED`). A password reset or disable sets `sessionsValidFrom`, ending all earlier sessions.
+- `requireAuth` runs on every route except `/api/auth/*` and the reading of a shared note (`GET /api/shared/:token`, `optionalAuth`). It calls `accountStatus(userId)` (in-memory, 5 minute TTL, cleared at once by admin actions) and rejects: unknown account (401), disabled (403 `ACCOUNT_DISABLED`), or token issued at or before `sessionsValidFrom` (401 `SESSION_ENDED`). A password reset or disable sets `sessionsValidFrom`, ending all earlier sessions.
 - `requireSuperAdmin` (on `/api/admin`) re-reads the user document every request and requires `role === "superadmin"` and not disabled. The first superadmin is set by hand in the Firebase console. Every admin action is written to `adminAudit`.
 
 ### Study time and statistics
@@ -76,6 +76,16 @@ A figure is a fenced block in the note's Markdown whose language is `figure`: se
 - **Editing:** `lib/richEditor/schema/figureNode.tsx` is an atom node (attributes mirror the spec). Converters in `markdownToTiptap.ts` and `tiptapToMarkdown.ts` read and write the block losslessly. The figure's own toolbar (on hover or when selected) sets the position, opens a panel for label and arrow size and colour (`FigureStyleControls`), and a corner handle drags the width (committed once when released; the drag listens on the window and ends on any release, a move with no button held, window blur or Escape, which cancels; a full-width figure made narrower becomes centred). `FigureEditDialog` edits the same things plus caption and labels (click the preview to place one), and has a **Figure code** box that holds the whole figure (settings, labels and drawing) in step with the controls: pasting a complete block, with or without its fences, replaces everything; pasting just an `<svg>` replaces only the drawing (`unfence`, `hasFigureSettings` in `spec.ts`). A ```figure block pasted into the visual editor's text becomes a figure. Pictures are added from the editor toolbar, by paste or drop in the visual editor, and from the Markdown editor's Picture button.
 - **Server:** `backend/src/utils/figures.ts` replaces figures by a line of words (caption and label names) for quizzes, tests, summaries, chat and search, so SVG code never reaches the AI or the search results. For AI rewrite, figures are swapped for `[[FIGURE n]]` placeholders and put back afterwards; one the AI drops is appended at the end.
 
+### Sharing notes
+
+`services/sharing.service.ts`. A note's sharing lives on the note: `shareToken` (random, made the first time it is shared; the link is `/s/<token>`), `linkAccess` (`restricted` or `anyone`), `sharedWith` (`[{ email, role: viewer | editor }]`) and `sharedEmails` (the same addresses, for the `array-contains` query behind "Shared with you"). Access is worked out on every request from the note (`roleFor`): the owner by `userId`, listed people by the email in their token, anyone else as a viewer only if `linkAccess` is `anyone`. So removing someone or restricting the link takes effect at once.
+
+- `GET/PUT /api/notes/:id/sharing` (owner): read or replace the list and the link setting.
+- `GET /api/shared/:token` uses `optionalAuth` (a valid session sets `req.user`; no or a bad token means a visitor). Refusals are 403 `SIGN_IN_REQUIRED` (visitor, restricted) or `NO_ACCESS` (signed in, not listed), never 401, so the client does not sign anyone out; the axios client also leaves `/s/` pages alone on a 401. Non-owners get only `figure` attachments, and the owner's email only if they were listed by email.
+- `PATCH /api/shared/:token` (editors, same `?autosave=1&prune=1` as notes) and `POST /api/shared/:token/attachments` (figure pictures, stored with the owner's files) write through `updateNote`/`addAttachment` with the owner's `userId`. `GET /api/shared` lists notes shared with the caller's email.
+- The assistant: `getReadableNote` replaces the owner-only read in the AI controller, chat creation and quiz creation, so a signed-in viewer can study a shared note. Their chats and quizzes are theirs, with no subject. Written tests still need the user's own notes. On the frontend, `AiActiveNote.shared` hides the test links and keeps shared notes out of study-time attribution.
+- Frontend: `/s/:token` is public (`SharedLinkPage`): signed in, it forwards to `/shared/:token` inside the app; otherwise it shows a read-only page of its own. Sign-in and sign-up take `?next=` (same-site paths only, `lib/nextPath.ts`) to come back.
+
 ## Firestore model
 
 All collections are top-level. User-owned documents carry `userId`; list queries filter on it.
@@ -87,7 +97,7 @@ All collections are top-level. User-owned documents carry `userId`; list queries
 | `adminAudit`                                        | admin action log                                                               |
 | `subjects`, `classes`, `classSessions`              | subjects, weekly lessons, individual lesson occurrences                        |
 | `scheduleIntegrations`, `scheduleEvents`            | iCal connection and imported events                                            |
-| `notes`, `attachments`                              | note Markdown (max 200,000 chars) and file metadata (`purpose`, picture size)  |
+| `notes`, `attachments`                              | note Markdown (max 200,000 chars), sharing fields (see Sharing notes), and file metadata (`purpose`, picture size) |
 | `tasks`                                             | homework and exams (`dueDate` as `YYYY-MM-DD`)                                 |
 | `conversations`                                     | saved AI chats (oldest messages dropped to stay under 1 MiB)                   |
 | `quizAttempts`, `tests`, `testTemplates`, `testAttempts` | quizzes, generated tests, saved test set-ups, answers and grading         |

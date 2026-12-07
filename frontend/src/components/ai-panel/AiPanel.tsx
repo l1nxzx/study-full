@@ -97,7 +97,7 @@ export function AiPanel() {
               <div className="mb-1.5 hidden lg:block">
                 <NotesRevealToggle />
               </div>
-            ) : (
+            ) : activeNote.shared ? null : (
               <Link
                 to={`/tests/new?noteIds=${activeNote.id}`}
                 onClick={() => {

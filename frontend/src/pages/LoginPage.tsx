@@ -8,6 +8,7 @@ import { StartupScreen } from "@/components/shared/StartupScreen";
 import { AuthLayout } from "./AuthLayout";
 import { getErrorMessage } from "@/api/client";
 import { useAuth } from "@/hooks/useAuth";
+import { nextPath, withNext } from "@/lib/nextPath";
 
 export function LoginPage() {
   const { login, isAuthenticated, isLoading, connectionError } = useAuth();
@@ -17,9 +18,10 @@ export function LoginPage() {
   const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [params] = useSearchParams();
+  const next = nextPath(params);
 
   if (isAuthenticated) {
-    return <Navigate to="/dashboard" replace />;
+    return <Navigate to={next} replace />;
   }
 
   // A saved session is still being checked: wait for it instead of showing the form.
@@ -31,7 +33,7 @@ export function LoginPage() {
     setIsSubmitting(true);
     try {
       await login(email, password);
-      navigate("/dashboard");
+      navigate(next);
     } catch (err) {
       setError(getErrorMessage(err, "Could not log in"));
     } finally {
@@ -46,7 +48,7 @@ export function LoginPage() {
       footer={
         <>
           Don't have an account?{" "}
-          <Link to="/register" className="font-medium text-accent underline-offset-4 hover:underline">
+          <Link to={withNext("/register", params)} className="font-medium text-accent underline-offset-4 hover:underline">
             Create one
           </Link>
         </>

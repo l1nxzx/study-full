@@ -12,7 +12,7 @@ export const getOne = asyncHandler(async (req: Request, res: Response) => {
 });
 
 export const create = asyncHandler(async (req: Request, res: Response) => {
-  res.status(201).json(await service.createQuizAttempt(req.user!.userId, req.body));
+  res.status(201).json(await service.createQuizAttempt(req.user!, req.body));
 });
 
 export const update = asyncHandler(async (req: Request, res: Response) => {

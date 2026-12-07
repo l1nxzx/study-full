@@ -1,5 +1,5 @@
 import { format, parseISO } from "date-fns";
-import { Plus, Search } from "lucide-react";
+import { Plus, Search, Users } from "lucide-react";
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { Page, PageHeader } from "@/components/layout/PageHeader";
@@ -10,8 +10,9 @@ import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useNotes } from "@/hooks/useNotes";
+import { useSharedWithMe } from "@/hooks/useSharing";
 import { useSubjects } from "@/hooks/useSubjects";
-import type { Note } from "@/types";
+import type { Note, SharedWithMeNote } from "@/types";
 
 // Notes grouped by the month they were taken, newest first - the way a binder is organised.
 function groupByMonth(notes: Note[]): { label: string; notes: Note[] }[] {
@@ -27,11 +28,36 @@ function groupByMonth(notes: Note[]): { label: string; notes: Note[] }[] {
     .map(([key, list]) => ({ label: format(parseISO(`${key}-01`), "MMMM yyyy"), notes: list }));
 }
 
+// Notes other people shared with you by email, under your own.
+function SharedWithYou({ notes }: { notes: SharedWithMeNote[] }) {
+  return (
+    <section className="mt-12">
+      <h2 className="group-label flex items-center gap-1.5 border-b border-rule pb-2">
+        <Users className="size-3.5" /> Shared with you
+      </h2>
+      <div className="divide-y divide-rule">
+        {notes.map((note) => (
+          <Link key={note.id} to={`/shared/${note.token}`} className="flex items-baseline justify-between gap-4 py-3.5 transition-colors hover:bg-tint/40">
+            <span className="min-w-0">
+              <span className="block truncate text-sm font-medium text-fg">{note.title}</span>
+              <span className="mt-0.5 block truncate text-meta text-fg-muted">
+                {note.owner.name || note.owner.email || "Someone"} · {format(parseISO(note.date), "d MMM yyyy")}
+              </span>
+            </span>
+            <span className="shrink-0 text-meta text-fg-faint">{note.role === "editor" ? "Can edit" : "View only"}</span>
+          </Link>
+        ))}
+      </div>
+    </section>
+  );
+}
+
 export function NotesListPage() {
   const [subjectId, setSubjectId] = useState<string>("all");
   const [filter, setFilter] = useState("");
   const { data: subjects } = useSubjects();
   const { data: notes, isLoading } = useNotes(subjectId === "all" ? {} : { subjectId });
+  const { data: sharedWithMe } = useSharedWithMe();
 
   const subjectById = new Map((subjects || []).map((s) => [s.id, s]));
   const needle = filter.trim().toLowerCase();
@@ -113,6 +139,8 @@ export function NotesListPage() {
           </section>
         ))}
       </div>
+
+      {sharedWithMe && sharedWithMe.length > 0 && subjectId === "all" && !needle && <SharedWithYou notes={sharedWithMe} />}
     </Page>
   );
 }

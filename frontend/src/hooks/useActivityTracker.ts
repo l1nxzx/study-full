@@ -37,7 +37,7 @@ export function useActivityTracker() {
   const { pathname } = useLocation();
   const { isOpen, toolMode, activeNote } = useAiPanel();
   const contextRef = useRef<ActivityContext>({ area: "other" });
-  contextRef.current = { ...contextFor(pathname, isOpen, toolMode, activeNote?.id), ...(getActivityHint() ?? {}) };
+  contextRef.current = { ...contextFor(pathname, isOpen, toolMode, activeNote?.shared ? undefined : activeNote?.id), ...(getActivityHint() ?? {}) };
 
   useEffect(() => {
     let lastInput = Date.now();

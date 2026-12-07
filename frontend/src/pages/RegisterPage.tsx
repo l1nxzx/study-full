@@ -1,5 +1,5 @@
 import { type FormEvent, useState } from "react";
-import { Link, Navigate, useNavigate } from "react-router-dom";
+import { Link, Navigate, useNavigate, useSearchParams } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Field } from "@/components/ui/label";
@@ -8,10 +8,13 @@ import { StartupScreen } from "@/components/shared/StartupScreen";
 import { AuthLayout } from "./AuthLayout";
 import { getErrorMessage } from "@/api/client";
 import { useAuth } from "@/hooks/useAuth";
+import { nextPath, withNext } from "@/lib/nextPath";
 
 export function RegisterPage() {
   const { register, isAuthenticated, isLoading, connectionError } = useAuth();
   const navigate = useNavigate();
+  const [params] = useSearchParams();
+  const next = nextPath(params);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [referralCode, setReferralCode] = useState("");
@@ -19,7 +22,7 @@ export function RegisterPage() {
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   if (isAuthenticated) {
-    return <Navigate to="/dashboard" replace />;
+    return <Navigate to={next} replace />;
   }
 
   // A saved session is still being checked: wait for it instead of showing the form.
@@ -31,7 +34,7 @@ export function RegisterPage() {
     setIsSubmitting(true);
     try {
       await register(email, password, referralCode);
-      navigate("/dashboard");
+      navigate(next);
     } catch (err) {
       setError(getErrorMessage(err, "Could not create account"));
     } finally {
@@ -46,7 +49,7 @@ export function RegisterPage() {
       footer={
         <>
           Already have an account?{" "}
-          <Link to="/login" className="font-medium text-accent underline-offset-4 hover:underline">
+          <Link to={withNext("/login", params)} className="font-medium text-accent underline-offset-4 hover:underline">
             Log in
           </Link>
         </>

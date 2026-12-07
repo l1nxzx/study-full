@@ -2,18 +2,20 @@ import { Request, Response } from "express";
 import { asyncHandler } from "../utils/asyncHandler";
 import { protectFigures, restoreFigures } from "../utils/figures";
 import { markNotExamined, stripForTesting, stripReviewMarkup, stripReviewTagsOnly } from "../utils/noteMarkup";
-import * as notesService from "../services/notes.service";
+import { getReadableNote } from "../services/sharing.service";
+import type { AuthPayload } from "../types";
 import * as aiService from "../services/openai.service";
 import { buildCacheKey, getCached, hashText, ONE_HOUR_MS, setCached } from "../services/aiCache.service";
 
 // Notes as quizzes and flashcards see them: without the text marked as not examined.
-export async function loadOwnedNotes(userId: string, noteIds: string[]) {
-  const notes = await Promise.all(noteIds.map((id) => notesService.getNoteRaw(userId, id)));
+// Readable notes: the user's own, and notes shared with them.
+export async function loadReadableNotes(user: AuthPayload, noteIds: string[]) {
+  const notes = await Promise.all(noteIds.map((id) => getReadableNote(user, id)));
   return notes.map((n) => ({ title: n.title, contentMarkdown: stripForTesting(n.contentMarkdown) }));
 }
 
 export const summary = asyncHandler(async (req: Request, res: Response) => {
-  const note = await notesService.getNoteRaw(req.user!.userId, req.body.noteId);
+  const note = await getReadableNote(req.user!, req.body.noteId);
   const cleanContent = stripReviewMarkup(note.contentMarkdown);
   const cacheKey = buildCacheKey(["summary", req.user!.userId, req.body.noteId, hashText(cleanContent)]);
 
@@ -28,7 +30,7 @@ export const summary = asyncHandler(async (req: Request, res: Response) => {
 });
 
 export const explain = asyncHandler(async (req: Request, res: Response) => {
-  const note = await notesService.getNoteRaw(req.user!.userId, req.body.noteId);
+  const note = await getReadableNote(req.user!, req.body.noteId);
   const cleanContent = stripReviewMarkup(note.contentMarkdown);
   const cacheKey = buildCacheKey([
     "explain",
@@ -49,7 +51,7 @@ export const explain = asyncHandler(async (req: Request, res: Response) => {
 });
 
 export const quiz = asyncHandler(async (req: Request, res: Response) => {
-  const notes = await loadOwnedNotes(req.user!.userId, req.body.noteIds);
+  const notes = await loadReadableNotes(req.user!, req.body.noteIds);
   const result = await aiService.generateQuiz(notes, {
     numQuestions: req.body.numQuestions,
     difficulty: req.body.difficulty,
@@ -61,13 +63,13 @@ export const quiz = asyncHandler(async (req: Request, res: Response) => {
 });
 
 export const flashcards = asyncHandler(async (req: Request, res: Response) => {
-  const notes = await loadOwnedNotes(req.user!.userId, req.body.noteIds);
+  const notes = await loadReadableNotes(req.user!, req.body.noteIds);
   const result = await aiService.generateFlashcards(notes, req.body.count);
   res.json(result);
 });
 
 export const ask = asyncHandler(async (req: Request, res: Response) => {
-  const note = await notesService.getNoteRaw(req.user!.userId, req.body.noteId);
+  const note = await getReadableNote(req.user!, req.body.noteId);
   const result = await aiService.askNote(
     { title: note.title, contentMarkdown: markNotExamined(note.contentMarkdown) },
     req.body.question,
@@ -82,7 +84,7 @@ export const chat = asyncHandler(async (req: Request, res: Response) => {
 });
 
 export const rewrite = asyncHandler(async (req: Request, res: Response) => {
-  const note = await notesService.getNoteRaw(req.user!.userId, req.body.noteId);
+  const note = await getReadableNote(req.user!, req.body.noteId);
   // The AI rewrites the words; the drawings and pictures wait outside and are put back after.
   const figures: string[] = [];
   const cleanContent = protectFigures(stripReviewTagsOnly(note.contentMarkdown), figures);

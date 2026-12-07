@@ -7,6 +7,8 @@ export type AiToolMode = "none" | "quiz" | "flashcards";
 export interface AiActiveNote {
   id: string;
   title: string;
+  /** Someone else's note, shared with this account: it can be studied but not turned into a test. */
+  shared?: boolean;
 }
 
 export interface AiChatMessage {
