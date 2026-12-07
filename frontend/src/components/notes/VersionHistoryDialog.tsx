@@ -15,11 +15,13 @@ import { useNoteVersion, useNoteVersions, useRestoreVersion } from "@/hooks/useN
 import { useBlockPerson, useNoteSharing } from "@/hooks/useSharing";
 import { useToast } from "@/hooks/useToast";
 import { diffNotes, diffStats, type DiffGap, type DiffLine } from "@/lib/textDiff";
+import { toDate } from "@/lib/date";
 import { cn } from "@/lib/utils";
 import type { NoteDetail, NoteVersionSummary } from "@/types";
 
-function when(iso: string): string {
-  const d = parseISO(iso);
+function when(value: string | null): string {
+  const d = value ? parseISO(value) : null;
+  if (!d || Number.isNaN(d.getTime())) return "Unknown time";
   if (isToday(d)) return `Today, ${format(d, "HH:mm")}`;
   if (isYesterday(d)) return `Yesterday, ${format(d, "HH:mm")}`;
   return format(d, "d MMM yyyy, HH:mm");
@@ -35,7 +37,7 @@ type Editor = NoteVersionSummary["editedBy"];
 interface Entry {
   /** null: the note as it is now. */
   id: string | null;
-  at: string;
+  at: string | null;
   editedBy: Editor;
   tag: string | null;
 }
@@ -100,7 +102,7 @@ export function VersionHistoryDialog({ open, onOpenChange, note }: { open: boole
   const entries: Entry[] = [
     {
       id: null,
-      at: note.lastEditedAt ? new Date(note.lastEditedAt).toISOString() : note.updatedAt,
+      at: toDate(note.lastEditedAt ?? note.updatedAt)?.toISOString() ?? null,
       editedBy: note.lastEditedBy ?? null,
       tag: null,
     },

@@ -1,3 +1,4 @@
+import type { ServerTime } from "@/lib/date";
 export type ReadingFont = "literata" | "instrument" | "system-serif" | "system-sans";
 export type UiFont = "instrument" | "system";
 
@@ -80,8 +81,9 @@ export interface Note {
   title: string;
   date: string;
   contentMarkdown: string;
-  createdAt: string;
-  updatedAt: string;
+  /** A Firestore Timestamp as JSON, not a string: read with `toDate` (lib/date.ts). */
+  createdAt: ServerTime;
+  updatedAt: ServerTime;
   /** Shared notes: who last changed the text (the owner or an editor), and when (ms). */
   lastEditedBy?: { userId: string; email: string | null } | null;
   lastEditedAt?: number;

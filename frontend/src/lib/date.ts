@@ -108,3 +108,21 @@ export function formatTimeRange(start: string, end: string): string {
   const ePeriod = e.slice(-2);
   return sPeriod === ePeriod ? `${s.slice(0, -3)}–${e}` : `${s}–${e}`;
 }
+
+/**
+ * A time as the API sends it. Most answers use ISO strings, but a note read straight from
+ * Firestore carries its createdAt/updatedAt as a Firestore Timestamp, which JSON turns into
+ * { _seconds, _nanoseconds }. Use `toDate` to read any of them.
+ */
+export type ServerTime = string | number | { _seconds: number; _nanoseconds?: number } | { seconds: number; nanoseconds?: number };
+
+/** The time as a Date, or null when it is missing or can't be read. */
+export function toDate(value: ServerTime | null | undefined): Date | null {
+  if (value === null || value === undefined) return null;
+  let date: Date;
+  if (typeof value === "string") date = parseISO(value);
+  else if (typeof value === "number") date = new Date(value);
+  else if ("_seconds" in value) date = new Date(value._seconds * 1000);
+  else date = new Date(value.seconds * 1000);
+  return Number.isNaN(date.getTime()) ? null : date;
+}

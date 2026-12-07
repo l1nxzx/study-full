@@ -31,7 +31,7 @@ import { useAiPanel } from "@/hooks/useAiPanel";
 import { useAutosaveNote, useDeleteNote, useNote, useUpdateNote, useUploadAttachment } from "@/hooks/useNotes";
 import { useSubject } from "@/hooks/useSubjects";
 import { findAdditions, findAlterations, removeAddition, resolveAlteration, resolveAllAlterations } from "@/lib/aiMarkup";
-import { formatDateLong } from "@/lib/date";
+import { formatDateLong, toDate } from "@/lib/date";
 import { withoutFigures } from "@/lib/figure/spec";
 
 // The rich WYSIWYG editor pulls in Tiptap/ProseMirror - lazy-loaded so that bundle only
@@ -156,6 +156,7 @@ export function NotePage() {
 
   // Shared notes: the last change was an editor's (who, and when, link to the history).
   const editedBySomeoneElse = Boolean(note.lastEditedBy && note.lastEditedBy.userId !== note.userId);
+  const lastEdited = toDate(note.lastEditedAt ?? note.updatedAt);
   const alterations = findAlterations(note.contentMarkdown);
   const additions = findAdditions(note.contentMarkdown);
   const notesHiddenForQuiz = panelOpen && toolMode === "quiz" && !notesRevealed;
@@ -220,7 +221,8 @@ export function NotePage() {
               <>
                 <span aria-hidden className="text-fg-faint">·</span>
                 <button type="button" onClick={() => setHistoryOpen(true)} className="rounded-sm text-left transition-colors hover:text-fg" title="See version history">
-                  Edited by {note.lastEditedBy?.email ?? "someone"} {formatDistanceToNow(new Date(note.lastEditedAt ?? note.updatedAt), { addSuffix: true })}
+                  Edited by {note.lastEditedBy?.email ?? "someone"}
+                  {lastEdited && ` ${formatDistanceToNow(lastEdited, { addSuffix: true })}`}
                 </button>
               </>
             )}
