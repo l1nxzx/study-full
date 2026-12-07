@@ -127,3 +127,28 @@ export function useDeleteAttachment() {
     onSuccess: (_data, variables) => queryClient.invalidateQueries({ queryKey: ["notes", variables.noteId] }),
   });
 }
+
+export function useNoteVersions(noteId: string, enabled: boolean) {
+  return useQuery({ queryKey: ["note-versions", noteId], queryFn: () => notesApi.listVersions(noteId), enabled, staleTime: 0 });
+}
+
+export function useNoteVersion(noteId: string, versionId: string | null) {
+  return useQuery({
+    queryKey: ["note-versions", noteId, versionId],
+    queryFn: () => notesApi.getVersion(noteId, versionId!),
+    enabled: Boolean(versionId),
+    staleTime: Infinity, // a kept version never changes
+  });
+}
+
+export function useRestoreVersion(noteId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (versionId: string) => notesApi.restoreVersion(noteId, versionId),
+    onSuccess: (note) => queryClient.setQueryData(["notes", noteId], note),
+    onSettled: () => {
+      void queryClient.invalidateQueries({ queryKey: ["notes"] });
+      void queryClient.invalidateQueries({ queryKey: ["note-versions", noteId] });
+    },
+  });
+}

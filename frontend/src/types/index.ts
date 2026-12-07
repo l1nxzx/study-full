@@ -82,6 +82,9 @@ export interface Note {
   contentMarkdown: string;
   createdAt: string;
   updatedAt: string;
+  /** Shared notes: who last changed the text (the owner or an editor), and when (ms). */
+  lastEditedBy?: { userId: string; email: string | null } | null;
+  lastEditedAt?: number;
 }
 
 export interface NoteDetail extends Note {
@@ -255,4 +258,20 @@ export interface AiUsage {
   /** The last 14 school days, oldest first, ending today. */
   history: AiUsageDay[];
   costs: { test: { min: number; max: number }; grading: { min: number; max: number }; rewrite: number; other: number };
+}
+
+/** A kept earlier version of a shared note (backend services/noteVersions.service.ts). */
+export interface NoteVersionSummary {
+  id: string;
+  /** "before-sharing": as it was when first shared (kept for good); "edit": before someone's editing session; "before-restore": before a restore. */
+  kind: "before-sharing" | "edit" | "before-restore";
+  title: string;
+  /** Who made this version's text; null: the owner, before edits were tracked. */
+  editedBy: { userId: string; email: string | null } | null;
+  at: string;
+  length: number | null;
+}
+
+export interface NoteVersion extends Omit<NoteVersionSummary, "length"> {
+  contentMarkdown: string;
 }
