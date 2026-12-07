@@ -2,6 +2,7 @@ import { type FormEvent, useState } from "react";
 import * as authApi from "@/api/auth";
 import { getErrorMessage } from "@/api/client";
 import { Page, PageHeader } from "@/components/layout/PageHeader";
+import { AiAllowanceSection } from "@/components/settings/AiAllowanceSection";
 import { RegularClassesCard } from "@/components/settings/RegularClassesCard";
 import { ScheduleIntegrationCard } from "@/components/settings/ScheduleIntegrationCard";
 import { SettingsSection } from "@/components/settings/SettingsSection";
@@ -158,6 +159,8 @@ export function SettingsPage() {
       <SettingsSection title="Account" description={`Signed in as ${user?.email ?? ""}. Your name is used in the greeting on the overview.`}>
         {user && <ProfileNameForm initialName={user.name} />}
       </SettingsSection>
+
+      <AiAllowanceSection />
 
       {user?.role === "superadmin" && (
         <SettingsSection title="Admin" description="Referral codes for new people, and the accounts.">

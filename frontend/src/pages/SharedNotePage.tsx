@@ -91,7 +91,8 @@ function NoteBody({ data }: { data: SharedNote }) {
   return (
     <NoteAssetsProvider attachments={data.note.attachments}>
       <article
-        className={locked ? "select-none [-webkit-touch-callout:none] print:hidden" : undefined}
+        // The app blocks selecting text outside notes (index.css); `copyable` lets it here when allowed.
+        className={locked ? "select-none [-webkit-touch-callout:none] print:hidden" : "copyable"}
         onCopy={locked ? blockEvent : undefined}
         onCut={locked ? blockEvent : undefined}
         onDragStart={locked ? blockEvent : undefined}
