@@ -30,18 +30,29 @@ export const flashcardsRequestSchema = z.object({
   count: z.number().int().min(5).max(20).default(10),
 });
 
+// The earlier messages of a conversation. Only the last HISTORY_MESSAGES are kept and each is cut
+// to HISTORY_CHARS: a long conversation or a long answer is trimmed, never refused. The outer
+// bounds only stop absurd payloads.
+export const HISTORY_MESSAGES = 20;
+export const HISTORY_CHARS = 4000;
+const chatHistorySchema = z
+  .array(
+    z.object({
+      role: z.enum(["user", "assistant"]),
+      content: z
+        .string()
+        .max(100_000)
+        .transform((c) => (c.length > HISTORY_CHARS ? `${c.slice(0, HISTORY_CHARS)}...` : c)),
+    })
+  )
+  .max(500)
+  .transform((h) => h.slice(-HISTORY_MESSAGES))
+  .optional()
+  .default([]);
+
 export const chatRequestSchema = z.object({
   message: z.string().trim().min(1).max(2000),
-  history: z
-    .array(
-      z.object({
-        role: z.enum(["user", "assistant"]),
-        content: z.string().max(4000),
-      })
-    )
-    .max(20)
-    .optional()
-    .default([]),
+  history: chatHistorySchema,
   context: z.string().max(4000).optional(),
 });
 
@@ -60,16 +71,7 @@ export const rewriteRequestSchema = z
 export const askRequestSchema = z.object({
   noteId: z.string().min(1),
   question: z.string().trim().min(1).max(2000),
-  history: z
-    .array(
-      z.object({
-        role: z.enum(["user", "assistant"]),
-        content: z.string().max(4000),
-      })
-    )
-    .max(20)
-    .optional()
-    .default([]),
+  history: chatHistorySchema,
 });
 
 // ---- AI structured output (validated after coming back from OpenAI) ----

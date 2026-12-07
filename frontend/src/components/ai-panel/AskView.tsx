@@ -13,10 +13,16 @@ import { cn } from "@/lib/utils";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
 import { useCloseOnBack } from "@/lib/closeOnBack";
 
+// The server reads the last 20 messages of a conversation, each up to 4,000 characters
+// (backend models/ai.model.ts). Send only that much, so a long conversation keeps working.
+const HISTORY_MESSAGES = 20;
+const HISTORY_CHARS = 4000;
+
 function historyFor(messages: AiChatMessage[], excludeId?: string) {
   return messages
     .filter((m) => !m.label && !m.isError && m.id !== excludeId)
-    .map((m) => ({ role: m.role, content: m.content }));
+    .slice(-HISTORY_MESSAGES)
+    .map((m) => ({ role: m.role, content: m.content.length > HISTORY_CHARS ? `${m.content.slice(0, HISTORY_CHARS)}...` : m.content }));
 }
 
 const GENERAL_SUGGESTIONS = ["What's due this week?", "What does my next school day look like?", "Help me plan revision for my next exam"];
