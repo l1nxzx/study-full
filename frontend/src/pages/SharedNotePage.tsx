@@ -2,7 +2,7 @@ import { formatDistanceToNow, parseISO } from "date-fns";
 import { BookmarkMinus, BookmarkPlus, Eye, Lock, MessagesSquare, Pencil, Sparkles } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 import axios from "axios";
-import { lazy, Suspense, useEffect, useState, type ReactNode } from "react";
+import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { Link, Navigate, useParams } from "react-router-dom";
 import { uploadSharedFigure } from "@/api/sharing";
 import { Page } from "@/components/layout/PageHeader";
@@ -19,6 +19,7 @@ import { useToast } from "@/hooks/useToast";
 import { getErrorMessage } from "@/api/client";
 import { findAlterations } from "@/lib/aiMarkup";
 import { formatDateLong } from "@/lib/date";
+import { afterLayout, captureAnchor, restoreAnchor, type ScrollAnchor } from "@/lib/scrollAnchor";
 import type { SharedNote } from "@/types";
 
 const RichNoteEditor = lazy(() => import("@/components/notes/rich-editor/RichNoteEditor"));
@@ -91,6 +92,7 @@ function NoteBody({ data }: { data: SharedNote }) {
   return (
     <NoteAssetsProvider attachments={data.note.attachments}>
       <article
+        id="note-text"
         // The app blocks selecting text outside notes (index.css); `copyable` lets it here when allowed.
         className={locked ? "select-none [-webkit-touch-callout:none] print:hidden" : "copyable"}
         onCopy={locked ? blockEvent : undefined}
@@ -283,6 +285,15 @@ export function SharedNotePage() {
   const queryClient = useQueryClient();
   const { setActiveNote, open: openAiPanel, toolMode, setToolMode } = useAiPanel();
   const [isEditing, setIsEditing] = useState(false);
+  // The editor opens at the place being read, and reading continues where editing stopped.
+  const [editorAnchor, setEditorAnchor] = useState<ScrollAnchor | null>(null);
+  const readingAnchor = useRef<ScrollAnchor | null>(null);
+  useLayoutEffect(() => {
+    const anchor = readingAnchor.current;
+    if (isEditing || !anchor) return;
+    readingAnchor.current = null;
+    afterLayout(() => restoreAnchor(document.querySelector("#note-text .study-prose"), anchor));
+  }, [isEditing]);
   const save = useSaveSharedNote();
   const unsave = useUnsaveSharedNote();
   const { toast } = useToast();
@@ -314,9 +325,15 @@ export function SharedNotePage() {
             attachments={data.note.attachments}
             onUploadImage={(file) => uploadSharedFigure(token, file)}
             onAutosave={(markdown, { final }) => autosave({ contentMarkdown: markdown }, { prune: final })}
-            onDone={() => {
+            scrollAnchor={editorAnchor}
+            onDone={(saved, anchor) => {
+              readingAnchor.current = anchor;
               setIsEditing(false);
-              void queryClient.invalidateQueries({ queryKey: ["shared", token] });
+              // Loaded again once the last change is stored, so an earlier load can't bring back older text.
+              void saved.then((ok) => {
+                if (ok) void queryClient.invalidateQueries({ queryKey: ["shared", token] });
+                else toast({ title: "Your last changes aren't saved yet", description: "Trying again. Keep this page open until it works.", variant: "destructive" });
+              });
             }}
           />
         </Suspense>
@@ -345,7 +362,10 @@ export function SharedNotePage() {
             <Button
               variant="ghost"
               size="sm"
-              onClick={() => setIsEditing(true)}
+              onClick={() => {
+                setEditorAnchor(captureAnchor(document.querySelector("#note-text .study-prose")));
+                setIsEditing(true);
+              }}
               disabled={hasPendingCorrections}
               title={hasPendingCorrections ? "The owner has AI corrections to accept or reject first" : "Edit this note"}
             >

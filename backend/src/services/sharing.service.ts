@@ -6,6 +6,7 @@ import type { ShareRole, UpdateSharedNoteInput, UpdateSharingInput } from "../mo
 import { getNoteRaw, setNoteSharing, updateNote } from "./notes.service";
 import { addAttachment, listAttachmentsForNote } from "./attachments.service";
 import { keepVersion } from "./noteVersions.service";
+import { invalidateStatsAnswers } from "../utils/statsCache";
 
 // Sharing a note, the way a shared document works: the owner lists people by email, each a viewer
 // or an editor, and chooses whether anyone with the link may read it too. The link carries a
@@ -303,11 +304,13 @@ export async function saveSharedNote(viewer: AuthPayload, token: string) {
     title: text.title,
     addedAt: new Date().toISOString(),
   });
+  invalidateStatsAnswers(viewer.userId); // statistics list it by name now
 }
 
 // Removes it from the list. Works whether or not the note can still be opened.
 export async function unsaveSharedNote(viewer: AuthPayload, noteId: string) {
   await saved.doc(savedId(viewer.userId, noteId)).delete();
+  invalidateStatsAnswers(viewer.userId);
 }
 
 // The shared notes this account added to its list, each with whether it can still be opened. Only

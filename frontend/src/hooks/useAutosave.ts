@@ -28,6 +28,13 @@ interface Options<T> {
   read: () => T | null;
   save: (value: T, info: SaveInfo<T>) => Promise<void>;
   isEqual?: (a: T, b: T) => boolean;
+  /**
+   * Whether closing must still send the value when it is already saved (for the server's
+   * housekeeping, such as deleting pictures the text no longer uses), given what the editor
+   * opened with. Default: whenever something was changed. Return false to skip a request that
+   * would change nothing.
+   */
+  finalNeeded?: (value: T, opened: T) => boolean;
   /** Stillness, in ms, before a save. */
   delay?: number;
   /** The longest a change waits while more keep coming, in ms. */
@@ -45,6 +52,7 @@ export function useAutosave<T>(options: Options<T>) {
   });
 
   const engine = useMemo(() => {
+    const opened = options.initial;
     let lastSaved = options.initial;
     let version = 0;
     let dirty = false;
@@ -74,7 +82,9 @@ export function useAutosave<T>(options: Options<T>) {
           setStatus("blocked");
           return false;
         }
-        if (equal(value, lastSaved) && !(final && touched)) {
+        const needsFinal = final && touched && (latest.current.finalNeeded ? latest.current.finalNeeded(value, opened) : true);
+        if (equal(value, lastSaved) && !needsFinal) {
+          if (final) touched = false;
           dirty = false;
           wantFinal = false;
           setStatus("saved");

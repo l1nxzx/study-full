@@ -1,7 +1,7 @@
 import { formatDistanceToNow } from "date-fns";
 import { BookOpenText, ChevronDown, ClipboardPen, Eye, History, MessagesSquare, Pencil, Trash2, Type, UserPlus, Wand2 } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
-import { lazy, Suspense, useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link, Navigate, useNavigate, useParams } from "react-router-dom";
 import { getErrorMessage } from "@/api/client";
 import { Page } from "@/components/layout/PageHeader";
@@ -13,7 +13,6 @@ import { NoteStatsSection } from "@/components/stats/EntityStats";
 import { MarkdownRenderer } from "@/components/notes/MarkdownRenderer";
 import { NoteEditor } from "@/components/notes/NoteEditor";
 import { ShareDialog } from "@/components/notes/ShareDialog";
-import { VersionHistoryDialog } from "@/components/notes/VersionHistoryDialog";
 import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
 import { usePressMenu } from "@/components/shared/PressMenu";
 import { InlineError } from "@/components/shared/EmptyState";
@@ -30,9 +29,11 @@ import { Skeleton, SkeletonLines } from "@/components/ui/skeleton";
 import { useAiPanel } from "@/hooks/useAiPanel";
 import { useAutosaveNote, useDeleteNote, useNote, useUpdateNote, useUploadAttachment } from "@/hooks/useNotes";
 import { useSubject } from "@/hooks/useSubjects";
+import { useToast } from "@/hooks/useToast";
 import { findAdditions, findAlterations, removeAddition, resolveAlteration, resolveAllAlterations } from "@/lib/aiMarkup";
 import { formatDateLong, toDate } from "@/lib/date";
 import { withoutFigures } from "@/lib/figure/spec";
+import { afterLayout, captureAnchor, restoreAnchor, type ScrollAnchor } from "@/lib/scrollAnchor";
 
 // The rich WYSIWYG editor pulls in Tiptap/ProseMirror - lazy-loaded so that bundle only
 // ships to users who actually open it, instead of growing the app's main chunk.
@@ -72,6 +73,7 @@ export function NotePage() {
   const uploadAttachment = useUploadAttachment();
   const autosaveNote = useAutosaveNote(id);
   const queryClient = useQueryClient();
+  const { toast } = useToast();
   const { setActiveNote, toolMode, setToolMode, isOpen: panelOpen, notesRevealed, toggleNotesRevealed, open: openAiPanel } = useAiPanel();
 
   const [isEditing, setIsEditing] = useState(false);
@@ -79,7 +81,6 @@ export function NotePage() {
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [rewriteOpen, setRewriteOpen] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
-  const [historyOpen, setHistoryOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   // Right click or long press on blank space: the same actions as the Edit menu, minus Delete.
@@ -91,7 +92,7 @@ export function NotePage() {
         label: hasPendingCorrections ? "Format visually (resolve AI corrections first)" : "Format visually",
         icon: <Type />,
         disabled: hasPendingCorrections,
-        onSelect: () => setIsRichEditing(true),
+        onSelect: () => openRichEditor(),
       },
       { label: "Rewrite with AI", icon: <Wand2 />, onSelect: () => setRewriteOpen(true) },
       { label: "Make a test from it", icon: <ClipboardPen />, onSelect: () => navigate(`/tests/new?noteIds=${id}`) },
@@ -114,6 +115,30 @@ export function NotePage() {
     setIsRichEditing(false);
     void queryClient.invalidateQueries({ queryKey: ["notes"] });
   }
+
+  // The visual editor opens at the place being read, and reading continues where editing stopped.
+  const [editorAnchor, setEditorAnchor] = useState<ScrollAnchor | null>(null);
+  const readingAnchor = useRef<ScrollAnchor | null>(null);
+  function openRichEditor() {
+    setEditorAnchor(captureAnchor(document.querySelector("#note-text .study-prose")));
+    setIsRichEditing(true);
+  }
+  // Done closes the editor at once. The note is loaded again only once the last change is stored
+  // (an earlier load could bring back older text); if storing fails, it keeps trying and says so.
+  function closeRichEditor(saved: Promise<boolean>, anchor: ScrollAnchor | null) {
+    readingAnchor.current = anchor;
+    setIsRichEditing(false);
+    void saved.then((ok) => {
+      if (ok) void queryClient.invalidateQueries({ queryKey: ["notes"] });
+      else toast({ title: "Your last changes aren't saved yet", description: "Trying again. Keep this page open until it works.", variant: "destructive" });
+    });
+  }
+  useLayoutEffect(() => {
+    const anchor = readingAnchor.current;
+    if (isRichEditing || !anchor) return;
+    readingAnchor.current = null;
+    afterLayout(() => restoreAnchor(document.querySelector("#note-text .study-prose"), anchor));
+  }, [isRichEditing]);
 
   // Registers this note as the AI panel's active context (quick actions + chat become
   // scoped to it) for as long as this page is mounted.
@@ -193,7 +218,8 @@ export function NotePage() {
             attachments={note.attachments}
             onUploadImage={uploadFigureImage}
             onAutosave={(markdown, { final }) => autosaveNote({ contentMarkdown: markdown }, { prune: final })}
-            onDone={closeEditor}
+            onDone={closeRichEditor}
+            scrollAnchor={editorAnchor}
           />
         </Suspense>
       </Page>
@@ -220,10 +246,10 @@ export function NotePage() {
             {editedBySomeoneElse && (
               <>
                 <span aria-hidden className="text-fg-faint">·</span>
-                <button type="button" onClick={() => setHistoryOpen(true)} className="rounded-sm text-left transition-colors hover:text-fg" title="See version history">
+                <Link to={`/notes/${note.id}/history`} className="rounded-sm text-left transition-colors hover:text-fg" title="See version history">
                   Edited by {note.lastEditedBy?.email ?? "someone"}
                   {lastEdited && ` ${formatDistanceToNow(lastEdited, { addSuffix: true })}`}
-                </button>
+                </Link>
               </>
             )}
           </p>
@@ -250,7 +276,7 @@ export function NotePage() {
                 <DropdownMenuItem onSelect={() => setIsEditing(true)}>
                   <Pencil /> Edit Markdown and details
                 </DropdownMenuItem>
-                <DropdownMenuItem onSelect={() => setIsRichEditing(true)} disabled={hasPendingCorrections}>
+                <DropdownMenuItem onSelect={() => openRichEditor()} disabled={hasPendingCorrections}>
                   <Type />
                   <span className="flex-1">
                     Format visually
@@ -263,7 +289,7 @@ export function NotePage() {
                 <DropdownMenuItem onSelect={() => navigate(`/tests/new?noteIds=${note.id}`)}>
                   <ClipboardPen /> Make a test from it
                 </DropdownMenuItem>
-                <DropdownMenuItem onSelect={() => setHistoryOpen(true)}>
+                <DropdownMenuItem onSelect={() => navigate(`/notes/${note.id}/history`)}>
                   <History /> Version history
                 </DropdownMenuItem>
                 <DropdownMenuSeparator />
@@ -286,7 +312,7 @@ export function NotePage() {
         onRejectAll={() => saveContent(resolveAllAlterations(note.contentMarkdown, "reject"))}
       />
 
-      <article className="relative">
+      <article id="note-text" className="relative">
         <MarkdownRenderer
           content={note.contentMarkdown}
           onResolveAlteration={(index, action, manualText) => saveContent(resolveAlteration(note.contentMarkdown, index, action, manualText))}
@@ -320,8 +346,6 @@ export function NotePage() {
         isLoading={deleteNote.isPending}
         onConfirm={handleDelete}
       />
-
-      <VersionHistoryDialog open={historyOpen} onOpenChange={setHistoryOpen} note={note} />
 
       <ShareDialog open={shareOpen} onOpenChange={setShareOpen} noteId={note.id} noteTitle={note.title} />
 

@@ -54,9 +54,13 @@ function SessionRow({ session }: { session: statsApi.SessionView }) {
             {session.notes.map((n, i) => (
               <span key={n.noteId}>
                 {i > 0 && ", "}
-                <Link to={`/notes/${n.noteId}`} className="hover:text-accent">
-                  {n.title}
-                </Link>
+                {n.missing ? (
+                  <span>{n.title}</span>
+                ) : (
+                  <Link to={n.sharedToken ? `/shared/${n.sharedToken}` : `/notes/${n.noteId}`} className="hover:text-accent">
+                    {n.title}
+                  </Link>
+                )}
               </span>
             ))}
           </p>
@@ -348,7 +352,7 @@ export function ProfilePage() {
                 <ol className="divide-y divide-rule">
                   {data.time.topNotes.map((n) => (
                     <li key={n.noteId}>
-                      <Link to={`/notes/${n.noteId}`} className="group flex items-baseline justify-between gap-3 py-2.5">
+                      <Link to={n.sharedToken ? `/shared/${n.sharedToken}` : `/notes/${n.noteId}`} className="group flex items-baseline justify-between gap-3 py-2.5">
                         <span className="truncate font-serif text-[0.9375rem] text-fg group-hover:text-accent">{n.title}</span>
                         <span className="shrink-0 text-meta text-fg-muted tabular">{formatShort(n.seconds)}</span>
                       </Link>

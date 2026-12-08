@@ -16,6 +16,7 @@ import { markdownToTiptap } from "@/lib/richEditor/markdownToTiptap";
 import { tiptapToMarkdown } from "@/lib/richEditor/tiptapToMarkdown";
 import type { TiptapNode } from "@/lib/richEditor/markdownToTiptap";
 import { PROSE_CLASSES } from "@/lib/proseClasses";
+import { afterLayout, captureAnchor, restoreAnchor, type ScrollAnchor } from "@/lib/scrollAnchor";
 import { cn } from "@/lib/utils";
 import type { Attachment } from "@/types";
 
@@ -24,8 +25,14 @@ interface RichNoteEditorProps {
   content: string;
   /** Stores the text. Called by live saving, a few times while typing goes on and once as the editor closes. */
   onAutosave: (markdown: string, info: { final: boolean }) => Promise<void>;
-  /** The editor was closed (after everything was saved). */
-  onDone: () => void;
+  /**
+   * The editor was closed. It closes at once: `saved` settles when everything typed has been stored
+   * (true) or a save failed (false; it keeps trying in the background). `anchor` is the place in the
+   * text that was at the top of the screen, so the reading view can open there.
+   */
+  onDone: (saved: Promise<boolean>, anchor: ScrollAnchor | null) => void;
+  /** Where to open: the place in the text that was at the top of the screen (lib/scrollAnchor.ts). */
+  scrollAnchor?: ScrollAnchor | null;
   /** The note's files, so its pictures can be shown. */
   attachments?: Attachment[];
   /** Stores a picture for the note and returns it. Without it, pictures can't be added. */
@@ -38,10 +45,15 @@ interface RichNoteEditorProps {
 // conversion and the custom callout/highlight/math/figure node types.
 //
 // Changes are saved as you make them (hooks/useAutosave.ts): after a moment of stillness, and
-// when you leave. Done closes the editor once everything is stored; a failed save keeps the
-// editor open with the text in it. The note keeps its reading typography while being formatted;
+// when you leave. Done closes the editor at once; what was typed last is still sent (after a save
+// already on its way, if there is one), and nothing is sent when everything is already stored. The note keeps its reading typography while being formatted;
 // only the toolbar, pinned to the top of the page, says you're editing.
-function RichNoteEditor({ content, onAutosave, onDone, attachments = [], onUploadImage }: RichNoteEditorProps) {
+// The ids of the pictures a note's Markdown shows (`image: <id>` lines of its figures).
+function pictureIds(markdown: string): string[] {
+  return [...markdown.matchAll(/^[ \t]*image:[ \t]*(\S+)/gim)].map((m) => m[1]);
+}
+
+function RichNoteEditor({ content, onAutosave, onDone, attachments = [], onUploadImage, scrollAnchor }: RichNoteEditorProps) {
   const extensions = useMemo(() => buildRichEditorExtensions(), []);
   // The note changes under us as it is saved; the editor holds its own text from here on.
   const [initialDoc] = useState(() => markdownToTiptap(content));
@@ -49,23 +61,34 @@ function RichNoteEditor({ content, onAutosave, onDone, attachments = [], onUploa
 
   // Declared before the editor, so when this goes away it saves the editor's text before the editor is torn down.
   const editorRef = useRef<Editor | null>(null);
-  const lastRead = useRef(content);
+  // The note as the editor writes it back. It can differ from the stored text in ways that don't
+  // matter (spacing, a final line break), so changes are measured against this, not `content`:
+  // otherwise opening and closing the editor would save the note though nothing was changed.
+  const [opened] = useState(() => tiptapToMarkdown(initialDoc as TiptapNode));
+  const lastRead = useRef(opened);
   const autosave = useAutosave<string>({
-    initial: content,
+    initial: opened,
     read: () => {
       const current = editorRef.current;
       if (current && !current.isDestroyed) lastRead.current = tiptapToMarkdown(current.getJSON() as TiptapNode);
       return lastRead.current;
     },
     save: (markdown, info) => onAutosave(markdown, { final: info.final }),
+    // Closing only needs a request of its own when a picture was taken out (the server then deletes
+    // its file); otherwise the live saves already stored everything.
+    finalNeeded: (markdown, start) => pictureIds(start).some((id) => !markdown.includes(id)),
   });
-  const [closing, setClosing] = useState(false);
-  async function finish() {
-    if (closing) return;
-    setClosing(true);
-    const saved = await autosave.flush(true);
-    setClosing(false);
-    if (saved) onDone();
+  const toolbarRef = useRef<HTMLDivElement>(null);
+  const closedRef = useRef(false);
+  function finish() {
+    if (closedRef.current) return;
+    closedRef.current = true;
+    // Read the text now, while the editor is still here: a save already on its way sends the
+    // rest after it finishes, from this copy.
+    const current = editorRef.current;
+    if (current && !current.isDestroyed) lastRead.current = tiptapToMarkdown(current.getJSON() as TiptapNode);
+    const anchor = captureAnchor(document.querySelector(".ProseMirror"), toolbarRef.current?.offsetHeight ?? 0);
+    onDone(autosave.flush(true), anchor);
   }
   // Back leaves the editor like Done; if saving fails it stays open.
   useCloseOnBack(true, () => {
@@ -154,15 +177,23 @@ function RichNoteEditor({ content, onAutosave, onDone, attachments = [], onUploa
     editorRef.current = editor;
   }, [editor]);
 
+  // Open at the place that was being read (once the editor's text is laid out).
+  const placed = useRef(false);
+  useEffect(() => {
+    if (!editor || placed.current || !scrollAnchor) return;
+    placed.current = true;
+    afterLayout(() => restoreAnchor(document.querySelector(".ProseMirror"), scrollAnchor, toolbarRef.current?.offsetHeight ?? 0));
+  }, [editor, scrollAnchor]);
+
   return (
     <NoteAssetsProvider attachments={knownAttachments}>
     <div>
-      <div className="sticky top-0 z-20 -mx-5 -mt-6 border-b border-rule bg-canvas sm:-mx-8 lg:-mx-12 lg:-mt-11">
+      <div ref={toolbarRef} className="sticky top-0 z-20 -mx-5 -mt-6 border-b border-rule bg-canvas sm:-mx-8 lg:-mx-12 lg:-mt-11">
         <div className="flex items-center gap-3 px-5 pb-1 pt-3 sm:px-8 lg:px-12">
           <p className="min-w-0 flex-1 truncate text-sm font-medium text-fg-muted">Formatting this note</p>
           <SaveStatus status={autosave.status} onRetry={() => void autosave.flush()} className="shrink-0" />
-          <Button size="sm" onClick={() => void finish()} disabled={!editor || closing}>
-            {closing ? "Saving..." : "Done"}
+          <Button size="sm" onClick={finish} disabled={!editor}>
+            Done
           </Button>
         </div>
         {editor && (

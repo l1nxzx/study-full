@@ -74,7 +74,7 @@ function localHour(iso: string, tzOffsetMinutes: number): number {
 
 async function loadAll(userId: string) {
   const byUser = (name: string) => db.collection(name).where("userId", "==", userId);
-  const [days, sessions, quizzes, attempts, tests, conversations, notes, subjects] = await Promise.all([
+  const [days, sessions, quizzes, attempts, tests, conversations, notes, subjects, saved] = await Promise.all([
     byUser("activityDays").get(),
     byUser("studySessions").get(),
     byUser("quizAttempts").get(),
@@ -83,7 +83,15 @@ async function loadAll(userId: string) {
     byUser("conversations").select("noteId", "subjectId", "questionCount", "messageCount", "title", "updatedAt").get(),
     byUser("notes").select("title", "subjectId").get(),
     byUser("subjects").select("name", "color").get(),
+    // Shared notes added to the notes list: their time is listed by name like your own notes.
+    byUser("savedNotes").select("noteId", "title", "token").get(),
   ]);
+
+  // Your notes, then the shared notes in your list (no subject; `sharedToken` is the link to open them by).
+  const noteMap = new Map<string, { title: string; subjectId: string | null; sharedToken?: string }>(
+    saved.docs.map((d) => [d.data().noteId as string, { title: d.data().title as string, subjectId: null, sharedToken: d.data().token as string }])
+  );
+  for (const d of notes.docs) noteMap.set(d.id, d.data() as { title: string; subjectId: string });
 
   return {
     days: days.docs.map((d) => {
@@ -95,7 +103,7 @@ async function loadAll(userId: string) {
     attempts: attempts.docs.map((d) => ({ id: d.id, ...d.data() }) as any),
     tests: new Map(tests.docs.map((d) => [d.id, d.data() as any])),
     conversations: conversations.docs.map((d) => ({ id: d.id, ...d.data() }) as any),
-    notes: new Map(notes.docs.map((d) => [d.id, d.data() as { title: string; subjectId: string }])),
+    notes: noteMap,
     subjects: new Map(subjects.docs.map((d) => [d.id, d.data() as { name: string; color: string | null }])),
   };
 }
@@ -178,7 +186,11 @@ function sessionView(s: SessionDoc, data: Data) {
     seconds: s.seconds ?? 0,
     mainArea,
     byArea: s.byArea ?? {},
-    notes: topEntries(s.byNote ?? {}, 3).map(([noteId, seconds]) => ({ noteId, title: data.notes.get(noteId)?.title ?? "Deleted note", seconds })),
+    // A note that was deleted, or a shared note no longer in the list, keeps its time but has no name or link.
+    notes: topEntries(s.byNote ?? {}, 3).map(([noteId, seconds]) => {
+      const note = data.notes.get(noteId);
+      return { noteId, title: note?.title ?? "A note no longer available", seconds, missing: !note, sharedToken: note?.sharedToken ?? null };
+    }),
     subjects: topEntries(s.bySubject ?? {}, 6)
       .filter(([subjectId]) => data.subjects.has(subjectId))
       .slice(0, 3)
@@ -255,7 +267,13 @@ async function overviewData(userId: string, today: string, tzOffsetMinutes: numb
       topNotes: topEntries(
         Object.fromEntries(Object.entries(byNote).filter(([noteId]) => data.notes.has(noteId))),
         STATS_LIST_LIMIT
-      ).map(([noteId, seconds]) => ({ noteId, title: data.notes.get(noteId)!.title, subjectId: data.notes.get(noteId)!.subjectId, seconds })),
+      ).map(([noteId, seconds]) => ({
+        noteId,
+        title: data.notes.get(noteId)!.title,
+        subjectId: data.notes.get(noteId)!.subjectId,
+        seconds,
+        sharedToken: data.notes.get(noteId)!.sharedToken ?? null,
+      })),
     },
     sessions: {
       count: sessions.length,
@@ -266,7 +284,7 @@ async function overviewData(userId: string, today: string, tzOffsetMinutes: numb
     quizzes: quizStats(data, () => true),
     tests: testStats(data, () => true),
     assistant: assistantStats(data, () => true),
-    counts: { notes: data.notes.size, subjects: data.subjects.size, tests: data.tests.size },
+    counts: { notes: [...data.notes.values()].filter((n) => !n.sharedToken).length, subjects: data.subjects.size, tests: data.tests.size },
   };
 }
 
