@@ -1,17 +1,18 @@
 import { format, isToday, isYesterday, parseISO } from "date-fns";
 import { Ban, RotateCcw } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
+import { Link, Navigate, useNavigate, useParams } from "react-router-dom";
 import { getErrorMessage } from "@/api/client";
 import { NoteAssetsProvider } from "@/components/notes/figure/NoteAssets";
 import { MarkdownRenderer } from "@/components/notes/MarkdownRenderer";
 import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
 import { InlineError } from "@/components/shared/EmptyState";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Page, PageHeader } from "@/components/layout/PageHeader";
 import { Segmented } from "@/components/ui/segmented";
 import { Skeleton, SkeletonLines } from "@/components/ui/skeleton";
 import { useAuth } from "@/hooks/useAuth";
-import { useNoteVersion, useNoteVersions, useRestoreVersion } from "@/hooks/useNotes";
+import { useNote, useNoteVersion, useNoteVersions, useRestoreVersion } from "@/hooks/useNotes";
 import { useBlockPerson, useNoteSharing } from "@/hooks/useSharing";
 import { useToast } from "@/hooks/useToast";
 import { diffNotes, diffStats, type DiffGap, type DiffLine } from "@/lib/textDiff";
@@ -49,7 +50,7 @@ function ChangesView({ diff }: { diff: (DiffLine | DiffGap)[] }) {
     return <p className="text-[0.8125rem] text-fg-muted">No changes to the text.</p>;
   }
   return (
-    <div className="space-y-px whitespace-pre-wrap break-words text-[0.8125rem] leading-relaxed">
+    <div className="space-y-px whitespace-pre-wrap break-words text-sm leading-relaxed">
       {diff.map((line, k) =>
         line.kind === "gap" ? (
           <p key={k} className="py-1 text-meta text-fg-faint">
@@ -84,14 +85,32 @@ function ChangesView({ diff }: { diff: (DiffLine | DiffGap)[] }) {
   );
 }
 
-// The owner's view of a shared note's earlier versions. Each entry shows what its author changed
-// (compared with the entry before it) or reads as the note; an entry can be restored, and the
-// person who made it can be blocked from the note. Restoring keeps the current text as a version.
-export function VersionHistoryDialog({ open, onOpenChange, note }: { open: boolean; onOpenChange: (open: boolean) => void; note: NoteDetail }) {
+// A shared note's earlier versions, for its owner: a page of its own (/notes/:id/history), as it
+// holds a lot to read. Each entry shows what its author changed (compared with the entry before
+// it) or reads as the note; an entry can be restored, and the person who made it can be blocked
+// from the note. Restoring keeps the current text as a version.
+export function NoteHistoryPage() {
+  const { id } = useParams<{ id: string }>();
+  const { data: note, isLoading } = useNote(id);
+  if (isLoading) {
+    return (
+      <Page width="wide">
+        <Skeleton className="h-8 w-60" />
+        <SkeletonLines lines={6} className="mt-10" />
+      </Page>
+    );
+  }
+  if (!note) return <Navigate to="/notes" replace />;
+  return <VersionHistory note={note} />;
+}
+
+function VersionHistory({ note }: { note: NoteDetail }) {
   const { user } = useAuth();
   const { toast } = useToast();
-  const { data: versions, isLoading, error } = useNoteVersions(note.id, open);
-  const { data: sharing } = useNoteSharing(note.id, open);
+  const navigate = useNavigate();
+  const panelRef = useRef<HTMLDivElement>(null);
+  const { data: versions, isLoading, error } = useNoteVersions(note.id, true);
+  const { data: sharing } = useNoteSharing(note.id, true);
   const [selected, setSelected] = useState<string | null>(null); // null: the current version
   const [view, setView] = useState<"changes" | "read">("changes");
   const [confirmBlock, setConfirmBlock] = useState<string | null>(null);
@@ -132,8 +151,7 @@ export function VersionHistoryDialog({ open, onOpenChange, note }: { open: boole
     restore.mutate(v.id, {
       onSuccess: () => {
         toast({ title: `Restored the version from ${when(v.at)}`, description: "The text it replaced is kept in the history." });
-        setSelected(null);
-        onOpenChange(false);
+        navigate(`/notes/${note.id}`);
       },
     });
   }
@@ -153,38 +171,42 @@ export function VersionHistoryDialog({ open, onOpenChange, note }: { open: boole
   const busy = (selected && versionLoading) || (view === "changes" && previous && beforeLoading);
 
   return (
-    <Dialog
-      open={open}
-      onOpenChange={(next) => {
-        if (!next) setSelected(null);
-        onOpenChange(next);
-      }}
-    >
-      <DialogContent className="sm:max-w-4xl">
-        <DialogHeader>
-          <DialogTitle>Version history</DialogTitle>
-          <DialogDescription>
-            Kept once a note is shared: as it was when you first shared it, and before each person's editing session. Pick one to see what that person
-            changed. Restoring keeps the current text too.
-          </DialogDescription>
-        </DialogHeader>
+    <Page width="wide">
+      <PageHeader
+        title="Version history"
+        description={
+          <>
+            <Link to={`/notes/${note.id}`} className="font-medium text-fg transition-colors hover:text-accent">
+              {note.title}
+            </Link>
+            <span className="mt-1 block max-w-2xl text-[0.8125rem]">
+              Kept once a note is shared: as it was when you first shared it, and before each person's editing session. Pick one to see what that person
+              changed. Restoring keeps the current text too, so nothing is lost.
+            </span>
+          </>
+        }
+      />
 
-        <div className="grid min-h-0 gap-4 sm:grid-cols-[15rem_minmax(0,1fr)]">
-          <div className="min-w-0">
+        <div className="grid gap-6 lg:grid-cols-[16rem_minmax(0,1fr)]">
+          <div className="min-w-0 lg:sticky lg:top-4 lg:self-start">
             {isLoading ? (
               <div className="space-y-2">
                 <Skeleton className="h-10 w-full" />
                 <Skeleton className="h-10 w-full" />
               </div>
             ) : (
-              <ul className="max-h-48 space-y-0.5 overflow-y-auto sm:max-h-[28rem]">
+              <ul className="max-h-64 space-y-0.5 overflow-y-auto lg:max-h-[calc(100dvh-12rem)]">
                 {entries.map((e) => {
                   const active = selected === e.id;
                   return (
                     <li key={e.id ?? "current"}>
                       <button
                         type="button"
-                        onClick={() => setSelected(e.id)}
+                        onClick={() => {
+                          setSelected(e.id);
+                          // On narrow screens the list is above the text: bring the text into view.
+                          if (!window.matchMedia("(min-width: 64rem)").matches) panelRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+                        }}
                         aria-pressed={active}
                         className={cn("w-full rounded-md px-3 py-2 text-left transition-colors", active ? "bg-tint" : "hover:bg-tint/60")}
                       >
@@ -206,7 +228,7 @@ export function VersionHistoryDialog({ open, onOpenChange, note }: { open: boole
             <InlineError className="mt-2">{error ? getErrorMessage(error, "Couldn't load the history") : null}</InlineError>
           </div>
 
-          <div className="flex min-w-0 flex-col rounded-md border border-rule">
+          <div ref={panelRef} className="flex min-w-0 scroll-mt-4 flex-col rounded-md border border-rule">
             <div className="flex flex-wrap items-center gap-2 border-b border-rule px-3 py-2">
               <Segmented
                 label="Show"
@@ -241,7 +263,7 @@ export function VersionHistoryDialog({ open, onOpenChange, note }: { open: boole
                 <span className="text-warn">{stats.changed} edited</span> {stats.added + stats.removed + stats.changed === 1 ? "line" : "lines"}
               </p>
             )}
-            <div className="max-h-[50dvh] overflow-y-auto px-4 py-4 sm:max-h-[26rem]">
+            <div className="px-4 py-5 sm:px-6">
               {busy ? (
                 <SkeletonLines lines={6} />
               ) : view === "changes" ? (
@@ -252,15 +274,14 @@ export function VersionHistoryDialog({ open, onOpenChange, note }: { open: boole
                 ) : null
               ) : shown ? (
                 <NoteAssetsProvider attachments={note.attachments}>
-                  <h3 className="mb-3 font-serif text-lg font-medium text-fg">{shown.title}</h3>
-                  <MarkdownRenderer content={shown.contentMarkdown} variant="compact" />
+                  <h2 className="material-title mb-6">{shown.title}</h2>
+                  <MarkdownRenderer content={shown.contentMarkdown} />
                 </NoteAssetsProvider>
               ) : null}
             </div>
             <InlineError className="px-4 pb-3">{restore.error ? getErrorMessage(restore.error, "Couldn't restore this version") : null}</InlineError>
           </div>
         </div>
-      </DialogContent>
 
       <ConfirmDialog
         open={confirmBlock !== null}
@@ -271,6 +292,6 @@ export function VersionHistoryDialog({ open, onOpenChange, note }: { open: boole
         isLoading={block.isPending}
         onConfirm={handleBlock}
       />
-    </Dialog>
+    </Page>
   );
 }

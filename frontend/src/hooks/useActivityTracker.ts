@@ -17,6 +17,9 @@ function contextFor(pathname: string, panelOpen: boolean, toolMode: AiToolMode, 
   if (m) return { area: "notebook", noteId: m[1] };
   m = pathname.match(/^\/notes\/([^/]+)$/);
   if (m && m[1] !== "new") return { area: panelOpen ? panelArea : "notes", noteId: m[1] };
+  // A note someone shared (its address has the link's token, not the note's id): time counts as
+  // studying notes, on that note, like your own.
+  if (pathname.startsWith("/shared/")) return { area: panelOpen ? panelArea : "notes", ...(activeNoteId ? { noteId: activeNoteId } : {}) };
   if (panelOpen) return { area: panelArea, ...(activeNoteId ? { noteId: activeNoteId } : {}) };
   if (pathname.startsWith("/notes")) return { area: "notes" };
   m = pathname.match(/^\/tests\/(?!attempts|new)([^/]+)$/);
@@ -37,7 +40,7 @@ export function useActivityTracker() {
   const { pathname } = useLocation();
   const { isOpen, toolMode, activeNote } = useAiPanel();
   const contextRef = useRef<ActivityContext>({ area: "other" });
-  contextRef.current = { ...contextFor(pathname, isOpen, toolMode, activeNote?.shared ? undefined : activeNote?.id), ...(getActivityHint() ?? {}) };
+  contextRef.current = { ...contextFor(pathname, isOpen, toolMode, activeNote?.id), ...(getActivityHint() ?? {}) };
 
   useEffect(() => {
     let lastInput = Date.now();

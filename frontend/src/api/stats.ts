@@ -33,7 +33,8 @@ export interface SessionView {
   seconds: number;
   mainArea: ActivityArea;
   byArea: Partial<Record<ActivityArea, number>>;
-  notes: { noteId: string; title: string; seconds: number }[];
+  /** `missing`: deleted, or a shared note no longer in your list (no link). */
+  notes: { noteId: string; title: string; seconds: number; missing?: boolean; sharedToken?: string | null }[];
   subjects: { subjectId: string; name: string; seconds: number }[];
 }
 
@@ -54,7 +55,8 @@ export interface OverviewStats {
     /** Every day with study time, oldest first. */
     allDays: DaySeconds[];
     bySubject: { subjectId: string; name: string; color: string | null; seconds: number }[];
-    topNotes: { noteId: string; title: string; subjectId: string; seconds: number }[];
+    /** `sharedToken`: a shared note in your list (opened at /shared/<token>); subjectId is then null. */
+    topNotes: { noteId: string; title: string; subjectId: string | null; seconds: number; sharedToken?: string | null }[];
   };
   sessions: { count: number; averageSeconds: number; longestSeconds: number; recent: SessionView[] };
   quizzes: QuizStats;
