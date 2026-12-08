@@ -8,6 +8,7 @@ import { uploadSharedFigure } from "@/api/sharing";
 import { Page } from "@/components/layout/PageHeader";
 import { NoteAssetsProvider } from "@/components/notes/figure/NoteAssets";
 import { MarkdownRenderer } from "@/components/notes/MarkdownRenderer";
+import { NoteStatsSection } from "@/components/stats/EntityStats";
 import { StartupScreen } from "@/components/shared/StartupScreen";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -417,6 +418,10 @@ export function SharedNotePage() {
         )}
       </header>
       <NoteBody data={data} />
+      {/* Your own study of it (time, sessions, quizzes), counted like your own notes, added to your list or not. */}
+      <div className="mt-16">
+        <NoteStatsSection noteId={data.note.id} />
+      </div>
     </Page>
   );
 }

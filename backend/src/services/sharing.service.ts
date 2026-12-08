@@ -349,3 +349,25 @@ export async function getReadableNote(viewer: AuthPayload, noteId: string) {
   // A viewer studies what they can read: the published version where the link shows one.
   return showsPublished(note, role) ? { ...note, ...(await viewedText(note, role)) } : note;
 }
+
+// Shared notes this account studied that it can still open (whether or not it added them to its
+// list), with the title it sees and the link's token: statistics name and link them. A note it
+// can no longer open is left out, so its title isn't shown after access was withdrawn.
+export async function readableSharedNotes(userId: string, noteIds: string[]) {
+  const found = new Map<string, { title: string; sharedToken: string }>();
+  if (noteIds.length === 0) return found;
+  const email = (await users.doc(userId).get()).data()?.email as string | undefined;
+  if (!email) return found;
+  const viewer = { userId, email };
+  const docs = await db.getAll(...noteIds.map((id) => notes.doc(id)));
+  await Promise.all(
+    docs.map(async (doc) => {
+      if (!doc.exists) return;
+      const note = { id: doc.id, ...doc.data() } as any;
+      const role = roleFor(note, viewer);
+      if (!role || role === "owner" || !note.shareToken) return;
+      found.set(doc.id, { title: (await viewedText(note, role)).title, sharedToken: note.shareToken });
+    })
+  );
+  return found;
+}
