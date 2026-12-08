@@ -16,7 +16,11 @@ export const createTestSchema = z.object({
   noteIds: z.array(z.string().min(1)).min(1).max(15),
   title: z.string().trim().max(200).optional(),
   settings: testSettingsSchema,
+  // Share it with a class you're in as soon as it is written (its members can take it).
+  shareWithClassId: z.string().min(1).max(64).optional(),
 });
+
+export const shareTestSchema = z.object({ classId: z.string().min(1).max(64) });
 
 export const saveTestAnswersSchema = z.object({
   answers: z.record(z.string().max(20), z.string().max(20000)),

@@ -37,8 +37,8 @@ apiClient.interceptors.response.use(
     announceAiUse(error.config);
     if (error.response?.status === 401 && !error.config?.url?.includes("/auth/login")) {
       localStorage.removeItem(TOKEN_STORAGE_KEY);
-      // A shared link stays open for a visitor whose saved session ran out: it is shown as to anyone without an account.
-      if (window.location.pathname !== "/login" && !window.location.pathname.startsWith("/s/")) {
+      // A shared link (or a class invite) stays open for a visitor whose saved session ran out: it is shown as to anyone without an account.
+      if (window.location.pathname !== "/login" && !window.location.pathname.startsWith("/s/") && !window.location.pathname.startsWith("/join/")) {
         window.location.href = "/login";
       }
     }

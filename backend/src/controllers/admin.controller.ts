@@ -1,3 +1,4 @@
+import * as classGroups from "../services/classGroups.service";
 import { Request, Response } from "express";
 import { asyncHandler } from "../utils/asyncHandler";
 import * as adminService from "../services/admin.service";
@@ -36,4 +37,33 @@ export const revokeCode = asyncHandler(async (req: Request, res: Response) => {
 
 export const audit = asyncHandler(async (_req: Request, res: Response) => {
   res.json(await auditService.recentAdminActions());
+});
+
+// ---- Classes ----
+
+export const listClasses = asyncHandler(async (_req: Request, res: Response) => {
+  res.json(await classGroups.adminListClasses());
+});
+
+export const classDetail = asyncHandler(async (req: Request, res: Response) => {
+  res.json(await classGroups.adminClassDetail(String(req.params.id)));
+});
+
+export const suspendClass = asyncHandler(async (req: Request, res: Response) => {
+  await classGroups.adminSuspendClass(req.user!.userId, String(req.params.id), req.body.suspended, req.body.reason ?? null);
+  res.status(204).send();
+});
+
+export const deleteClass = asyncHandler(async (req: Request, res: Response) => {
+  await classGroups.adminDeleteClass(req.user!.userId, String(req.params.id));
+  res.status(204).send();
+});
+
+export const allowClasses = asyncHandler(async (req: Request, res: Response) => {
+  await classGroups.adminSetCanCreateClasses(req.user!.userId, String(req.params.id), req.body.enabled);
+  res.status(204).send();
+});
+
+export const classActivity = asyncHandler(async (_req: Request, res: Response) => {
+  res.json(await classGroups.adminRecentClassActivity());
 });

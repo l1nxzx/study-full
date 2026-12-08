@@ -3,12 +3,24 @@ import { AppError } from "../utils/AppError";
 import { stripForTesting } from "../utils/noteMarkup";
 import type { CreateTestInput, SaveTestAnswersInput } from "../models/test.model";
 import * as aiService from "./openai.service";
-import { getNoteRaw } from "./notes.service";
+import { getReadableNote } from "./sharing.service";
+import { activeClassIds } from "./classGroups.service";
+import type { AuthPayload } from "../types";
 import { userCache } from "../utils/userCache";
 import { invalidateStatsAnswers } from "../utils/statsCache";
 import { gradingCredits, planTest, testWritingCredits } from "./testPlan";
 
 const testsCollection = db.collection("tests");
+const groupsCollection = db.collection("classGroups");
+const usersCollection = db.collection("users");
+
+// Class tests: a test can be shared with classes its author is in (`sharedClassIds`); everyone in
+// such a class (not suspended) can take it, each with their own attempts, grades and credits. Only
+// the author can write it again, share it or delete it. `noteKey` (the note ids, sorted) finds a
+// class test on the same notes, so nobody writes a second one by accident.
+function noteKeyOf(noteIds: string[]) {
+  return [...noteIds].sort().join(",");
+}
 const attemptsCollection = db.collection("testAttempts");
 
 // The list of tests (with their try counts), kept in memory until a test or a try is written.
@@ -136,6 +148,40 @@ async function getOwnedTest(userId: string, id: string) {
   return doc;
 }
 
+/** The author's test, or a ready class test shared with a class this person is in. */
+async function getReadableTest(userId: string, id: string) {
+  const doc = await testsCollection.doc(id).get();
+  const data = doc.data();
+  if (!doc.exists || !data) throw AppError.notFound("test");
+  if (data.userId === userId) return doc;
+  const shared = (data.sharedClassIds ?? []) as string[];
+  if (shared.length && testState(data).status === "ready") {
+    const mine = await activeClassIds(userId);
+    if (shared.some((c) => mine.includes(c))) return doc;
+  }
+  throw AppError.notFound("test");
+}
+
+/** A test an attempt belongs to: whoever started an attempt can always finish and read it. */
+async function testOfAttempt(testId: string) {
+  const doc = await testsCollection.doc(testId).get();
+  if (!doc.exists) throw AppError.notFound("test");
+  return doc;
+}
+
+/** Names of the classes a test is shared with, and its author, for the test pages. */
+async function sharingInfo(data: FirebaseFirestore.DocumentData) {
+  const ids = (data.sharedClassIds ?? []) as string[];
+  const [classDocs, author] = await Promise.all([
+    ids.length ? db.getAll(...ids.map((id) => groupsCollection.doc(id))) : Promise.resolve([]),
+    usersCollection.doc(data.userId).get(),
+  ]);
+  return {
+    sharedWith: classDocs.filter((d) => d.exists).map((d) => ({ id: d.id, name: d.data()!.name as string })),
+    author: { name: (author.data()?.name as string | undefined) ?? null, email: (author.data()?.email as string | undefined) ?? null },
+  };
+}
+
 async function getOwnedAttempt(userId: string, id: string) {
   const doc = await attemptsCollection.doc(id).get();
   if (!doc.exists || doc.data()?.userId !== userId) throw AppError.notFound("attempt");
@@ -160,18 +206,23 @@ export function listTests(userId: string) {
       list.push(a);
       attemptsByTest.set(a.testId, list);
     }
-    return testsSnap.docs
+    // Class tests you took (someone else's test): listed with yours, marked as from a class.
+    const own = new Set(testsSnap.docs.map((d) => d.id));
+    const takenIds = [...attemptsByTest.keys()].filter((id) => !own.has(id));
+    const taken = takenIds.length ? (await db.getAll(...takenIds.map((id) => testsCollection.doc(id)))).filter((d) => d.exists) : [];
+    return [...testsSnap.docs, ...taken]
       .map((doc) => {
         const attempts = (attemptsByTest.get(doc.id) ?? []).sort((a, b) => String(b.startedAt).localeCompare(String(a.startedAt)));
         const graded = attempts.filter((a) => a.status === "graded");
         return {
-          ...testSummary(doc.id, doc.data()),
+          ...testSummary(doc.id, doc.data()!),
+          fromClass: doc.data()!.userId !== userId,
           attemptCount: attempts.length,
           gradedCount: graded.length,
           bestPercent: graded.length ? Math.max(...graded.map((a) => a.percent ?? 0)) : null,
           lastPercent: graded[0]?.percent ?? null,
           openAttemptId: attempts.find((a) => a.status !== "graded")?.id ?? null,
-          lastActivityAt: attempts[0]?.updatedAt ?? doc.data().createdAt,
+          lastActivityAt: attempts[0]?.updatedAt ?? doc.data()!.createdAt,
         };
       })
       .sort((a, b) => String(b.lastActivityAt).localeCompare(String(a.lastActivityAt)));
@@ -179,8 +230,9 @@ export function listTests(userId: string) {
 }
 
 export async function getTest(userId: string, id: string) {
-  const doc = await getOwnedTest(userId, id);
+  const doc = await getReadableTest(userId, id);
   const data = doc.data()!;
+  const info = await sharingInfo(data);
   const attemptsSnap = await attemptsCollection.where("userId", "==", userId).where("testId", "==", id).get();
   const attempts = attemptsSnap.docs
     .map((d) => attemptSummary(d.id, d.data()))
@@ -189,20 +241,30 @@ export async function getTest(userId: string, id: string) {
     ...testSummary(doc.id, data),
     questions: (data.questions as StoredQuestion[]).map((q) => publicQuestion(q, false)),
     attempts,
+    // Whether this is your own test (you can share, write again or delete it), and who it is shared with.
+    mine: data.userId === userId,
+    sharedWith: info.sharedWith,
+    author: data.userId === userId ? null : info.author,
   };
 }
 
-async function loadNotes(userId: string, noteIds: string[]) {
-  return Promise.all(noteIds.map((id) => getNoteRaw(userId, id)));
+// Your own notes, or notes shared with you (a class's notes, for a class test).
+async function loadNotes(user: Pick<AuthPayload, "userId" | "email">, noteIds: string[]) {
+  return Promise.all(noteIds.map((id) => getReadableNote(user as AuthPayload, id)));
 }
 
 // Stores the test at once as "generating" and writes its questions in the background, so
 // leaving the page (or closing the app) doesn't lose it; the test pages poll its status.
-export function createTest(userId: string, input: CreateTestInput) {
+export function createTest(user: AuthPayload, input: CreateTestInput) {
+  const userId = user.userId;
   return testsCache.afterWrite(userId, async () => {
-    const notes = await loadNotes(userId, input.noteIds);
+    const notes = await loadNotes(user, input.noteIds);
+    if (input.shareWithClassId && !(await activeClassIds(userId)).includes(input.shareWithClassId)) {
+      throw AppError.badRequest("You can only share a test with a class you're in.", "NOT_IN_CLASS");
+    }
     const slots = planTest(input.settings);
-    const subjectIds = [...new Set(notes.map((n) => n.subjectId).filter(Boolean))];
+    // Subjects are the author's own; shared notes have none of theirs.
+    const subjectIds = [...new Set(notes.filter((n) => n.userId === userId).map((n) => n.subjectId).filter(Boolean))];
     const docRef = testsCollection.doc();
     const now = nowIso();
     const payload = {
@@ -210,7 +272,10 @@ export function createTest(userId: string, input: CreateTestInput) {
       title: input.title || "",
       subjectId: subjectIds.length === 1 ? subjectIds[0] : null,
       noteIds: input.noteIds,
+      noteKey: noteKeyOf(input.noteIds),
       noteTitles: notes.map((n) => n.title),
+      creatorEmail: user.email,
+      sharedClassIds: input.shareWithClassId ? [input.shareWithClassId] : [],
       settings: input.settings,
       questions: [],
       plannedQuestionCount: slots.length,
@@ -240,7 +305,7 @@ function writeTest(userId: string, testId: string, run: string) {
     try {
       const data = (await ref.get()).data();
       if (!data) return;
-      const notes = await loadNotes(userId, data.noteIds);
+      const notes = await loadNotes({ userId, email: data.creatorEmail ?? "" }, data.noteIds);
       const generated = await aiService.generateTest(
         notes.map((n) => ({ title: n.title, contentMarkdown: stripForTesting(n.contentMarkdown) })),
         data.settings
@@ -307,7 +372,7 @@ export function deleteTest(userId: string, id: string) {
 // picks up where you left off), otherwise starts a new one.
 export function startAttempt(userId: string, testId: string) {
   return testsCache.afterWrite(userId, async () => {
-    const test = await getOwnedTest(userId, testId);
+    const test = await getReadableTest(userId, testId);
     if (testState(test.data()!).status !== "ready") {
       throw AppError.conflict("This test is still being written.", "TEST_NOT_READY");
     }
@@ -320,7 +385,8 @@ export function startAttempt(userId: string, testId: string) {
     await docRef.set({
       userId,
       testId,
-      subjectId: test.data()!.subjectId ?? null,
+      // A class test carries its author's subject, not yours.
+      subjectId: test.data()!.userId === userId ? (test.data()!.subjectId ?? null) : null,
       noteIds: test.data()!.noteIds,
       status: "in_progress",
       answers: {},
@@ -336,7 +402,7 @@ export function startAttempt(userId: string, testId: string) {
 export async function getAttempt(userId: string, id: string) {
   const doc = await getOwnedAttempt(userId, id);
   const data = doc.data()!;
-  const testDoc = await getOwnedTest(userId, data.testId);
+  const testDoc = await testOfAttempt(data.testId);
   const test = testDoc.data()!;
   const graded = data.status === "graded";
   return {
@@ -414,7 +480,7 @@ export function submitAttempt(userId: string, id: string, input?: SaveTestAnswer
     }
 
     try {
-      const testDoc = await getOwnedTest(userId, data.testId);
+      const testDoc = await testOfAttempt(data.testId);
       const test = testDoc.data()!;
       const questions = test.questions as StoredQuestion[];
       const answered = writtenAnswered(questions, answers);
@@ -442,7 +508,8 @@ export function submitAttempt(userId: string, id: string, input?: SaveTestAnswer
 
       let aiResult: Awaited<ReturnType<typeof aiService.gradeTest>> | null = null;
       if (answered.length > 0) {
-        const notes = await loadNotes(userId, test.noteIds).catch(() => []);
+        // Read as the test's author: a class test's notes may be ones only its author can open.
+        const notes = await loadNotes({ userId: test.userId, email: test.creatorEmail ?? "" }, test.noteIds).catch(() => []);
         aiResult = await aiService.gradeTest(
           notes.map((n) => ({ title: n.title, contentMarkdown: stripForTesting(n.contentMarkdown) })),
           answered.map((q) => ({ ...q, answer: answers[q.id] })),
@@ -535,7 +602,81 @@ export async function creditsToGrade(userId: string, attemptId: string, answers?
   if (data.status === "graded" && !regrade) return 0;
   const test = await testsCollection.doc(data.testId).get();
   const testData = test.data();
-  if (!testData || testData.userId !== userId) return 0;
+  // Your attempt, on your test or a class test: either way the grading is paid from your credits.
+  if (!testData) return 0;
   const given = data.status === "in_progress" && answers ? answers : (data.answers ?? {});
   return gradingCredits(writtenAnswered((testData.questions ?? []) as StoredQuestion[], given).length);
+}
+
+// ---- Class tests ----
+
+/** Shares your test with a class you're in. */
+export function shareTest(userId: string, testId: string, classId: string) {
+  return testsCache.afterWrite(userId, async () => {
+    const doc = await getOwnedTest(userId, testId);
+    if (!(await activeClassIds(userId)).includes(classId)) throw AppError.badRequest("You can only share a test with a class you're in.", "NOT_IN_CLASS");
+    const ids = new Set((doc.data()!.sharedClassIds ?? []) as string[]);
+    ids.add(classId);
+    await doc.ref.update({ sharedClassIds: [...ids], noteKey: noteKeyOf(doc.data()!.noteIds ?? []) });
+    return getTest(userId, testId);
+  });
+}
+
+/** Stops sharing it: members keep the attempts they already made, but can't start new ones. */
+export function unshareTest(userId: string, testId: string, classId: string) {
+  return testsCache.afterWrite(userId, async () => {
+    const doc = await getOwnedTest(userId, testId);
+    await doc.ref.update({ sharedClassIds: ((doc.data()!.sharedClassIds ?? []) as string[]).filter((c) => c !== classId) });
+    return getTest(userId, testId);
+  });
+}
+
+async function authorNames(ids: string[]) {
+  const unique = [...new Set(ids)];
+  const docs = unique.length ? await db.getAll(...unique.map((id) => usersCollection.doc(id))) : [];
+  return new Map(docs.map((d) => [d.id, (d.data()?.name as string | undefined) ?? (d.data()?.email as string | undefined) ?? "Someone"]));
+}
+
+/** The ready tests shared with a class, with how you did on each (only your own results). */
+export async function listClassTests(user: AuthPayload, classId: string) {
+  if (!(await activeClassIds(user.userId)).includes(classId)) throw AppError.notFound("class");
+  const [snap, attemptDocs] = await Promise.all([testsCollection.where("sharedClassIds", "array-contains", classId).get(), listAttemptDocs(user.userId)]);
+  const ready = snap.docs.filter((d) => testState(d.data()).status === "ready");
+  const names = await authorNames(ready.map((d) => d.data().userId));
+  return ready
+    .map((d) => {
+      const mineAttempts = attemptDocs.map((a) => attemptSummary(a.id, a.data())).filter((a) => a.testId === d.id);
+      const graded = mineAttempts.filter((a) => a.status === "graded");
+      return {
+        ...testSummary(d.id, d.data()),
+        mine: d.data().userId === user.userId,
+        authorName: names.get(d.data().userId) ?? "Someone",
+        attemptCount: mineAttempts.length,
+        bestPercent: graded.length ? Math.max(...graded.map((a) => a.percent ?? 0)) : null,
+        openAttemptId: mineAttempts.find((a) => a.status !== "graded")?.id ?? null,
+      };
+    })
+    .sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
+}
+
+/** Class tests (in your classes) on exactly these notes: offered before you write the same test again. */
+export async function classTestsOnNotes(userId: string, noteIds: string[]) {
+  const mine = await activeClassIds(userId);
+  if (!mine.length || !noteIds.length) return [];
+  const snap = await testsCollection.where("noteKey", "==", noteKeyOf(noteIds)).get();
+  const found = snap.docs.filter((d) => testState(d.data()).status === "ready" && ((d.data().sharedClassIds ?? []) as string[]).some((c) => mine.includes(c)));
+  if (!found.length) return [];
+  const names = await authorNames(found.map((d) => d.data().userId));
+  const classIds = [...new Set(found.flatMap((d) => d.data().sharedClassIds as string[]).filter((c) => mine.includes(c)))];
+  const classDocs = await db.getAll(...classIds.map((id) => groupsCollection.doc(id)));
+  const classNames = new Map(classDocs.map((d) => [d.id, (d.data()?.name as string | undefined) ?? "a class"]));
+  return found.map((d) => ({
+    id: d.id,
+    title: d.data().title as string,
+    questionCount: (d.data().questions ?? []).length as number,
+    estimatedMinutes: d.data().estimatedMinutes as number,
+    mine: d.data().userId === userId,
+    authorName: names.get(d.data().userId) ?? "Someone",
+    classes: ((d.data().sharedClassIds ?? []) as string[]).filter((c) => mine.includes(c)).map((c) => classNames.get(c)!),
+  }));
 }

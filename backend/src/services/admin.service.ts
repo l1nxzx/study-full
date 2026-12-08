@@ -17,6 +17,8 @@ export async function listUsers() {
         name: (d.name ?? null) as string | null,
         role: (d.role ?? "user") as "user" | "superadmin",
         disabled: d.disabled === true,
+        canCreateClasses: d.canCreateClasses === true,
+        signedUpThroughClass: (d.signedUpThroughClass ?? null) as string | null,
         referralCodeId: (d.referralCodeId ?? null) as string | null,
         createdAt: (d.createdAt?.toDate?.() ?? null) as Date | null,
       };

@@ -19,6 +19,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
 import { useAiStatus } from "@/hooks/useAiStatus";
 import { useNotes } from "@/hooks/useNotes";
+import { useAllClassNotes, useMyClasses } from "@/hooks/useClassGroups";
 import { useSubjects } from "@/hooks/useSubjects";
 import { rememberWritingTest } from "@/hooks/useTestWritingWatcher";
 import { QuestionMix } from "@/components/tests/QuestionMix";
@@ -47,7 +48,19 @@ export function NewTestPage() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const aiEnabled = useAiStatus();
-  const { data: notes, isLoading: notesLoading } = useNotes();
+  const { data: ownNotes, isLoading: notesLoading } = useNotes();
+  // Your classes' notes can be tested too (chosen by picking the class instead of a subject).
+  const { data: myClasses } = useMyClasses();
+  const activeClasses = (myClasses?.classes ?? []).filter((c) => !c.suspended);
+  const classNoteQueries = useAllClassNotes(activeClasses.map((c) => c.id));
+  const classNotes = activeClasses.flatMap((c, i) =>
+    (classNoteQueries[i]?.data ?? []).filter((n) => !n.mine).map((n) => ({ id: n.id, title: n.title, date: n.date, subjectId: null as string | null, classId: c.id }))
+  );
+  const notes = useMemo(
+    () => [...(ownNotes ?? []).map((n) => ({ id: n.id, title: n.title, date: n.date, subjectId: n.subjectId, classId: null as string | null })), ...classNotes],
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [ownNotes, JSON.stringify(classNotes.map((n) => n.id))]
+  );
   const { data: subjects } = useSubjects();
   // Tests still being written (maybe started before leaving this page), so nobody starts a
   // second one thinking the first was lost.
@@ -82,6 +95,15 @@ export function NewTestPage() {
       set(v);
     };
   const [title, setTitle] = useState("");
+  const [shareWith, setShareWith] = useState<string>("none");
+  // A class test on exactly these notes already exists: offered before writing the same one again.
+  const selectedKey = [...selected].sort().join(",");
+  const { data: matches } = useQuery({
+    queryKey: ["class-matches", selectedKey],
+    queryFn: () => testsApi.classTestsOnNotes(selectedKey.split(",")),
+    enabled: selected.size > 0 && activeClasses.length > 0,
+    staleTime: 30_000,
+  });
 
   const subjectById = new Map((subjects || []).map((s) => [s.id, s]));
   // The subject the chosen notes share, if they share one: its template is offered first.
@@ -101,13 +123,15 @@ export function NewTestPage() {
   };
   const credits = testWritingCredits(baseSettings, Math.max(1, selected.size));
   // Until the student picks a subject, show the subject of the preselected note (if any).
+  const preselected = notes.find((n) => selected.has(n.id));
   const effectiveSubject =
-    subjectFilter === "auto" ? (notes?.find((n) => selected.has(n.id))?.subjectId ?? "all") : subjectFilter;
+    subjectFilter === "auto" ? (preselected?.classId ? `class:${preselected.classId}` : (preselected?.subjectId ?? "all")) : subjectFilter;
 
   const visibleNotes = useMemo(() => {
     const needle = query.trim().toLowerCase();
-    return (notes || [])
-      .filter((n) => effectiveSubject === "all" || n.subjectId === effectiveSubject)
+    const classFilter = effectiveSubject.startsWith("class:") ? effectiveSubject.slice(6) : null;
+    return notes
+      .filter((n) => (classFilter ? n.classId === classFilter : !n.classId && (effectiveSubject === "all" || n.subjectId === effectiveSubject)))
       .filter((n) => !needle || n.title.toLowerCase().includes(needle))
       .sort((a, b) => b.date.localeCompare(a.date));
   }, [notes, effectiveSubject, query]);
@@ -137,6 +161,7 @@ export function NewTestPage() {
       testsApi.createTest({
         noteIds: [...selected],
         ...(title.trim() ? { title: title.trim() } : {}),
+        ...(shareWith !== "none" ? { shareWithClassId: shareWith } : {}),
         settings,
       }),
     onSuccess: (test) => {
@@ -189,6 +214,11 @@ export function NewTestPage() {
                 {subjects?.map((s) => (
                   <SelectItem key={s.id} value={s.id}>
                     {s.name}
+                  </SelectItem>
+                ))}
+                {activeClasses.map((c) => (
+                  <SelectItem key={c.id} value={`class:${c.id}`}>
+                    Class: {c.name}
                   </SelectItem>
                 ))}
               </SelectContent>
@@ -319,6 +349,28 @@ export function NewTestPage() {
           </div>
         </Section>
 
+        {matches && matches.length > 0 && (
+          <div className="rounded-md border border-rule bg-tint/40 px-4 py-3">
+            <p className="text-sm font-medium text-fg">{matches.length === 1 ? "There's already a class test on these notes" : "There are already class tests on these notes"}</p>
+            <p className="mt-0.5 text-[0.8125rem] text-fg-muted">Taking it saves your credits for writing a new one. You can still create your own below.</p>
+            <ul className="mt-2 divide-y divide-rule">
+              {matches.map((m) => (
+                <li key={m.id} className="flex items-center justify-between gap-3 py-2">
+                  <span className="min-w-0">
+                    <span className="block truncate text-[0.875rem] text-fg">{m.title || "Test"}</span>
+                    <span className="block truncate text-meta text-fg-muted">
+                      {m.classes.join(", ")} · {m.mine ? "yours" : `by ${m.authorName}`} · {m.questionCount} questions · {m.estimatedMinutes} min
+                    </span>
+                  </span>
+                  <Button size="sm" variant="outline" asChild>
+                    <Link to={`/tests/${m.id}`}>Take it</Link>
+                  </Button>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+
         <div className="flex flex-col gap-3 border-t border-rule pt-6 sm:flex-row sm:items-center sm:justify-between">
           <div className="min-w-0" aria-live="polite">
             <p className="text-sm text-fg">
@@ -351,6 +403,24 @@ export function NewTestPage() {
               />
             )}
             <InlineError className="mt-2">{create.error ? getErrorMessage(create.error, "Couldn't create the test") : null}</InlineError>
+            {activeClasses.length > 0 && (
+              <div className="mt-3 flex items-center gap-2">
+                <span className="text-[0.8125rem] text-fg-muted">Share with</span>
+                <Select value={shareWith} onValueChange={setShareWith}>
+                  <SelectTrigger className="h-8 w-auto gap-1.5 text-[0.8125rem] sm:h-8" aria-label="Share the test with a class">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="none">Nobody (just me)</SelectItem>
+                    {activeClasses.map((c) => (
+                      <SelectItem key={c.id} value={c.id}>
+                        {c.name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            )}
           </div>
           <Button size="lg" onClick={() => create.mutate()} disabled={selected.size === 0 || aiEnabled === false || create.isPending} className="sm:ml-auto">
             {create.isPending ? "Starting..." : "Create test"}

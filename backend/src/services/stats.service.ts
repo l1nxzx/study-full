@@ -88,6 +88,14 @@ async function loadAll(userId: string) {
     byUser("savedNotes").select("noteId", "title", "token").get(),
   ]);
 
+  // Your tests, then class tests you took (someone else's: `fromClass`, not counted as yours).
+  const testMap = new Map<string, any>(tests.docs.map((d) => [d.id, d.data()]));
+  const takenIds = [...new Set(attempts.docs.map((d) => d.data().testId as string))].filter((id) => id && !testMap.has(id));
+  if (takenIds.length) {
+    const taken = await db.getAll(...takenIds.map((id) => db.collection("tests").doc(id)), { fieldMask: ["title", "subjectId", "noteIds", "questions"] });
+    for (const d of taken) if (d.exists) testMap.set(d.id, { ...d.data(), subjectId: null, fromClass: true });
+  }
+
   // Your notes, then the shared notes in your list (no subject; `sharedToken` is the link to open them by).
   const noteMap = new Map<string, { title: string; subjectId: string | null; sharedToken?: string }>(
     saved.docs.map((d) => [d.data().noteId as string, { title: d.data().title as string, subjectId: null, sharedToken: d.data().token as string }])
@@ -108,7 +116,7 @@ async function loadAll(userId: string) {
     sessions: sessions.docs.map((d) => ({ id: d.id, ...d.data() }) as SessionDoc),
     quizzes: quizzes.docs.map((d) => ({ id: d.id, ...d.data() }) as any),
     attempts: attempts.docs.map((d) => ({ id: d.id, ...d.data() }) as any),
-    tests: new Map(tests.docs.map((d) => [d.id, d.data() as any])),
+    tests: testMap,
     conversations: conversations.docs.map((d) => ({ id: d.id, ...d.data() }) as any),
     notes: noteMap,
     subjects: new Map(subjects.docs.map((d) => [d.id, d.data() as { name: string; color: string | null }])),
@@ -291,7 +299,7 @@ async function overviewData(userId: string, today: string, tzOffsetMinutes: numb
     quizzes: quizStats(data, () => true),
     tests: testStats(data, () => true),
     assistant: assistantStats(data, () => true),
-    counts: { notes: [...data.notes.values()].filter((n) => !n.sharedToken).length, subjects: data.subjects.size, tests: data.tests.size },
+    counts: { notes: [...data.notes.values()].filter((n) => !n.sharedToken).length, subjects: data.subjects.size, tests: [...data.tests.values()].filter((t) => !t.fromClass).length },
   };
 }
 

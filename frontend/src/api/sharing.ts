@@ -1,5 +1,5 @@
 import { apiClient } from "./client";
-import type { Attachment, LinkAccess, LinkVersion, NoteSharing, SavedSharedNote, SharedNote, SharedPerson, SharedWithMeNote } from "@/types";
+import type { ShareRole, Attachment, LinkAccess, LinkVersion, NoteSharing, SavedSharedNote, SharedNote, SharedPerson, SharedWithMeNote } from "@/types";
 
 // The address people open: /s/<token> on this site.
 export function shareUrl(token: string) {
@@ -10,7 +10,7 @@ export function getSharing(noteId: string) {
   return apiClient.get<NoteSharing>(`/notes/${noteId}/sharing`).then((r) => r.data);
 }
 
-export function updateSharing(noteId: string, input: { linkAccess: LinkAccess; linkVersion: LinkVersion; allowCopy: boolean; blocked: string[]; people: Pick<SharedPerson, "email" | "role">[] }) {
+export function updateSharing(noteId: string, input: { linkAccess: LinkAccess; linkVersion: LinkVersion; allowCopy: boolean; blocked: string[]; classes?: { classId: string; role: ShareRole }[]; people: Pick<SharedPerson, "email" | "role">[] }) {
   return apiClient.put<NoteSharing>(`/notes/${noteId}/sharing`, input).then((r) => r.data);
 }
 

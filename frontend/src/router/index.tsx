@@ -26,6 +26,9 @@ const pages = {
   test: () => import("@/pages/TestPage").then((m) => m.TestPage),
   testAttempt: () => import("@/pages/TestAttemptPage").then((m) => m.TestAttemptPage),
   admin: () => import("@/pages/AdminPage").then((m) => m.AdminPage),
+  classes: () => import("@/pages/ClassesPage").then((m) => m.ClassesPage),
+  classPage: () => import("@/pages/ClassPage").then((m) => m.ClassPage),
+  joinClass: () => import("@/pages/JoinClassPage").then((m) => m.JoinClassPage),
   sharedLink: () => import("@/pages/SharedNotePage").then((m) => m.SharedLinkPage),
   shared: () => import("@/pages/SharedNotePage").then((m) => m.SharedNotePage),
 };
@@ -43,6 +46,8 @@ export const router = createBrowserRouter([
   { path: "/register", element: <RegisterPage /> },
   // A shared note's link: open to anyone the owner allowed, with or without an account.
   { path: "/s/:token", lazy: page(pages.sharedLink), hydrateFallbackElement: null },
+  // A class's invite link: open to anyone; joining needs an account (made there if needed).
+  { path: "/join/:code", lazy: page(pages.joinClass), hydrateFallbackElement: null },
   {
     element: <ProtectedRoute />,
     // Only shown for the moment a page chunk is read from the device on a cold launch.
@@ -65,6 +70,8 @@ export const router = createBrowserRouter([
           { path: "class-sessions/:id", lazy: page(pages.classSession) },
           { path: "settings", lazy: page(pages.settings) },
           { path: "admin", lazy: page(pages.admin) },
+          { path: "my-classes", lazy: page(pages.classes) },
+          { path: "my-classes/:id", lazy: page(pages.classPage) },
           { path: "profile", lazy: page(pages.profile) },
           { path: "tests", element: <TestsPage /> },
           { path: "tests/new", lazy: page(pages.newTest) },

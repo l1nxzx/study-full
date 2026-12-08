@@ -15,7 +15,7 @@ interface AuthContextValue {
   connectionError: boolean;
   retry: () => void;
   login: (email: string, password: string) => Promise<void>;
-  register: (email: string, password: string, referralCode: string) => Promise<void>;
+  register: (email: string, password: string, access: { referralCode: string } | { classInvite: string }) => Promise<void>;
   logout: () => void;
 }
 
@@ -62,8 +62,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     queryClient.setQueryData(["auth", "me"], result.user);
   }, [queryClient]);
 
-  const register = useCallback(async (email: string, password: string, referralCode: string) => {
-    const result = await authApi.register(email, password, referralCode);
+  const register = useCallback(async (email: string, password: string, access: { referralCode: string } | { classInvite: string }) => {
+    const result = await authApi.register(email, password, access);
     localStorage.setItem(TOKEN_STORAGE_KEY, result.token);
     setHasToken(true);
     queryClient.setQueryData(["auth", "me"], result.user);
