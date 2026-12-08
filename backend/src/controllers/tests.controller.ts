@@ -11,7 +11,7 @@ export const getOne = asyncHandler(async (req: Request, res: Response) => {
 });
 
 export const create = asyncHandler(async (req: Request, res: Response) => {
-  res.status(201).json(await service.createTest(req.user!.userId, req.body));
+  res.status(201).json(await service.createTest(req.user!, req.body));
 });
 
 export const retry = asyncHandler(async (req: Request, res: Response) => {
@@ -46,4 +46,18 @@ export const regradeAttempt = asyncHandler(async (req: Request, res: Response) =
 export const removeAttempt = asyncHandler(async (req: Request, res: Response) => {
   await service.deleteAttempt(req.user!.userId, String(req.params.id));
   res.status(204).send();
+});
+
+export const share = asyncHandler(async (req: Request, res: Response) => {
+  res.json(await service.shareTest(req.user!.userId, String(req.params.id), req.body.classId));
+});
+
+export const unshare = asyncHandler(async (req: Request, res: Response) => {
+  res.json(await service.unshareTest(req.user!.userId, String(req.params.id), String(req.params.classId)));
+});
+
+// ?noteIds=a,b: class tests on exactly these notes, offered before writing the same test again.
+export const classMatches = asyncHandler(async (req: Request, res: Response) => {
+  const noteIds = String(req.query.noteIds ?? "").split(",").map((s) => s.trim()).filter(Boolean).slice(0, 15);
+  res.json(await service.classTestsOnNotes(req.user!.userId, noteIds));
 });

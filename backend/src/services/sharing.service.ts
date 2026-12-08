@@ -6,6 +6,7 @@ import type { ShareRole, UpdateSharedNoteInput, UpdateSharingInput } from "../mo
 import { getNoteRaw, setNoteSharing, updateNote } from "./notes.service";
 import { addAttachment, listAttachmentsForNote } from "./attachments.service";
 import { keepVersion } from "./noteVersions.service";
+import { activeClassIds } from "./classGroups.service";
 import { invalidateStatsAnswers } from "../utils/statsCache";
 
 // Sharing a note, the way a shared document works: the owner lists people by email, each a viewer
@@ -34,6 +35,7 @@ const notes = db.collection("notes");
 const users = db.collection("users");
 const snapshots = db.collection("noteSnapshots");
 const saved = db.collection("savedNotes");
+const groupsCollection = db.collection("classGroups");
 
 function savedId(userId: string, noteId: string) {
   return `${userId}_${noteId}`;
@@ -48,7 +50,18 @@ interface PublishedMeta {
 }
 
 export type AccessRole = "owner" | ShareRole;
-type Viewer = Pick<AuthPayload, "userId" | "email"> | undefined;
+// `classIds`: the classes the person is in (not suspended), loaded by `withClasses` where access is decided.
+type Viewer = (Pick<AuthPayload, "userId" | "email"> & { classIds?: string[] }) | undefined;
+
+interface SharedClass {
+  classId: string;
+  role: ShareRole;
+}
+
+async function withClasses<T extends Pick<AuthPayload, "userId" | "email"> | undefined>(viewer: T): Promise<T & { classIds?: string[] }> {
+  if (!viewer) return viewer as T & { classIds?: string[] };
+  return { ...viewer, classIds: await activeClassIds(viewer.userId) };
+}
 
 interface SharedPerson {
   email: string;
@@ -64,7 +77,10 @@ function roleFor(note: any, viewer: Viewer): AccessRole | null {
   const email = viewer?.email?.toLowerCase();
   if (email && ((note.blockedEmails ?? []) as string[]).includes(email)) return null;
   const person = email ? (note.sharedWith as SharedPerson[] | undefined)?.find((p) => p.email === email) : undefined;
-  if (person) return person.role;
+  // A class the note is shared with and the person is in; an editor role wins over a viewer one.
+  const classRoles = ((note.sharedClasses ?? []) as SharedClass[]).filter((c) => viewer?.classIds?.includes(c.classId)).map((c) => c.role);
+  if (person?.role === "editor" || classRoles.includes("editor")) return "editor";
+  if (person || classRoles.length) return "viewer";
   if (note.linkAccess === "anyone") return "viewer";
   return null;
 }
@@ -79,7 +95,10 @@ function showsPublished(note: any, role: AccessRole): boolean {
 }
 
 // Only what the owner entered: whether an address has an account is never revealed.
-function sharingView(note: any) {
+async function sharingView(note: any) {
+  const classes = (note.sharedClasses ?? []) as SharedClass[];
+  const classDocs = classes.length ? await db.getAll(...classes.map((c) => groupsCollection.doc(c.classId))) : [];
+  const classNames = new Map(classDocs.filter((d) => d.exists).map((d) => [d.id, d.data()!.name as string]));
   const published = note.published as PublishedMeta | undefined;
   return {
     token: (note.shareToken as string | undefined) ?? null,
@@ -88,6 +107,8 @@ function sharingView(note: any) {
     allowCopy: note.allowCopy !== false,
     blocked: ((note.blockedEmails ?? []) as string[]).slice(),
     people: ((note.sharedWith ?? []) as SharedPerson[]).map(({ email, role }) => ({ email, role })),
+    // Classes it is shared with (everyone in the class, as long as they are in it).
+    classes: classes.filter((c) => classNames.has(c.classId)).map((c) => ({ ...c, name: classNames.get(c.classId)! })),
     published: published
       ? { version: published.version, publishedAt: published.publishedAt, hasChanges: updatedMs(note) > published.sourceUpdatedMs }
       : null,
@@ -136,6 +157,17 @@ export async function updateSharing(owner: AuthPayload, noteId: string, input: U
   const blocked = [...new Set((input.blocked ?? note.blockedEmails ?? []) as string[])].filter((e) => e !== ownerEmail);
   const clash = people.find((p) => blocked.includes(p.email));
   if (clash) throw AppError.badRequest(`${clash.email} is blocked from this note. Unblock them first.`, "EMAIL_BLOCKED");
+  // Classes: only ones the owner is in. Omitted: unchanged.
+  let sharedClasses = (note.sharedClasses ?? []) as SharedClass[];
+  if (input.classes) {
+    const mine = await activeClassIds(owner.userId);
+    const byClass = new Map<string, ShareRole>();
+    for (const c of input.classes) {
+      if (!mine.includes(c.classId)) throw AppError.badRequest("You can only share with a class you're in.", "NOT_IN_CLASS");
+      byClass.set(c.classId, c.role);
+    }
+    sharedClasses = [...byClass].map(([classId, role]) => ({ classId, role }));
+  }
   const linkVersion: LinkVersion = input.linkVersion ?? note.linkVersion ?? "live";
   const fields: Record<string, unknown> = {
     shareToken: note.shareToken ?? newToken(),
@@ -145,6 +177,8 @@ export async function updateSharing(owner: AuthPayload, noteId: string, input: U
     sharedWith: people,
     sharedEmails: people.map((p) => p.email),
     blockedEmails: blocked,
+    sharedClasses,
+    sharedClassIds: sharedClasses.map((c) => c.classId),
   };
   // Shared for the first time: the note as it is now is kept for good, whatever editors do later.
   if (!note.shareToken) await keepVersion(note, "before-sharing");
@@ -194,6 +228,7 @@ function denied(viewer: Viewer): AppError {
 
 // Opening a shared link. Visitors without an account see the note only if the link is open to anyone.
 export async function openSharedNote(token: string, viewer: Viewer) {
+  viewer = await withClasses(viewer);
   const note = await noteByToken(token);
   const role = roleFor(note, viewer);
   if (!role) throw denied(viewer);
@@ -232,6 +267,7 @@ export async function openSharedNote(token: string, viewer: Viewer) {
 }
 
 async function editableByToken(token: string, viewer: AuthPayload) {
+  viewer = await withClasses(viewer);
   const note = await noteByToken(token);
   const role = roleFor(note, viewer);
   if (!role) throw denied(viewer);
@@ -292,6 +328,7 @@ export async function listSharedWithMe(viewer: AuthPayload) {
 
 // Adds a shared note to this account's notes list (only while it can open it).
 export async function saveSharedNote(viewer: AuthPayload, token: string) {
+  viewer = await withClasses(viewer);
   const note = await noteByToken(token);
   const role = roleFor(note, viewer);
   if (!role) throw denied(viewer);
@@ -317,6 +354,7 @@ export async function unsaveSharedNote(viewer: AuthPayload, noteId: string) {
 // what the link allows is returned: the title of a note no longer accessible is the one it had when
 // it was added.
 export async function listSavedSharedNotes(viewer: AuthPayload) {
+  viewer = await withClasses(viewer);
   const refs = (await saved.where("userId", "==", viewer.userId).get()).docs.map((d) => d.data());
   if (refs.length === 0) return [];
   const noteDocs = await db.getAll(...refs.map((r) => notes.doc(r.noteId)));
@@ -342,6 +380,7 @@ export async function listSavedSharedNotes(viewer: AuthPayload) {
 // A note this account may read: its own, one shared with its email, or one open to anyone with the
 // link. Used by the study assistant, so signed-in people a note is shared with can study it too.
 export async function getReadableNote(viewer: AuthPayload, noteId: string) {
+  viewer = await withClasses(viewer);
   const doc = await notes.doc(noteId).get();
   const note = doc.exists ? ({ id: doc.id, ...doc.data() } as any) : null;
   const role = note ? roleFor(note, viewer) : null;
@@ -358,7 +397,7 @@ export async function readableSharedNotes(userId: string, noteIds: string[]) {
   if (noteIds.length === 0) return found;
   const email = (await users.doc(userId).get()).data()?.email as string | undefined;
   if (!email) return found;
-  const viewer = { userId, email };
+  const viewer = await withClasses({ userId, email });
   const docs = await db.getAll(...noteIds.map((id) => notes.doc(id)));
   await Promise.all(
     docs.map(async (doc) => {
@@ -370,4 +409,35 @@ export async function readableSharedNotes(userId: string, noteIds: string[]) {
     })
   );
   return found;
+}
+
+// The notes shared with a class, for its members. Nothing of anyone's own notes beyond these.
+export async function listClassNotes(user: AuthPayload, classId: string) {
+  const viewer = await withClasses(user);
+  if (!viewer.classIds?.includes(classId)) throw AppError.notFound("class");
+  const snapshot = await notes
+    .where("sharedClassIds", "array-contains", classId)
+    .select("userId", "title", "date", "updatedAt", "shareToken", "sharedClasses", "sharedWith", "blockedEmails", "linkAccess", "linkVersion", "published")
+    .get();
+  const docs = snapshot.docs.map((d) => ({ id: d.id, ...d.data() }) as any);
+  const ownerIds = [...new Set(docs.map((n) => n.userId as string))];
+  const ownerDocs = ownerIds.length ? await db.getAll(...ownerIds.map((id) => users.doc(id))) : [];
+  const owners = new Map(ownerDocs.map((d) => [d.id, { name: (d.data()?.name as string | undefined) ?? null, email: (d.data()?.email as string | undefined) ?? null }]));
+  const rows = await Promise.all(
+    docs.map(async (n) => {
+      const role = roleFor(n, viewer);
+      if (!role) return null; // blocked
+      return {
+        id: n.id as string,
+        token: n.shareToken as string,
+        title: showsPublished(n, role) ? (await viewedText({ ...n, contentMarkdown: "" }, role)).title : (n.title as string),
+        date: n.date as string,
+        updatedAt: n.updatedAt?.toDate?.().toISOString() ?? null,
+        role,
+        mine: role === "owner",
+        owner: owners.get(n.userId) ?? { name: null, email: null },
+      };
+    })
+  );
+  return rows.filter((r) => r !== null).sort((a, b) => (b!.updatedAt ?? "").localeCompare(a!.updatedAt ?? ""));
 }

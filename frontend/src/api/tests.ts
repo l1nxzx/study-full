@@ -85,11 +85,42 @@ export interface TestListItem extends TestSummary {
   lastPercent: number | null;
   openAttemptId: string | null;
   lastActivityAt: string;
+  /** Someone else's test, shared with one of your classes, that you took. */
+  fromClass?: boolean;
 }
 
 export interface TestDetail extends TestSummary {
   questions: TestQuestion[];
   attempts: TestAttemptSummary[];
+  /** Your own test (you can share, write again or delete it); otherwise a class test. */
+  mine?: boolean;
+  /** Classes it is shared with. */
+  sharedWith?: { id: string; name: string }[];
+  /** Who wrote it, for a class test. */
+  author?: { name: string | null; email: string | null } | null;
+}
+
+export interface ClassTestMatch {
+  id: string;
+  title: string;
+  questionCount: number;
+  estimatedMinutes: number;
+  mine: boolean;
+  authorName: string;
+  classes: string[];
+}
+
+// Class tests on exactly these notes: offered before writing the same test again.
+export function classTestsOnNotes(noteIds: string[]) {
+  return apiClient.get<ClassTestMatch[]>("/tests/class-matches", { params: { noteIds: noteIds.join(",") } }).then((r) => r.data);
+}
+
+export function shareTest(id: string, classId: string) {
+  return apiClient.post<TestDetail>(`/tests/${id}/share`, { classId }).then((r) => r.data);
+}
+
+export function unshareTest(id: string, classId: string) {
+  return apiClient.delete<TestDetail>(`/tests/${id}/share/${classId}`).then((r) => r.data);
 }
 
 export interface QuestionGrade {
@@ -116,7 +147,7 @@ export function getTest(id: string) {
 }
 
 // Returns at once with status "generating"; the questions are written in the background.
-export function createTest(input: { noteIds: string[]; title?: string; settings: TestSettings }) {
+export function createTest(input: { noteIds: string[]; title?: string; settings: TestSettings; shareWithClassId?: string }) {
   return apiClient.post<TestDetail>("/tests", input).then((r) => r.data);
 }
 

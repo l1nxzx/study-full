@@ -8,8 +8,49 @@ export interface AdminUser {
   name: string | null;
   role: "user" | "superadmin";
   disabled: boolean;
+  /** Allowed to create classes (whose invite links can bring in new accounts). */
+  canCreateClasses: boolean;
   referralCodeId: string | null;
+  /** Signed up through this class's invite link instead of a referral code. */
+  signedUpThroughClass: string | null;
   createdAt: string | null;
+}
+
+export interface AdminClass {
+  id: string;
+  name: string;
+  admin: { id: string; email: string };
+  memberCount: number;
+  maxMembers: number;
+  inviteSignups: number;
+  maxInviteSignups: number;
+  inviteEnabled: boolean;
+  suspended: boolean;
+  suspendedReason: string | null;
+  createdAt: string;
+  week: { signups: number; joins: number; removed: number };
+  /** Anything that looks wrong, in words. */
+  flags: string[];
+}
+
+export type ClassActivityType =
+  | "created" | "joined" | "signed_up" | "left" | "removed" | "renamed" | "invite_reset" | "invite_on" | "invite_off"
+  | "admin_transferred" | "suspended" | "unsuspended" | "deleted";
+
+export interface ClassActivity {
+  id: string;
+  classId: string;
+  className: string;
+  type: ClassActivityType;
+  actorEmail: string | null;
+  targetEmail: string | null;
+  at: string;
+}
+
+export interface AdminClassDetail {
+  id: string;
+  members: { userId: string; email: string; role: "admin" | "member"; joinedAt: string; via: string | null }[];
+  activity: ClassActivity[];
 }
 
 export interface ReferralCode {
@@ -42,3 +83,10 @@ export const createCode = (input: { maxUses: number; expiresAt?: string; note?: 
   apiClient.post<ReferralCode>("/admin/referral-codes", input).then((r) => r.data);
 export const revokeCode = (code: string) => apiClient.post<ReferralCode>(`/admin/referral-codes/${code}/revoke`).then((r) => r.data);
 export const listAudit = () => apiClient.get<AuditEntry[]>("/admin/audit").then((r) => r.data);
+
+export const setCanCreateClasses = (id: string, enabled: boolean) => apiClient.post(`/admin/users/${id}/classes`, { enabled });
+export const listClasses = () => apiClient.get<AdminClass[]>("/admin/classes").then((r) => r.data);
+export const classDetail = (id: string) => apiClient.get<AdminClassDetail>(`/admin/classes/${id}`).then((r) => r.data);
+export const suspendClass = (id: string, suspended: boolean, reason?: string) => apiClient.post(`/admin/classes/${id}/suspend`, { suspended, reason: reason || null });
+export const deleteClass = (id: string) => apiClient.delete(`/admin/classes/${id}`);
+export const listClassActivity = () => apiClient.get<ClassActivity[]>("/admin/class-activity").then((r) => r.data);

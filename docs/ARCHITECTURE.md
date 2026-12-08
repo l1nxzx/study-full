@@ -95,6 +95,15 @@ A figure is a fenced block in the note's Markdown whose language is `figure`: se
 - The assistant: `getReadableNote` replaces the owner-only read in the AI controller, chat creation and quiz creation, so a signed-in viewer can study a shared note. Their chats and quizzes are theirs, with no subject. Written tests still need the user's own notes. On the frontend, `AiActiveNote.shared` hides the test links and keeps shared notes out of study-time attribution.
 - Frontend: `/s/:token` is public (`SharedLinkPage`): signed in, it forwards to `/shared/:token` inside the app; otherwise it shows a read-only page of its own. Sign-in and sign-up take `?next=` (same-site paths only, `lib/nextPath.ts`) to come back.
 
+### Classes
+
+`services/classGroups.service.ts` ("class groups" in code: `classes` already means the weekly timetable). A class is a group of students; one is its admin. There are no teachers and nobody sees anyone else's notes, study time or results.
+
+- **Who can create:** only accounts the superadmin allowed (`users.canCreateClasses`, Admin > Accounts), and superadmins. Up to 3 classes per admin, 10 per person.
+- **Joining:** the admin's invite link (`/join/<code>`, `GET /api/invites/:code` with `optionalAuth`, `POST /api/invites/:code/join`). Signing up through it needs no referral code: `register` takes `classInvite` instead and, in the same transaction as the account and the email claim, checks the class (not suspended, link on, below 35 members, below 45 accounts ever created through it) and adds the member. Joining checks the same in a transaction. Admins can turn the link off, make a new one, remove people and hand over the admin role; members can leave.
+- **Access:** `activeClassIds(userId)` (cached a minute, cleared on any membership change; suspended classes excluded) is the only source of membership. A note's sharing gains `sharedClasses` / `sharedClassIds` (the owner must be in the class); `roleFor` gives class members the class's role, after the blocked check. Tests gain `sharedClassIds` and `noteKey` (sorted note ids); `getReadableTest` lets members take a ready class test; attempts, grading and AI credits are each taker's own. Writing a test may use notes shared with you; grading reads a test's notes as its author. `GET /api/tests/class-matches` finds class tests on exactly the chosen notes, offered on the new test page before writing another.
+- **Oversight:** every class event is logged in `classActivity`. The superadmin's Admin page lists classes with flags (10+ new accounts in 24 h, 3+ link resets or 5+ removals in a day, all sign-ups used, a disabled admin), their members and history, and can suspend (blocks joining, sign-ups and all class access; the reason is shown to members), delete, or act on the admin's account.
+
 ## Firestore model
 
 All collections are top-level. User-owned documents carry `userId`; list queries filter on it.
@@ -104,6 +113,7 @@ All collections are top-level. User-owned documents carry `userId`; list queries
 | `users`                                             | account, `role`, `disabled`, `sessionsValidFrom`, `preferences`                |
 | `emailClaims`, `referralCodes`, `redemptions`       | sign-up gate (not user-owned)                                                  |
 | `adminAudit`                                        | admin action log                                                               |
+| `classGroups`, `classMembers`, `classActivity`      | classes (name, admin, counts, invite code, suspension), memberships (`<classId>_<userId>`), and every class event for the superadmin |
 | `noteVersions`                                      | earlier versions of shared notes (owner `userId`, `noteId`, kind, title, text, who and when) |
 | `savedNotes`                                        | shared notes a person added to their notes list (bookmarks: `userId`, `noteId`, `token`, title when added) |
 | `noteSnapshots`                                     | the published version of a shared note (one per note, id = note id)            |

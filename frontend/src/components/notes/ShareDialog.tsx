@@ -1,5 +1,5 @@
 import { formatDistanceToNow, parseISO } from "date-fns";
-import { Check, ChevronDown, Globe, Link2, Lock } from "lucide-react";
+import { Check, ChevronDown, Globe, Link2, Lock, Users } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { getErrorMessage } from "@/api/client";
 import { shareUrl } from "@/api/sharing";
@@ -12,6 +12,7 @@ import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useAuth } from "@/hooks/useAuth";
+import { useMyClasses } from "@/hooks/useClassGroups";
 import { useBlockPerson, useNoteSharing, usePublishVersion, useUpdateSharing } from "@/hooks/useSharing";
 import { useToast } from "@/hooks/useToast";
 import { cn } from "@/lib/utils";
@@ -64,18 +65,20 @@ export function ShareDialog({ open, onOpenChange, noteId, noteTitle }: { open: b
     linkVersion: "live",
     allowCopy: true,
     blocked: [],
+    classes: [],
     people: [],
     published: null,
   };
   const ownEmail = user?.email.toLowerCase() ?? "";
 
   // Every change sends the whole setting, with the parts not being changed as they are.
-  function save(next: Partial<Pick<NoteSharing, "linkAccess" | "linkVersion" | "allowCopy" | "blocked" | "people">>) {
+  function save(next: Partial<Pick<NoteSharing, "linkAccess" | "linkVersion" | "allowCopy" | "blocked" | "people" | "classes">>) {
     return update.mutateAsync({
       linkAccess: current.linkAccess,
       linkVersion: current.linkVersion,
       allowCopy: current.allowCopy,
       blocked: current.blocked,
+      classes: current.classes,
       people: current.people,
       ...next,
     });
@@ -123,6 +126,20 @@ export function ShareDialog({ open, onOpenChange, noteId, noteTitle }: { open: b
     const people =
       value === "remove" ? current.people.filter((p) => p.email !== email) : current.people.map((p) => (p.email === email ? { ...p, role: value as ShareRole } : p));
     void save({ people }).catch(failed("Couldn't change access"));
+  }
+
+  // Classes you're in that the note isn't shared with yet.
+  const { data: myClasses } = useMyClasses(open);
+  const activeClasses = (myClasses?.classes ?? []).filter((c) => !c.suspended);
+  const unsharedClasses = activeClasses.filter((c) => !current.classes.some((x) => x.classId === c.id));
+  function addClass(classId: string) {
+    const name = activeClasses.find((c) => c.id === classId)?.name ?? "";
+    void save({ classes: [...current.classes, { classId, role: "viewer", name }] }).catch(failed("Couldn't share with the class"));
+  }
+  function changeClassRole(classId: string, value: string) {
+    const classes =
+      value === "remove" ? current.classes.filter((c) => c.classId !== classId) : current.classes.map((c) => (c.classId === classId ? { ...c, role: value as ShareRole } : c));
+    void save({ classes }).catch(failed("Couldn't change the class's access"));
   }
 
   function blockConfirmed() {
@@ -260,7 +277,43 @@ export function ShareDialog({ open, onOpenChange, noteId, noteTitle }: { open: b
                   </Select>
                 </li>
               ))}
+              {current.classes.map((c) => (
+                <li key={c.classId} className="flex items-center gap-3 py-1">
+                  <span aria-hidden className="flex size-7 shrink-0 items-center justify-center rounded-full bg-tint text-fg-muted">
+                    <Users className="size-3.5" />
+                  </span>
+                  <p className="min-w-0 flex-1 truncate text-sm text-fg">
+                    {c.name} <span className="text-fg-faint">(class)</span>
+                  </p>
+                  <Select value={c.role} onValueChange={(v) => changeClassRole(c.classId, v)}>
+                    <SelectTrigger className={inlineSelect} aria-label={`Access for the class ${c.name}`}>
+                      <SelectValue>{ROLE_LABELS[c.role]}</SelectValue>
+                    </SelectTrigger>
+                    <SelectContent align="end" className="w-44">
+                      <SelectItem value="viewer">Viewer</SelectItem>
+                      <SelectItem value="editor">Editor</SelectItem>
+                      <SelectItem value="remove">Stop sharing</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </li>
+              ))}
             </ul>
+          )}
+          {unsharedClasses.length > 0 && !isLoading && (
+            <Select value="" onValueChange={addClass}>
+              <SelectTrigger className={cn(inlineSelect, "-ml-2 mt-1 text-accent [&>svg]:hidden")} aria-label="Share with a class">
+                <span className="flex items-center gap-1.5">
+                  <Users className="size-3.5" /> Share with a class
+                </span>
+              </SelectTrigger>
+              <SelectContent align="start" className="w-60">
+                {unsharedClasses.map((c) => (
+                  <SelectItem key={c.id} value={c.id}>
+                    {c.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           )}
         </section>
 

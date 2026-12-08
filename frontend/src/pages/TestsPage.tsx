@@ -84,6 +84,7 @@ export function TestsPage() {
                       {subject && <SubjectLabel name={subject.name} color={subject.color} />}
                       {subject && <span aria-hidden>·</span>}
                       <span>
+                        {t.fromClass && "Class test · "}
                         {t.status === "ready"
                           ? `${t.questionCount} questions · ${t.totalPoints} points · ~${t.estimatedMinutes} min`
                           : `${t.plannedQuestionCount} questions · ~${t.estimatedMinutes} min`}

@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { format, formatDistanceToNow, parseISO } from "date-fns";
 import { useState } from "react";
+import { Users, X } from "lucide-react";
 import { Link, Navigate, useNavigate, useParams } from "react-router-dom";
 import { getErrorMessage } from "@/api/client";
 import * as testsApi from "@/api/tests";
@@ -13,6 +14,9 @@ import { SubjectLabel } from "@/components/shared/SubjectSwatch";
 import { Button } from "@/components/ui/button";
 import { Skeleton, SkeletonLines } from "@/components/ui/skeleton";
 import { useSubjects } from "@/hooks/useSubjects";
+import { useMyClasses } from "@/hooks/useClassGroups";
+import { useToast } from "@/hooks/useToast";
+import { Select, SelectContent, SelectItem, SelectTrigger } from "@/components/ui/select";
 import { rememberWritingTest } from "@/hooks/useTestWritingWatcher";
 import { describeSettings, formatDuration, formatPoints, testTitle } from "@/lib/testLabels";
 import { cn } from "@/lib/utils";
@@ -90,6 +94,27 @@ export function TestPage() {
   });
   const { data: subjects } = useSubjects();
   const [confirmDelete, setConfirmDelete] = useState(false);
+  // Class tests: someone else's test you can take (not write again, share or delete).
+  const isMine = test?.mine !== false;
+  const { data: myClasses } = useMyClasses(isMine);
+  const shareable = (myClasses?.classes ?? []).filter((c) => !c.suspended && !(test?.sharedWith ?? []).some((x) => x.id === c.id));
+  const { toast } = useToast();
+  const share = useMutation({
+    mutationFn: (classId: string) => testsApi.shareTest(id!, classId),
+    onSuccess: (updated) => {
+      queryClient.setQueryData(["tests", id], updated);
+      void queryClient.invalidateQueries({ queryKey: ["class-groups"] });
+      toast({ title: "Shared with the class", description: "Everyone in it can take the test; each sees only their own results." });
+    },
+    onError: (err) => toast({ title: "Couldn't share the test", description: getErrorMessage(err), variant: "destructive" }),
+  });
+  const unshare = useMutation({
+    mutationFn: (classId: string) => testsApi.unshareTest(id!, classId),
+    onSuccess: (updated) => {
+      queryClient.setQueryData(["tests", id], updated);
+      void queryClient.invalidateQueries({ queryKey: ["class-groups"] });
+    },
+  });
 
   const start = useMutation({
     mutationFn: () => testsApi.startAttempt(id!),
@@ -209,6 +234,15 @@ export function TestPage() {
             <span>
               {test.questionCount} questions · {test.totalPoints} points · about {test.estimatedMinutes} min
             </span>
+            {!isMine && (
+              <>
+                <span aria-hidden>·</span>
+                <span>
+                  Class test by {test.author?.name ?? test.author?.email ?? "a classmate"}
+                  {test.sharedWith?.length ? ` in ${test.sharedWith.map((c) => c.name).join(", ")}` : ""}
+                </span>
+              </>
+            )}
           </span>
         }
         menu={
@@ -217,11 +251,41 @@ export function TestPage() {
               { label: "New test, same settings", onSelect: () => regenerate.mutate(), disabled: regenerate.isPending },
               open && { label: open.status === "in_progress" ? "Continue the open try" : "See grading", onSelect: () => navigate(`/tests/attempts/${open.id}`) },
               cancelOpen.available && { label: "Cancel the open try", onSelect: cancelOpen.ask, destructive: true },
-              { label: "Delete this test", onSelect: () => setConfirmDelete(true), destructive: true },
+              isMine && { label: "Delete this test", onSelect: () => setConfirmDelete(true), destructive: true },
             ]}
           />
         }
       />
+
+      {isMine && (shareable.length > 0 || (test.sharedWith?.length ?? 0) > 0) && (
+        <div className="-mt-4 mb-8 flex flex-wrap items-center gap-x-3 gap-y-2 text-[0.8125rem]">
+          {(test.sharedWith ?? []).map((c) => (
+            <span key={c.id} className="inline-flex items-center gap-1.5 rounded-sm bg-tint px-2 py-1 text-fg-muted">
+              <Users className="size-3.5" /> Shared with {c.name}
+              <button type="button" className="ml-1 text-fg-faint hover:text-fg" onClick={() => unshare.mutate(c.id)} disabled={unshare.isPending} aria-label={`Stop sharing with ${c.name}`} title="Stop sharing (people keep the tries they made)">
+                <X className="size-3.5" />
+              </button>
+            </span>
+          ))}
+          {shareable.length > 0 && (
+            <Select value="" onValueChange={(classId) => share.mutate(classId)}>
+              <SelectTrigger className="h-8 w-auto gap-1.5 border-transparent bg-transparent px-2 text-[0.8125rem] text-accent hover:bg-tint sm:h-8 [&>svg]:hidden" aria-label="Share with a class">
+                <span className="flex items-center gap-1.5">
+                  <Users className="size-3.5" /> Share with a class
+                </span>
+              </SelectTrigger>
+              <SelectContent align="start" className="w-60">
+                {shareable.map((c) => (
+                  <SelectItem key={c.id} value={c.id}>
+                    {c.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          )}
+          <span className="text-meta text-fg-faint">Everyone in the class can take it; each sees only their own results.</span>
+        </div>
+      )}
 
       <div className="grid grid-cols-1 gap-x-14 gap-y-12 @4xl:grid-cols-[minmax(0,1fr)_17rem]">
         <div className="min-w-0 space-y-12">

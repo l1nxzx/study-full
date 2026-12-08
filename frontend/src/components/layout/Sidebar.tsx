@@ -1,4 +1,4 @@
-import { ChartNoAxesColumn, ChevronDown, MessagesSquare, Pin, Plus, Search, Settings } from "lucide-react";
+import { ChartNoAxesColumn, ChevronDown, MessagesSquare, Pin, Plus, Search, Settings, Users } from "lucide-react";
 import { useState } from "react";
 import { NavLink, useLocation, useNavigate } from "react-router-dom";
 import { BackButton } from "@/components/layout/BackButton";
@@ -13,6 +13,8 @@ import { useSubjects } from "@/hooks/useSubjects";
 import { mainNavItems } from "@/lib/nav";
 import { modKey } from "@/lib/platform";
 import { sectionReturnPath } from "@/lib/sectionMemory";
+import { useMyClasses } from "@/hooks/useClassGroups";
+import { useAuth } from "@/hooks/useAuth";
 import { cn } from "@/lib/utils";
 import type { Subject } from "@/types";
 
@@ -29,6 +31,10 @@ const navIconClasses = (active: boolean) =>
 export function NavigationList({ onNavigate }: { onNavigate?: (to: string) => void }) {
   const { data: subjects } = useSubjects();
   const navigate = useNavigate();
+  // Classes are shown to people in one, or allowed to create one; nobody else sees the section.
+  const { user } = useAuth();
+  const { data: classes } = useMyClasses(Boolean(user));
+  const showClasses = Boolean(user?.canCreateClasses || (classes?.classes.length ?? 0) > 0);
 
   return (
     <>
@@ -56,6 +62,16 @@ export function NavigationList({ onNavigate }: { onNavigate?: (to: string) => vo
             )}
           </NavLink>
         ))}
+        {showClasses && (
+          <NavLink to="/my-classes" onClick={() => onNavigate?.("/my-classes")} className={({ isActive }) => navRowClasses(isActive)}>
+            {({ isActive }) => (
+              <>
+                <Users className={navIconClasses(isActive)} strokeWidth={1.75} />
+                Classes
+              </>
+            )}
+          </NavLink>
+        )}
       </nav>
 
       <div className="mt-7">

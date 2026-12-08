@@ -20,6 +20,8 @@ export interface User {
   name: string | null;
   /** Only "superadmin" can open the admin panel (the server checks it on every request too). */
   role?: "user" | "superadmin";
+  /** The superadmin allowed this account to create classes. */
+  canCreateClasses?: boolean;
   preferences?: Preferences;
 }
 
@@ -184,6 +186,8 @@ export interface NoteSharing {
   allowCopy: boolean;
   /** People who may never open the note (not even with an open link) and can't be added. */
   blocked: string[];
+  /** Classes it is shared with: everyone in the class, while they are in it. */
+  classes: { classId: string; role: ShareRole; name: string }[];
   people: SharedPerson[];
   /** The last published version (counted from 1); null until the note is first published. */
   published: { version: number; publishedAt: string; hasChanges: boolean } | null;
@@ -278,4 +282,55 @@ export interface NoteVersionSummary {
 
 export interface NoteVersion extends Omit<NoteVersionSummary, "length"> {
   contentMarkdown: string;
+}
+
+// Classes (backend services/classGroups.service.ts; "class groups" in the code).
+export type ClassRole = "admin" | "member";
+
+export interface ClassSummary {
+  id: string;
+  name: string;
+  role: ClassRole;
+  memberCount: number;
+  maxMembers: number;
+  suspended: boolean;
+}
+
+export interface ClassMember {
+  userId: string;
+  email: string;
+  name: string | null;
+  role: ClassRole;
+  joinedAt: string;
+}
+
+export interface ClassDetail extends ClassSummary {
+  adminId: string;
+  suspendedReason: string | null;
+  members: ClassMember[];
+  /** Only for the class admin. */
+  invite: { code: string; enabled: boolean; signupsLeft: number } | null;
+}
+
+export interface ClassNote {
+  id: string;
+  token: string;
+  title: string;
+  date: string;
+  updatedAt: string | null;
+  role: "owner" | ShareRole;
+  mine: boolean;
+  owner: { name: string | null; email: string | null };
+}
+
+export interface InvitePreview {
+  classId: string;
+  className: string;
+  adminName: string | null;
+  memberCount: number;
+  maxMembers: number;
+  /** Why it can't be used now, if it can't. */
+  unavailable: "off" | "full" | null;
+  canSignUp: boolean;
+  alreadyMember: boolean;
 }

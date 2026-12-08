@@ -19,6 +19,8 @@ import testAttemptsRoutes from "./testAttempts.routes";
 import activityRoutes from "./activity.routes";
 import statsRoutes from "./stats.routes";
 import sharedRoutes from "./shared.routes";
+import classGroupsRoutes from "./classGroups.routes";
+import invitesRoutes from "./invites.routes";
 
 const router = Router();
 
@@ -26,6 +28,8 @@ router.use("/auth", authRoutes);
 
 // Shared notes: open to visitors without an account where the owner allowed it (see the routes).
 router.use("/shared", sharedRoutes);
+// A class invite link: open to visitors (see the routes).
+router.use("/invites", invitesRoutes);
 
 // Everything below requires a valid session.
 router.use("/subjects", requireAuth, subjectsRoutes);
@@ -44,6 +48,7 @@ router.use("/tests", requireAuth, testsRoutes);
 router.use("/test-attempts", requireAuth, testAttemptsRoutes);
 router.use("/activity", requireAuth, activityRoutes);
 router.use("/stats", requireAuth, statsRoutes);
+router.use("/class-groups", requireAuth, classGroupsRoutes);
 router.use("/admin", requireAuth, adminRoutes);
 
 export default router;

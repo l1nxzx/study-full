@@ -10,8 +10,9 @@ export function login(email: string, password: string) {
   return apiClient.post<AuthResponse>("/auth/login", { email, password }).then((r) => r.data);
 }
 
-export function register(email: string, password: string, referralCode: string) {
-  return apiClient.post<AuthResponse>("/auth/register", { email, password, referralCode }).then((r) => r.data);
+// Signing up needs a referral code, or a class's invite code (the account then joins that class).
+export function register(email: string, password: string, access: { referralCode: string } | { classInvite: string }) {
+  return apiClient.post<AuthResponse>("/auth/register", { email, password, ...access }).then((r) => r.data);
 }
 
 export function getMe() {
