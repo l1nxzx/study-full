@@ -25,6 +25,8 @@ export const changePasswordSchema = z.object({
 // client can patch just the one it changed.
 export const preferencesSchema = z
   .object({
+    // Interface language; unset means the device decides (country, then browser).
+    language: z.enum(["en", "sk"]).optional(),
     readingFont: z.enum(["literata", "instrument", "system-serif", "system-sans"]).optional(),
     uiFont: z.enum(["instrument", "system"]).optional(),
     notebookPaper: z.enum(["light", "dark"]).optional(),

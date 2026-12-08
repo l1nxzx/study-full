@@ -1,6 +1,6 @@
 import { SubjectSwatch } from "@/components/shared/SubjectSwatch";
 import { formatTimeRange } from "@/lib/date";
-import { WEEKDAY_LABELS } from "@/lib/nav";
+import { weekdayLabel } from "@/lib/nav";
 import { cn } from "@/lib/utils";
 import type { ClassEntity, Subject } from "@/types";
 
@@ -21,7 +21,7 @@ export function ClassCard({ classItem, subject, onClick, showWeekday, className 
       className={cn("flex w-full items-baseline gap-3 py-2.5 text-left text-sm", onClick && "transition-colors hover:text-accent", className)}
     >
       {showWeekday ? (
-        <span className="w-9 shrink-0 font-medium text-fg">{WEEKDAY_LABELS[classItem.weekday]}</span>
+        <span className="w-9 shrink-0 font-medium text-fg">{weekdayLabel(classItem.weekday)}</span>
       ) : (
         <SubjectSwatch color={subject?.color} />
       )}

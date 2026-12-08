@@ -9,7 +9,7 @@ import { InlineError } from "@/components/shared/EmptyState";
 import { useClasses } from "@/hooks/useClasses";
 import { useScheduleEvents } from "@/hooks/useScheduleEvents";
 import { useSubjects } from "@/hooks/useSubjects";
-import { WEEKDAY_LABELS_FULL } from "@/lib/nav";
+import { weekdayLabelFull } from "@/lib/nav";
 import { firstUnusedColor } from "@/lib/scheduleColors";
 import type { ScheduleEvent, Weekday } from "@/types";
 
@@ -163,7 +163,7 @@ export function CreateFromTimetableDialog({ open, onOpenChange }: { open: boolea
                 <li key={p.key}>
                   <label className="flex cursor-pointer items-baseline gap-3 px-3 py-2.5 text-sm">
                     <input type="checkbox" checked={selected.has(p.key)} onChange={() => toggle(p.key)} className="self-center" />
-                    <span className="w-24 shrink-0 text-fg-muted">{WEEKDAY_LABELS_FULL[p.weekday]}</span>
+                    <span className="w-24 shrink-0 text-fg-muted">{weekdayLabelFull(p.weekday)}</span>
                     <span className="tabular shrink-0 text-fg-muted">
                       {p.startTime}–{p.endTime}
                     </span>

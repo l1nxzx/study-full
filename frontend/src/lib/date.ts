@@ -1,4 +1,16 @@
 import { addDays, format, formatDistanceToNow, parseISO } from "date-fns";
+import { dateLocale, getLocale, tr } from "@/i18n";
+
+// Dates and times follow the interface language: "December 8, 2026" and "2:05 PM" in English,
+// "8. decembra 2026" and "14:05" in Slovak. Patterns differ per language, not just the words.
+function fmt(date: Date, en: string, sk: string): string {
+  return format(date, getLocale() === "sk" ? sk : en, { locale: dateLocale() });
+}
+
+/** Slovak writes weekdays and months in lower case; a heading starts with a capital. */
+export function capitalize(text: string): string {
+  return text.charAt(0).toLocaleUpperCase() + text.slice(1);
+}
 
 export function todayISO(): string {
   return format(new Date(), "yyyy-MM-dd");
@@ -9,19 +21,20 @@ export function todayWeekday(): number {
 }
 
 export function formatDateLong(dateStr: string): string {
-  return format(parseISO(dateStr), "MMMM d, yyyy");
+  return fmt(parseISO(dateStr), "MMMM d, yyyy", "d. MMMM yyyy");
 }
 
 export function formatDateShort(dateStr: string): string {
-  return format(parseISO(dateStr), "MMM d");
+  return fmt(parseISO(dateStr), "MMM d", "d. M.");
 }
 
 export function formatWeekdayAbbrev(dateStr: string): string {
-  return format(parseISO(dateStr), "EEE").toUpperCase();
+  return fmt(parseISO(dateStr), "EEE", "EEEEEE").toUpperCase();
 }
 
 export function formatTime(time: string): string {
   const [h, m] = time.split(":").map(Number);
+  if (getLocale() === "sk") return `${h}:${String(m).padStart(2, "0")}`;
   const period = h >= 12 ? "PM" : "AM";
   const hour12 = h % 12 === 0 ? 12 : h % 12;
   return `${hour12}:${String(m).padStart(2, "0")} ${period}`;
@@ -51,7 +64,7 @@ export function mondayOfWeek(dateStr: string): string {
 }
 
 export function formatDateWithWeekday(dateStr: string): string {
-  return format(parseISO(dateStr), "EEEE, MMMM d");
+  return capitalize(fmt(parseISO(dateStr), "EEEE, MMMM d", "EEEE d. MMMM"));
 }
 
 // "TODAY" / "TOMORROW" / "YESTERDAY" relative to the real current date, else the plain
@@ -59,27 +72,29 @@ export function formatDateWithWeekday(dateStr: string): string {
 // looking at today or paging through other days.
 export function describeDayRelativeToToday(dateStr: string): string {
   const today = todayISO();
-  if (dateStr === today) return "TODAY";
-  if (dateStr === addDaysISO(today, 1)) return "TOMORROW";
-  if (dateStr === addDaysISO(today, -1)) return "YESTERDAY";
-  return format(parseISO(dateStr), "EEEE").toUpperCase();
+  const t = tr().common;
+  if (dateStr === today) return t.today.toLocaleUpperCase();
+  if (dateStr === addDaysISO(today, 1)) return t.tomorrow.toLocaleUpperCase();
+  if (dateStr === addDaysISO(today, -1)) return t.yesterday.toLocaleUpperCase();
+  return fmt(parseISO(dateStr), "EEEE", "EEEE").toLocaleUpperCase();
 }
 
 // "Today" / "Tomorrow" / "Yesterday", else the weekday - sentence case, for headings.
 export function relativeDayLabel(dateStr: string): string {
   const today = todayISO();
-  if (dateStr === today) return "Today";
-  if (dateStr === addDaysISO(today, 1)) return "Tomorrow";
-  if (dateStr === addDaysISO(today, -1)) return "Yesterday";
-  return format(parseISO(dateStr), "EEEE");
+  const t = tr().common;
+  if (dateStr === today) return t.today;
+  if (dateStr === addDaysISO(today, 1)) return t.tomorrow;
+  if (dateStr === addDaysISO(today, -1)) return t.yesterday;
+  return capitalize(fmt(parseISO(dateStr), "EEEE", "EEEE"));
 }
 
 export function formatMonthDay(dateStr: string): string {
-  return format(parseISO(dateStr), "MMMM d");
+  return fmt(parseISO(dateStr), "MMMM d", "d. MMMM");
 }
 
 export function relativeSyncTime(isoTimestamp: string): string {
-  return formatDistanceToNow(parseISO(isoTimestamp), { addSuffix: true });
+  return formatDistanceToNow(parseISO(isoTimestamp), { addSuffix: true, locale: dateLocale() });
 }
 
 export function relativeCountdown(time: string): string {
@@ -87,16 +102,15 @@ export function relativeCountdown(time: string): string {
   const nowMinutes = now.getHours() * 60 + now.getMinutes();
   const diff = minutesSinceMidnight(time) - nowMinutes;
 
-  if (diff <= 0) return "In progress";
-  if (diff < 60) return `In ${diff} min`;
-  const hours = Math.floor(diff / 60);
-  const mins = diff % 60;
-  return mins === 0 ? `In ${hours}h` : `In ${hours}h ${mins}m`;
+  const t = tr().common;
+  if (diff <= 0) return t.inProgress;
+  if (diff < 60) return t.inMinutes(diff);
+  return t.inHours(Math.floor(diff / 60), diff % 60);
 }
 
 // "Fri, Oct 30" - used wherever a due date sits in a list column.
 export function formatDayShort(dateStr: string): string {
-  return format(parseISO(dateStr), "EEE, MMM d");
+  return fmt(parseISO(dateStr), "EEE, MMM d", "EEEEEE d. M.");
 }
 
 // "8:00-8:45 AM", or "11:50 AM-12:35 PM" when the range crosses noon - compact enough for a
@@ -104,6 +118,7 @@ export function formatDayShort(dateStr: string): string {
 export function formatTimeRange(start: string, end: string): string {
   const s = formatTime(start);
   const e = formatTime(end);
+  if (getLocale() === "sk") return `${s}–${e}`;
   const sPeriod = s.slice(-2);
   const ePeriod = e.slice(-2);
   return sPeriod === ePeriod ? `${s.slice(0, -3)}–${e}` : `${s}–${e}`;

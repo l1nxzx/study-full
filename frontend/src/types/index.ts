@@ -1,8 +1,11 @@
 import type { ServerTime } from "@/lib/date";
+import type { Locale } from "@/i18n";
 export type ReadingFont = "literata" | "instrument" | "system-serif" | "system-sans";
 export type UiFont = "instrument" | "system";
 
 export interface Preferences {
+  /** Interface language; unset means the device decides (country, then browser). */
+  language?: Locale;
   readingFont?: ReadingFont;
   uiFont?: UiFont;
   notebookPaper?: "light" | "dark";

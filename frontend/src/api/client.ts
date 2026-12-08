@@ -1,4 +1,5 @@
 import axios from "axios";
+import { getLocale } from "@/i18n";
 import type { ApiError } from "@/types";
 
 export const TOKEN_STORAGE_KEY = "study.token";
@@ -25,6 +26,8 @@ apiClient.interceptors.request.use((config) => {
   if (token) {
     config.headers.Authorization = `Bearer ${token}`;
   }
+  // The server answers its messages (errors) in the interface's language.
+  config.headers["Accept-Language"] = getLocale();
   return config;
 });
 

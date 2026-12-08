@@ -8,7 +8,7 @@ import { InlineError } from "@/components/shared/EmptyState";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useCreateClass, useDeleteClass, useUpdateClass } from "@/hooks/useClasses";
 import { useSubjects } from "@/hooks/useSubjects";
-import { WEEKDAY_LABELS_FULL } from "@/lib/nav";
+import { weekdayLabelFull } from "@/lib/nav";
 import type { ClassEntity, Weekday } from "@/types";
 
 const WEEKDAY_OPTIONS: Weekday[] = [1, 2, 3, 4, 5, 0, 6];
@@ -109,7 +109,7 @@ export function ClassFormDialog({ open, onOpenChange, editingClass, defaultSubje
               <SelectContent>
                 {WEEKDAY_OPTIONS.map((day) => (
                   <SelectItem key={day} value={String(day)}>
-                    {WEEKDAY_LABELS_FULL[day]}
+                    {weekdayLabelFull(day)}
                   </SelectItem>
                 ))}
               </SelectContent>

@@ -6,7 +6,7 @@ import { SettingsSection } from "@/components/settings/SettingsSection";
 import { Button } from "@/components/ui/button";
 import { useClasses } from "@/hooks/useClasses";
 import { useSubjects } from "@/hooks/useSubjects";
-import { WEEKDAY_LABELS } from "@/lib/nav";
+import { weekdayLabel } from "@/lib/nav";
 import type { ClassEntity } from "@/types";
 
 // Monday first, as the timetable is read.
@@ -76,7 +76,7 @@ export function RegularClassesCard() {
                     className="flex w-full items-baseline gap-3 px-3 py-2.5 text-left text-sm transition-colors hover:bg-tint"
                   >
                     <span className="w-10 shrink-0 text-fg-muted">
-                      {WEEKDAY_LABELS[c.weekday]}
+                      {weekdayLabel(c.weekday)}
                     </span>
                     <span className="tabular shrink-0 text-fg-muted">
                       {c.startTime}–{c.endTime}

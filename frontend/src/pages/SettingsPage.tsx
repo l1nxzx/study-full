@@ -20,6 +20,7 @@ import { useUpdateProfile } from "@/hooks/useUpdateProfile";
 import { READING_FONTS, UI_FONTS } from "@/lib/preferences";
 import { cn } from "@/lib/utils";
 import type { ReadingFont, UiFont } from "@/types";
+import { LOCALES, setLocale, useLocale, useT, type Locale } from "@/i18n";
 
 function ProfileNameForm({ initialName }: { initialName: string | null }) {
   const [name, setName] = useState(initialName ?? "");
@@ -99,6 +100,25 @@ function FontSettings() {
           />
         </div>
       </div>
+    </SettingsSection>
+  );
+}
+
+function LanguageSettings() {
+  const { updatePreferences } = usePreferences();
+  const locale = useLocale();
+  const t = useT();
+  return (
+    <SettingsSection title={t.common.language} description={t.common.languageDescription}>
+      <Segmented
+        label={t.common.language}
+        value={locale}
+        onChange={(v) => {
+          setLocale(v as Locale, { remember: true });
+          updatePreferences({ language: v as Locale });
+        }}
+        options={LOCALES.map((l) => ({ value: l, label: t.common.languageNames[l] }))}
+      />
     </SettingsSection>
   );
 }
@@ -191,6 +211,8 @@ export function SettingsPage() {
           )}
         </div>
       </SettingsSection>
+
+      <LanguageSettings />
 
       <FontSettings />
 

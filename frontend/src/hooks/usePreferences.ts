@@ -3,6 +3,7 @@ import * as authApi from "@/api/auth";
 import { getErrorMessage } from "@/api/client";
 import { useAuth } from "@/hooks/useAuth";
 import { useToast } from "@/hooks/useToast";
+import { setLocale } from "@/i18n";
 import { applyPreferences, cachePreferences, readCachedPreferences } from "@/lib/preferences";
 import type { Preferences, User } from "@/types";
 
@@ -22,6 +23,7 @@ export function usePreferences() {
       if (previous) queryClient.setQueryData<User>(["auth", "me"], { ...previous, preferences: next });
       applyPreferences(next);
       cachePreferences(next);
+      if (patch.language) setLocale(patch.language, { remember: true });
       return { previous };
     },
     onError: (err, _patch, context) => {
