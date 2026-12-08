@@ -1,5 +1,6 @@
 import { inUserQueue, nextStamp } from "../utils/userQueue";
 import { cachedStatsAnswer } from "../utils/statsCache";
+import { readableSharedNotes } from "./sharing.service";
 import { db } from "../config/firebase";
 import type { QuizQuestion } from "../models/ai.model";
 import type { QuizAnswer } from "../models/quizAttempt.model";
@@ -92,6 +93,12 @@ async function loadAll(userId: string) {
     saved.docs.map((d) => [d.data().noteId as string, { title: d.data().title as string, subjectId: null, sharedToken: d.data().token as string }])
   );
   for (const d of notes.docs) noteMap.set(d.id, d.data() as { title: string; subjectId: string });
+  // Other shared notes studied but not added to the list: named while they can still be opened.
+  const studied = new Set<string>();
+  for (const d of days.docs) for (const id of Object.keys(d.data().byNote ?? {})) studied.add(id);
+  const unknown = [...studied].filter((id) => !noteMap.has(id)).slice(0, 100);
+  const shared = await readableSharedNotes(userId, unknown).catch(() => new Map<string, { title: string; sharedToken: string }>());
+  for (const [id, n] of shared) noteMap.set(id, { title: n.title, subjectId: null, sharedToken: n.sharedToken });
 
   return {
     days: days.docs.map((d) => {
