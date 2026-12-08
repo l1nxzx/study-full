@@ -130,7 +130,7 @@ All collections are top-level. User-owned documents carry `userId`; list queries
 
 | Dir                     | Role                                                                                                                                                       |
 | ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `main.tsx`, `App.tsx`   | Providers (query client with persistence, auth, toast, theme) and the router                                                                               |
+| `main.tsx`, `App.tsx`   | Providers (query client with persistence, auth, toast, theme) and the router; the starting language is set before the first render, and a change of language remounts the pages |
 | `router/`               | `createBrowserRouter`. Overview, Schedule, Notes, Tasks and Tests load with the app; all other pages are lazy chunks, preloaded when idle. `ProtectedRoute` guards the app |
 | `pages/`                | One component per route (see `docs/FEATURES.md`)                                                                                                           |
 | `components/ui`         | Primitives on Radix + `class-variance-authority`                                                                                                           |
@@ -138,7 +138,8 @@ All collections are top-level. User-owned documents carry `userId`; list queries
 | `components/shared`     | `EmptyState`, `ConfirmDialog`, `SubjectSwatch`, `PressMenu`, `MoreMenu`, `StartupScreen`                                                                   |
 | `components/notes`      | Editors (Tiptap rich editor and Markdown), renderer, AI review banner, attachments, `figure/` (drawings and pictures)                                      |
 | `components/tasks`, `components/stats` | Task rows, form and calendar; charts and statistics                                                                                         |
-| `api/`                  | One axios module per backend area, all through `api/client.ts` (adds the Bearer token, signs out on 401 or `ACCOUNT_DISABLED`)                             |
+| `i18n/`                 | Interface languages: `en/` (source) and `sk/` dictionaries per namespace, `useT()`/`tr()`, `dateLocale()`, `detect.ts` (starting language from the account, the device, the country via Netlify's `/_geo`, or the browser). See `docs/I18N.md` |
+| `api/`                  | One axios module per backend area, all through `api/client.ts` (adds the Bearer token and `Accept-Language`, signs out on 401 or `ACCOUNT_DISABLED`)        |
 | `hooks/`                | TanStack Query hooks per resource, plus contexts (`useAuth`, `useToast`, `useShell`, `useAiPanel`)                                                         |
 | `lib/`                  | Pure helpers: `nav.ts` (the one list of top-level sections), `sectionMemory.ts` (tapping Notes within 15 minutes of leaving a note opens that note again), `studyLedger.ts`, `statsOverlay.ts`, `richEditor/` (Tiptap schema and Markdown conversion), `remark*` plugins, `preferences.ts`, `themeColor.ts`, `closeOnBack.ts` |
 
