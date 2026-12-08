@@ -6,6 +6,7 @@ import { ToastProvider } from "@/hooks/useToast";
 import { clearPersistedCache, persistOptions, queryClient } from "@/lib/queryClient";
 import { recordNavigation, startNavigation } from "@/lib/navHistory";
 import { restoreScroll, setScrollPage } from "@/lib/scrollMemory";
+import { trackSectionLocation } from "@/lib/sectionMemory";
 import { router } from "@/router";
 
 // No token means signed out (or the session expired): drop any saved data before it can be restored.
@@ -21,8 +22,10 @@ const startIndex = (window.history.state as { idx?: number } | null)?.idx ?? 0;
 startNavigation(router.state.location, startIndex);
 setScrollPage(router.state.location.key);
 if (startIndex > 0) restoreScroll(router.state.location.key);
+trackSectionLocation(router.state.location.pathname);
 router.subscribe((state) => {
   syncCopyScope(state.location.pathname);
+  trackSectionLocation(state.location.pathname);
   recordNavigation(state.location, state.historyAction);
   setScrollPage(state.location.key);
   if (state.historyAction === "POP") restoreScroll(state.location.key);

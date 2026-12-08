@@ -70,3 +70,9 @@ export const restoreVersion = asyncHandler(async (req: Request, res: Response) =
     })
   );
 });
+
+export const undoChanges = asyncHandler(async (req: Request, res: Response) => {
+  res.json(
+    await notesService.undoChanges(req.user!.userId, String(req.params.id), req.body, { userId: req.user!.userId, email: req.user!.email })
+  );
+});

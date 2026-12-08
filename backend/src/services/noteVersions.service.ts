@@ -7,8 +7,8 @@ import { AppError } from "../utils/AppError";
 //  - "edit": the note as it was before someone started a new editing session (a different person
 //    than the last one, or the same person after a 30-minute pause), so each person's changes
 //    are one step in the history, not one per live save.
-//  - "before-restore": the note as it was before the owner restored an older version, so a
-//    restore can be undone too.
+//  - "before-restore" / "before-undo": the note as it was before the owner restored an older
+//    version or undid one person's changes, so that can be undone too.
 // The newest MAX_KEPT versions are kept besides the "before-sharing" one.
 //
 // Documents: noteVersions/<auto id> { userId (owner), noteId, kind, title, contentMarkdown,
@@ -19,7 +19,7 @@ const versions = db.collection("noteVersions");
 const SESSION_GAP_MS = 30 * 60_000;
 const MAX_KEPT = 40;
 
-export type VersionKind = "before-sharing" | "edit" | "before-restore";
+export type VersionKind = "before-sharing" | "edit" | "before-restore" | "before-undo";
 export interface Editor {
   userId: string;
   email: string | null;

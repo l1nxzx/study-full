@@ -268,7 +268,7 @@ export interface AiUsage {
 export interface NoteVersionSummary {
   id: string;
   /** "before-sharing": as it was when first shared (kept for good); "edit": before someone's editing session; "before-restore": before a restore. */
-  kind: "before-sharing" | "edit" | "before-restore";
+  kind: "before-sharing" | "edit" | "before-restore" | "before-undo";
   title: string;
   /** Who made this version's text; null: the owner, before edits were tracked. */
   editedBy: { userId: string; email: string | null } | null;

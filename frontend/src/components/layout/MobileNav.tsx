@@ -3,10 +3,11 @@ import { BackButton } from "./BackButton";
 import { useCloseOnBack } from "@/lib/closeOnBack";
 import { Menu, MessagesSquare, Search, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { NavLink, useLocation } from "react-router-dom";
+import { NavLink, useLocation, useNavigate } from "react-router-dom";
 import { useAiPanel } from "@/hooks/useAiPanel";
 import { useShell } from "@/hooks/useShell";
 import { mainNavItems } from "@/lib/nav";
+import { sectionReturnPath } from "@/lib/sectionMemory";
 import { cn } from "@/lib/utils";
 import { AccountRows, Brand, NavigationList } from "./Sidebar";
 
@@ -94,6 +95,7 @@ export function MobileHeader() {
 }
 
 export function BottomNav() {
+  const navigate = useNavigate();
   return (
     <nav
       aria-label="Sections"
@@ -103,6 +105,14 @@ export function BottomNav() {
         <NavLink
           key={item.to}
           to={item.to}
+          onClick={(e) => {
+            // Back to the note you had open, if you left Notes only a little while ago (lib/sectionMemory.ts).
+            const back = sectionReturnPath(item.to);
+            if (back) {
+              e.preventDefault();
+              navigate(back);
+            }
+          }}
           className={({ isActive }) =>
             cn(
               "flex h-14 flex-1 flex-col items-center justify-center gap-1 text-[0.6875rem] font-medium transition-[color,opacity] active:opacity-60",

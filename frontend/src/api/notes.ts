@@ -65,3 +65,9 @@ export function getVersion(noteId: string, versionId: string) {
 export function restoreVersion(noteId: string, versionId: string) {
   return apiClient.post<NoteDetail>(`/notes/${noteId}/versions/${versionId}/restore`).then((r) => r.data);
 }
+
+// Puts the note's text without one person's changes in place (worked out by lib/textDiff.ts);
+// the text as it was is kept as a version.
+export function undoChanges(noteId: string, text: { title: string; contentMarkdown: string }) {
+  return apiClient.post<NoteDetail>(`/notes/${noteId}/undo-changes`, text).then((r) => r.data);
+}

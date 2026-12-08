@@ -3,7 +3,7 @@ import * as controller from "../controllers/notes.controller";
 import * as sharing from "../controllers/sharing.controller";
 import { blockPersonSchema, updateSharingSchema } from "../models/sharing.model";
 import { validateBody } from "../middleware/validate";
-import { createNoteSchema, updateNoteSchema } from "../models/note.model";
+import { createNoteSchema, replaceNoteTextSchema, updateNoteSchema } from "../models/note.model";
 import { upload } from "../middleware/upload";
 
 const router = Router();
@@ -16,6 +16,7 @@ router.delete("/:id", controller.remove);
 router.get("/:id/versions", controller.versions);
 router.get("/:id/versions/:versionId", controller.version);
 router.post("/:id/versions/:versionId/restore", controller.restoreVersion);
+router.post("/:id/undo-changes", validateBody(replaceNoteTextSchema), controller.undoChanges);
 router.get("/:id/sharing", sharing.getSharing);
 router.put("/:id/sharing", validateBody(updateSharingSchema), sharing.updateSharing);
 router.post("/:id/sharing/publish", sharing.publish);

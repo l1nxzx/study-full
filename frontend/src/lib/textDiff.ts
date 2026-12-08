@@ -160,3 +160,89 @@ export function diffStats(diff: (DiffLine | DiffGap)[]) {
   }
   return { added, removed, changed };
 }
+
+/** The note's text with one person's changes taken back. */
+export interface UndoResult {
+  title: string;
+  contentMarkdown: string;
+  /** Changes (runs of changed lines, and the title) taken back. */
+  undone: number;
+  /** Changes that were changed again later, so they are left as they are. */
+  skipped: number;
+}
+
+const CONTEXT = 2;
+
+/**
+ * Takes back the changes that turned `before` into `after` (one person's editing session), in the
+ * note as it is now (`current`), which others may have changed since. Each run of changed lines is
+ * found in the current text by its own lines and up to two unchanged lines on each side; where it
+ * is found, the person's lines are swapped back for the ones they replaced. A run that can't be
+ * found (someone changed those lines again) is left as it is and counted as skipped.
+ */
+export function undoChangesIn(
+  before: { title: string; contentMarkdown: string },
+  after: { title: string; contentMarkdown: string },
+  current: { title: string; contentMarkdown: string }
+): UndoResult {
+  let undone = 0;
+  let skipped = 0;
+
+  let title = current.title;
+  if (before.title !== after.title) {
+    if (current.title === after.title) {
+      title = before.title;
+      undone++;
+    } else skipped++;
+  }
+
+  const b = before.contentMarkdown.split("\n");
+  const a = after.contentMarkdown.split("\n");
+  const cur = current.contentMarkdown.split("\n");
+
+  // Runs of changed lines: where they sit in `after`, the lines they have there, and the lines they replaced.
+  const hunks: { at: number; added: string[]; removed: string[] }[] = [];
+  let ia = 0;
+  let open: { at: number; added: string[]; removed: string[] } | null = null;
+  for (const step of walk(b, a)) {
+    if (step.kind === "same") {
+      if (open) hunks.push(open);
+      open = null;
+      ia++;
+      continue;
+    }
+    open ??= { at: ia, added: [], removed: [] };
+    if (step.kind === "added") {
+      open.added.push(step.b as string);
+      ia++;
+    } else open.removed.push(step.a as string);
+  }
+  if (open) hunks.push(open);
+
+  let shift = 0; // how far the current text has moved relative to `after` by the runs already taken back
+  for (const h of hunks) {
+    const lead = a.slice(Math.max(0, h.at - CONTEXT), h.at);
+    const tail = a.slice(h.at + h.added.length, h.at + h.added.length + CONTEXT);
+    const matches = (p: number) => {
+      const start = p - lead.length;
+      if (start < 0 || p + h.added.length + tail.length > cur.length) return false;
+      for (let k = 0; k < lead.length; k++) if (cur[start + k] !== lead[k]) return false;
+      for (let k = 0; k < h.added.length; k++) if (cur[p + k] !== h.added[k]) return false;
+      for (let k = 0; k < tail.length; k++) if (cur[p + h.added.length + k] !== tail[k]) return false;
+      return true;
+    };
+    // Where it is, preferring the place nearest to where it was.
+    const expected = h.at + shift;
+    let best = -1;
+    for (let p = 0; p <= cur.length; p++) if (matches(p) && (best < 0 || Math.abs(p - expected) < Math.abs(best - expected))) best = p;
+    if (best < 0) {
+      skipped++;
+      continue;
+    }
+    cur.splice(best, h.added.length, ...h.removed);
+    shift += h.removed.length - h.added.length;
+    undone++;
+  }
+
+  return { title, contentMarkdown: cur.join("\n"), undone, skipped };
+}

@@ -1,10 +1,10 @@
 import { db, FieldValue } from "../config/firebase";
 import { AppError } from "../utils/AppError";
-import { CreateNoteInput, UpdateNoteInput } from "../models/note.model";
+import { CreateNoteInput, ReplaceNoteTextInput, UpdateNoteInput } from "../models/note.model";
 import { userCache } from "../utils/userCache";
 import { invalidateStatsAnswers } from "../utils/statsCache";
 import { deleteAllAttachmentsForNote, listAttachmentsForNote, pruneUnusedFigureImages } from "./attachments.service";
-import { beforeSharedEdit, deleteVersions, getVersion, keepVersion, versionTexts, type Editor } from "./noteVersions.service";
+import { beforeSharedEdit, deleteVersions, getVersion, keepVersion, versionTexts, type Editor, type VersionKind } from "./noteVersions.service";
 
 const collection = db.collection("notes");
 // The version of a note its owner published for a share link (see sharing.service.ts).
@@ -125,20 +125,31 @@ export function setNoteSharing(userId: string, id: string, fields: Record<string
   });
 }
 
-// Puts an earlier version's title and text back. The note as it is now is kept as a version
-// first, so the restore can be undone.
-export function restoreVersion(userId: string, id: string, versionId: string, by: Editor) {
+// Puts a title and text in place of the note's, keeping the note as it is now as a version first
+// (`kind`), so this can be undone too.
+function replaceText(userId: string, id: string, text: ReplaceNoteTextInput, by: Editor, kind: VersionKind) {
   return notesCache.afterWrite(userId, async () => {
     const note = await getNoteRaw(userId, id);
-    const version = await getVersion(userId, id, versionId);
-    await keepVersion(note, "before-restore");
+    await keepVersion(note, kind);
     await collection.doc(id).update({
-      title: version.title,
-      contentMarkdown: version.contentMarkdown,
+      title: text.title,
+      contentMarkdown: text.contentMarkdown,
       lastEditedBy: { userId: by.userId, email: by.email },
       lastEditedAt: Date.now(),
       updatedAt: FieldValue.serverTimestamp(),
     });
     return getNoteWithAttachments(userId, id);
   });
+}
+
+// Puts an earlier version's title and text back.
+export async function restoreVersion(userId: string, id: string, versionId: string, by: Editor) {
+  const version = await getVersion(userId, id, versionId);
+  return replaceText(userId, id, { title: version.title, contentMarkdown: version.contentMarkdown }, by, "before-restore");
+}
+
+// Undoing one person's changes: the browser works out the text without them (the changes it can
+// still find) and the owner confirms it; this stores it.
+export function undoChanges(userId: string, id: string, text: ReplaceNoteTextInput, by: Editor) {
+  return replaceText(userId, id, text, by, "before-undo");
 }

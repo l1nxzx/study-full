@@ -392,7 +392,7 @@ export function ShareDialog({ open, onOpenChange, noteId, noteTitle }: { open: b
         open={confirmBlock !== null}
         onOpenChange={(o) => !o && setConfirmBlock(null)}
         title={`Block ${confirmBlock ?? ""}?`}
-        description="They lose access to this note at once, also through the link, and can't be added again until you unblock them. Changes they made stay; the version history can undo them."
+        description="They lose access to this note at once, also through the link, and can't be added again until you unblock them. Changes they made stay; you can undo them in the version history."
         confirmLabel="Block"
         destructive
         isLoading={block.isPending}
