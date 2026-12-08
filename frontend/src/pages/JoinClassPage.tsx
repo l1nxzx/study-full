@@ -1,8 +1,8 @@
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import axios from "axios";
-import { Users } from "lucide-react";
+import { CircleCheck, Users } from "lucide-react";
 import { useState } from "react";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import * as api from "@/api/classGroups";
 import { getErrorMessage } from "@/api/client";
 import { InlineError } from "@/components/shared/EmptyState";
@@ -12,14 +12,19 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useAuth } from "@/hooks/useAuth";
 import { AuthLayout } from "./AuthLayout";
 
-// A class's invite link (/join/<code>). Anyone can see which class it is; joining needs an account,
-// which can be made here without a referral code (the class lets you in).
+// A class's invite link (/join/<code>). Everyone sees the same page: the class and a Join button.
+// Signed in, Join joins. Without an account, Join goes to sign-up (no referral code needed), which
+// comes back here with ?joined=1 once the account (already in the class) exists. Either way it ends
+// on "You're now part of <class>", with a button into the class.
 export function JoinClassPage() {
   const { code = "" } = useParams<{ code: string }>();
+  const [params] = useSearchParams();
   const { isAuthenticated, isLoading: authLoading, connectionError } = useAuth();
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const [joining, setJoining] = useState(false);
   const [joinError, setJoinError] = useState<string | null>(null);
+  const [joinedNow, setJoinedNow] = useState(false);
   const { data, isLoading, error } = useQuery({
     queryKey: ["invite", code, isAuthenticated],
     queryFn: () => api.getInvite(code),
@@ -31,15 +36,41 @@ export function JoinClassPage() {
   const next = encodeURIComponent(`/join/${code}`);
 
   async function join() {
+    if (!isAuthenticated) {
+      navigate(`/register?invite=${code}`);
+      return;
+    }
     setJoining(true);
     setJoinError(null);
     try {
-      const { classId } = await api.joinClass(code);
-      navigate(`/my-classes/${classId}`, { replace: true });
+      await api.joinClass(code);
+      void queryClient.invalidateQueries({ queryKey: ["class-groups"] });
+      setJoinedNow(true);
     } catch (err) {
       setJoinError(getErrorMessage(err, "Couldn't join the class"));
+    } finally {
       setJoining(false);
     }
+  }
+
+  const goToStudy = (classId: string) => (
+    <Button asChild size="lg" className="w-full">
+      <Link to={`/my-classes/${classId}`} replace>
+        Go to Study
+      </Link>
+    </Button>
+  );
+
+  // Joined: just now on this page, or by creating an account through the link.
+  if (data && isAuthenticated && (joinedNow || (params.get("joined") === "1" && data.alreadyMember))) {
+    return (
+      <AuthLayout title="Joined successfully" description={`You're now part of ${data.className}.`} footer={<>Notes and tests shared with the class are on its page. Your own notes and results stay private.</>}>
+        <div className="space-y-6">
+          <CircleCheck className="size-10 text-ok" strokeWidth={1.5} aria-hidden />
+          {goToStudy(data.classId)}
+        </div>
+      </AuthLayout>
+    );
   }
 
   let body;
@@ -47,11 +78,9 @@ export function JoinClassPage() {
   else if (error || !data) body = <InlineError>{getErrorMessage(error, "This invite link doesn't work.")}</InlineError>;
   else {
     const unavailable =
-      data.unavailable === "full"
-        ? "This class is full."
-        : data.unavailable === "off"
-          ? "This invite link doesn't work anymore. Ask your class for a new one."
-          : null;
+      data.unavailable === "full" ? "This class is full." : data.unavailable === "off" ? "This invite link doesn't work anymore. Ask your class for a new one." : null;
+    // Without an account the class must also still be able to take new accounts.
+    const cantSignUp = !isAuthenticated && !data.canSignUp;
     body = (
       <div className="space-y-5">
         <div className="flex items-center gap-3 rounded-md border border-rule p-4">
@@ -71,34 +100,45 @@ export function JoinClassPage() {
           </Button>
         ) : unavailable ? (
           <InlineError>{unavailable}</InlineError>
-        ) : isAuthenticated ? (
+        ) : (
           <>
             <p className="text-[0.8125rem] text-fg-muted">You'll see the notes and tests shared with the class. Your own notes and results stay private.</p>
-            <Button className="w-full" onClick={() => void join()} disabled={joining}>
-              {joining ? "Joining..." : "Join class"}
-            </Button>
+            {cantSignUp ? (
+              <p className="text-[0.8125rem] text-fg-muted">This class can't bring in new accounts anymore. If you have an account, sign in to join.</p>
+            ) : (
+              <Button className="w-full" size="lg" onClick={() => void join()} disabled={joining}>
+                {joining ? "Joining..." : "Join class"}
+              </Button>
+            )}
+            {!isAuthenticated && !cantSignUp && (
+              <p className="text-meta text-fg-faint">You'll create an account first. It takes a minute and needs no referral code.</p>
+            )}
             <InlineError>{joinError}</InlineError>
           </>
-        ) : (
-          <div className="space-y-2">
-            {data.canSignUp ? (
-              <Button asChild className="w-full">
-                <Link to={`/register?invite=${code}`}>Create an account and join</Link>
-              </Button>
-            ) : (
-              <p className="text-[0.8125rem] text-fg-muted">This class can't bring in new accounts anymore; sign in if you have one.</p>
-            )}
-            <Button asChild variant="outline" className="w-full">
-              <Link to={`/login?next=${next}`}>I have an account: sign in</Link>
-            </Button>
-          </div>
         )}
       </div>
     );
   }
 
   return (
-    <AuthLayout title="Join a class" description="You've been invited to a class on Study." footer={<Link to="/dashboard" className="font-medium text-accent underline-offset-4 hover:underline">Go to Study</Link>}>
+    <AuthLayout
+      title="Join a class"
+      description="You've been invited to a class on Study."
+      footer={
+        isAuthenticated ? (
+          <Link to="/dashboard" className="font-medium text-accent underline-offset-4 hover:underline">
+            Go to Study
+          </Link>
+        ) : (
+          <>
+            Already have an account?{" "}
+            <Link to={`/login?next=${next}`} className="font-medium text-accent underline-offset-4 hover:underline">
+              Sign in
+            </Link>
+          </>
+        )
+      }
+    >
       {body}
     </AuthLayout>
   );

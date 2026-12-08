@@ -20,8 +20,8 @@ export function RegisterPage() {
   // Signing up through a class's invite link: no referral code; the account joins the class.
   const invite = params.get("invite");
   const { data: inviteInfo } = useQuery({ queryKey: ["invite", invite], queryFn: () => classApi.getInvite(invite!), enabled: Boolean(invite), retry: false });
-  // After signing up through a class, straight into the class.
-  const target = invite && inviteInfo ? `/my-classes/${inviteInfo.classId}` : next;
+  // After signing up through a class: the invite page, which now says you've joined.
+  const target = invite ? `/join/${invite}?joined=1` : next;
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [referralCode, setReferralCode] = useState("");
@@ -51,12 +51,16 @@ export function RegisterPage() {
 
   return (
     <AuthLayout
-      title="Create your account"
-      description={inviteInfo ? `Set up your study space and join ${inviteInfo.className}.` : "Set up your personal study space."}
+      title={invite ? "First, create your account" : "Create your account"}
+      description={
+        invite
+          ? `You need an account to join ${inviteInfo?.className ?? "the class"}. It takes a minute: an email and a password, no referral code. You'll be in the class right after.`
+          : "Set up your personal study space."
+      }
       footer={
         <>
           Already have an account?{" "}
-          <Link to={withNext("/login", params)} className="font-medium text-accent underline-offset-4 hover:underline">
+          <Link to={invite ? `/login?next=${encodeURIComponent(`/join/${invite}`)}` : withNext("/login", params)} className="font-medium text-accent underline-offset-4 hover:underline">
             Log in
           </Link>
         </>
@@ -73,11 +77,7 @@ export function RegisterPage() {
             onChange={(e) => setEmail(e.target.value)}
           />
         </Field>
-        {invite ? (
-          <p className="text-[0.8125rem] text-fg-muted">
-            No referral code needed: you're joining {inviteInfo ? <span className="font-medium text-fg">{inviteInfo.className}</span> : "a class"} through its invite link.
-          </p>
-        ) : (
+        {invite ? null : (
           <Field label="Referral code" htmlFor="referral" hint="The code you were given. Dashes and capitals don't matter.">
             <Input
               id="referral"
