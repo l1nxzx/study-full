@@ -18,5 +18,12 @@ export const updateNoteSchema = z.object({
   contentMarkdown: z.string().max(200_000).optional(),
 });
 
+// The owner puts a whole text in place (undoing one person's changes); the text as it was is kept as a version.
+export const replaceNoteTextSchema = z.object({
+  title: z.string().trim().min(1).max(200),
+  contentMarkdown: z.string().max(200_000),
+});
+
 export type CreateNoteInput = z.infer<typeof createNoteSchema>;
 export type UpdateNoteInput = z.infer<typeof updateNoteSchema>;
+export type ReplaceNoteTextInput = z.infer<typeof replaceNoteTextSchema>;

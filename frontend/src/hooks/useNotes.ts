@@ -152,3 +152,15 @@ export function useRestoreVersion(noteId: string) {
     },
   });
 }
+
+export function useUndoChanges(noteId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (text: { title: string; contentMarkdown: string }) => notesApi.undoChanges(noteId, text),
+    onSuccess: (note) => queryClient.setQueryData(["notes", noteId], note),
+    onSettled: () => {
+      void queryClient.invalidateQueries({ queryKey: ["notes"] });
+      void queryClient.invalidateQueries({ queryKey: ["note-versions", noteId] });
+    },
+  });
+}

@@ -12,6 +12,7 @@ import { useShell } from "@/hooks/useShell";
 import { useSubjects } from "@/hooks/useSubjects";
 import { mainNavItems } from "@/lib/nav";
 import { modKey } from "@/lib/platform";
+import { sectionReturnPath } from "@/lib/sectionMemory";
 import { cn } from "@/lib/utils";
 import type { Subject } from "@/types";
 
@@ -27,12 +28,26 @@ const navIconClasses = (active: boolean) =>
 /** Sections, then subjects, then the assistant. Shared by the desktop sidebar and phone drawer. */
 export function NavigationList({ onNavigate }: { onNavigate?: (to: string) => void }) {
   const { data: subjects } = useSubjects();
+  const navigate = useNavigate();
 
   return (
     <>
       <nav aria-label="Sections" className="space-y-px">
         {mainNavItems.map((item) => (
-          <NavLink key={item.to} to={item.to} onClick={() => onNavigate?.(item.to)} className={({ isActive }) => navRowClasses(isActive)}>
+          <NavLink
+            key={item.to}
+            to={item.to}
+            onClick={(e) => {
+              // Back to the note you had open, if you left Notes only a little while ago (lib/sectionMemory.ts).
+              const back = sectionReturnPath(item.to);
+              if (back) {
+                e.preventDefault();
+                navigate(back);
+              }
+              onNavigate?.(back ?? item.to);
+            }}
+            className={({ isActive }) => navRowClasses(isActive)}
+          >
             {({ isActive }) => (
               <>
                 <item.icon className={navIconClasses(isActive)} strokeWidth={1.75} />
