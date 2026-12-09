@@ -73,7 +73,7 @@ const MESSAGES: Record<string, string> = {
   "Sign in to open this note. It is shared only with specific people.":
     "Ak chceš otvoriť túto poznámku, prihlás sa. Je zdieľaná iba s konkrétnymi ľuďmi.",
   "You can view this note but not edit it. Ask its owner to make you an editor.":
-    "Túto poznámku môžeš zobraziť, ale nie upravovať. Požiadaj jej vlastníka, aby ti povolil úpravy.",
+    "Túto poznámku môžeš zobraziť, ale nie upravovať. Požiadaj jej vlastníka, aby ťa nastavil ako editora.",
   "This is your own note; it is already in your notes.": "Toto je tvoja vlastná poznámka. Už ju máš medzi svojimi poznámkami.",
 
   // Tests.
