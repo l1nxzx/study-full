@@ -206,7 +206,15 @@ export function ShareDialog({ open, onOpenChange, noteId, noteTitle }: { open: b
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="gap-4 sm:max-w-lg">
+      <DialogContent
+        className="gap-4 sm:max-w-lg"
+        // Opening Share doesn't jump into the email field (on a phone that pops up the keyboard):
+        // people usually look at who has access first. Focus goes to the dialog itself instead.
+        onOpenAutoFocus={(e) => {
+          e.preventDefault();
+          (e.currentTarget as HTMLElement | null)?.focus();
+        }}
+      >
         <DialogHeader>
           <DialogTitle className="truncate">{t.title(noteTitle)}</DialogTitle>
           <DialogDescription className="text-[0.8125rem]">{t.description}</DialogDescription>
