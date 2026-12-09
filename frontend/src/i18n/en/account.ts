@@ -245,6 +245,7 @@ export const account = {
     wholeClass: "Whole class",
     whoIsWhere: "Who is in each group",
     nobodyYet: "Nobody yet",
+    wholeClassSuffix: "(whole class)",
     yourGroups: "Your groups",
     noQuestions: "The class admin hasn't set up groups yet.",
     setup: "Questions for members",

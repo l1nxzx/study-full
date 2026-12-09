@@ -15,13 +15,15 @@ export function useNoteSharing(noteId: string | undefined, enabled = true) {
 export function useUpdateSharing(noteId: string) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (input: Pick<NoteSharing, "linkAccess" | "linkVersion" | "allowCopy" | "blocked" | "people" | "classes">) =>
+    mutationFn: (input: Pick<NoteSharing, "linkAccess" | "linkVersion" | "allowCopy" | "shareSubject" | "blocked" | "people" | "classes">) =>
       sharingApi.updateSharing(noteId, {
         linkAccess: input.linkAccess,
         linkVersion: input.linkVersion,
         allowCopy: input.allowCopy,
+        shareSubject: input.shareSubject,
         blocked: input.blocked,
-        classes: input.classes.map(({ classId, role }) => ({ classId, role })),
+        // A class, or one group of it.
+        classes: input.classes.map(({ classId, role, group }) => ({ classId, role, group: group ?? null })),
         people: input.people.map(({ email, role }) => ({ email, role })),
       }),
     onMutate: async (input) => {
