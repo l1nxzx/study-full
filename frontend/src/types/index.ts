@@ -362,6 +362,8 @@ export interface TimetableQuestion {
   id: string;
   label: string;
   answers: TimetableAnswer[];
+  /** A follow-up, asked only when an earlier question got this answer. */
+  showIf?: { questionId: string; answerId: string } | null;
 }
 export interface ClassTimetable {
   enabled: boolean;

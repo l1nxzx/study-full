@@ -14,7 +14,7 @@ import { useSetTimetableSource } from "@/hooks/useScheduleIntegration";
 import { useToast } from "@/hooks/useToast";
 import { useT } from "@/i18n";
 import { relativeSyncTime } from "@/lib/date";
-import { emptyAnswer, emptyQuestion, suggestQuestions } from "@/lib/timetableGroups";
+import { answerNeedsLink, emptyAnswer, emptyQuestion, suggestQuestions, visibleQuestions } from "@/lib/timetableGroups";
 import { cn } from "@/lib/utils";
 import type { ClassTimetable, TimetableQuestion } from "@/types";
 import { GroupQuestions } from "./GroupQuestions";
@@ -75,14 +75,21 @@ function MyGroups({ classId, timetable }: { classId: string; timetable: ClassTim
   const t = useT().account.classTimetable;
   const save = useTimetableAction(classId, (a: Record<string, string>) => api.setMyAnswers(classId, a));
   const source = useSetTimetableSource();
+  const shown = visibleQuestions(timetable.questions, timetable.myAnswers);
+  // A chosen answer that stands for no group yet: say why its lessons are missing.
+  const missing = shown.some((q) => {
+    const a = q.answers.find((x) => x.id === timetable.myAnswers[q.id]);
+    return a && answerNeedsLink(a, timetable.questions);
+  });
   return (
     <section>
       <Heading title={t.yourGroups} hint={t.yourGroupsHint} />
       {timetable.questions.length === 0 ? (
         <p className="text-[0.8125rem] text-fg-faint">{t.noQuestions}</p>
       ) : (
-        <GroupQuestions questions={timetable.questions} value={timetable.myAnswers} onChange={(q, a) => save.mutate({ ...timetable.myAnswers, [q]: a })} disabled={save.isPending} />
+        <GroupQuestions questions={shown} value={timetable.myAnswers} onChange={(q, a) => save.mutate({ ...timetable.myAnswers, [q]: a })} disabled={save.isPending} />
       )}
+      {missing && <p className="mt-2 text-meta text-fg-muted">{t.yourGroupNoLink}</p>}
       <InlineError className="mt-2">{save.error ? getErrorMessage(save.error, t.couldNotSave) : null}</InlineError>
       <p className="mt-4 text-[0.8125rem] text-fg-muted">
         {timetable.usingThis ? t.usingThis : timetable.prefersOwnLink ? t.prefersOwn : t.notReady}
@@ -108,12 +115,25 @@ function QuestionsEditor({ classId, timetable }: { classId: string; timetable: C
   const groupLabels = timetable.groups.map((g) => g.label);
 
   const updateQuestion = (qi: number, patch: Partial<TimetableQuestion>) => setQuestions((qs) => qs.map((q, i) => (i === qi ? { ...q, ...patch } : q)));
+  // Removing a question or an answer also drops the follow-ups that depended on it.
+  const dropDependents = (qs: TimetableQuestion[], gone: (c: NonNullable<TimetableQuestion["showIf"]>) => boolean) =>
+    qs.map((q) => (q.showIf && gone(q.showIf) ? { ...q, showIf: null } : q));
+  const removeQuestion = (qi: number) => {
+    const id = questions[qi].id;
+    setQuestions((qs) => dropDependents(qs.filter((_, i) => i !== qi), (c) => c.questionId === id));
+  };
+  const removeAnswer = (qi: number, ai: number) => {
+    const q = questions[qi];
+    const id = q.answers[ai].id;
+    setQuestions((qs) => dropDependents(qs.map((x, i) => (i === qi ? { ...x, answers: x.answers.filter((_, j) => j !== ai) } : x)), (c) => c.answerId === id));
+  };
   const updateAnswer = (qi: number, ai: number, patch: Partial<TimetableQuestion["answers"][number]>) =>
     updateQuestion(qi, { answers: questions[qi].answers.map((a, i) => (i === ai ? { ...a, ...patch } : a)) });
 
   return (
     <section>
       <Heading title={t.setup} hint={t.setupHint} />
+      <p className="-mt-1 mb-3 text-meta leading-relaxed text-fg-muted">{t.followUpHint}</p>
       <div className="space-y-4">
         <div>
           <label className="text-[0.8125rem] font-medium text-fg" htmlFor="tt-welcome">
@@ -133,21 +153,49 @@ function QuestionsEditor({ classId, timetable }: { classId: string; timetable: C
           <div key={q.id} className="rounded-md border border-rule p-3">
             <div className="flex items-center gap-2">
               <Input value={q.label} onChange={(e) => updateQuestion(qi, { label: e.target.value })} placeholder={t.questionPlaceholder} aria-label={t.questionPlaceholder} maxLength={80} className="font-medium" />
-              <Button variant="ghost" size="icon-sm" onClick={() => setQuestions((qs) => qs.filter((_, i) => i !== qi))} aria-label={t.removeQuestion} title={t.removeQuestion}>
+              <Button variant="ghost" size="icon-sm" onClick={() => removeQuestion(qi)} aria-label={t.removeQuestion} title={t.removeQuestion}>
                 <Trash2 />
               </Button>
             </div>
+            {qi > 0 && (
+              <div className="mt-2 flex flex-wrap items-center gap-2 text-meta text-fg-muted">
+                <span>{t.askIf}</span>
+                <Select
+                  value={q.showIf ? `${q.showIf.questionId}:${q.showIf.answerId}` : "always"}
+                  onValueChange={(v) => {
+                    if (v === "always") return updateQuestion(qi, { showIf: null });
+                    const [questionId, answerId] = v.split(":");
+                    updateQuestion(qi, { showIf: { questionId, answerId } });
+                  }}
+                >
+                  <SelectTrigger className="h-8 w-auto max-w-full min-w-0 text-[0.8125rem] sm:h-8" aria-label={t.askIf}>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="always">{t.always}</SelectItem>
+                    {questions.slice(0, qi).flatMap((p) =>
+                      p.answers.map((a) => (
+                        <SelectItem key={`${p.id}:${a.id}`} value={`${p.id}:${a.id}`}>
+                          {t.askIfAnswer(p.label || t.questionPlaceholder, a.label || t.answerPlaceholder)}
+                        </SelectItem>
+                      ))
+                    )}
+                  </SelectContent>
+                </Select>
+              </div>
+            )}
             <div className="mt-3 space-y-3 pl-3">
               {q.answers.map((a, ai) => (
                 <div key={a.id}>
                   <div className="flex items-center gap-2">
                     <Input value={a.label} onChange={(e) => updateAnswer(qi, ai, { label: e.target.value })} placeholder={t.answerPlaceholder} aria-label={t.answerPlaceholder} maxLength={60} className="h-9 text-[0.8125rem] sm:h-8" />
                     {q.answers.length > 2 && (
-                      <Button variant="ghost" size="icon-sm" onClick={() => updateQuestion(qi, { answers: q.answers.filter((_, i) => i !== ai) })} aria-label={t.removeAnswer} title={t.removeAnswer}>
+                      <Button variant="ghost" size="icon-sm" onClick={() => removeAnswer(qi, ai)} aria-label={t.removeAnswer} title={t.removeAnswer}>
                         <X />
                       </Button>
                     )}
                   </div>
+                  {a.label.trim() && answerNeedsLink(a, questions) && <p className="mt-1 text-meta text-fg-faint">{t.noLinkYet}</p>}
                   {groupLabels.length > 0 && (
                     <div className="mt-1.5 flex flex-wrap gap-x-4 gap-y-1.5">
                       {groupLabels.map((g) => (
@@ -283,7 +331,15 @@ function MembersGroups({ classId, timetable }: { classId: string; timetable: Cla
             {timetable.memberAnswers.map((m) => (
               <tr key={m.userId}>
                 <td className="max-w-40 truncate py-1 pr-3 text-fg">{m.name ?? m.email}</td>
-                {timetable.questions.map((q) => (
+                {timetable.questions.map((q) => {
+                  // A follow-up this member isn't asked (Spanish group for someone in German) stays empty.
+                  if (!visibleQuestions(timetable.questions, m.answers).some((x) => x.id === q.id))
+                    return (
+                      <td key={q.id} className="py-1 pr-3 pl-2 text-fg-faint">
+                        –
+                      </td>
+                    );
+                  return (
                   <td key={q.id} className="py-1 pr-3">
                     <Select value={m.answers[q.id] ?? ""} onValueChange={(v) => set.mutate({ userId: m.userId, answers: { ...m.answers, [q.id]: v } })}>
                       <SelectTrigger className={cn("h-8 w-auto min-w-24 border-transparent bg-transparent px-2 text-[0.8125rem] hover:bg-tint sm:h-8", !m.answers[q.id] && "text-fg-faint")} aria-label={`${m.email}: ${q.label}`}>
@@ -298,7 +354,8 @@ function MembersGroups({ classId, timetable }: { classId: string; timetable: Cla
                       </SelectContent>
                     </Select>
                   </td>
-                ))}
+                  );
+                })}
               </tr>
             ))}
           </tbody>

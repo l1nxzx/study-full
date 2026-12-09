@@ -34,6 +34,8 @@ export const timetableConfigSchema = z.object({
           .array(z.object({ id, label: z.string().trim().min(1, "Give the answer a name").max(60), groups: z.array(z.string().max(120)).max(20) }))
           .min(2, "A question needs at least two answers")
           .max(8),
+        // A follow-up question, asked only after this answer to an earlier question.
+        showIf: z.object({ questionId: id, answerId: id }).nullable().optional(),
       })
     )
     .max(12),
