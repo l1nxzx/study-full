@@ -13,6 +13,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { useClassTimetable } from "@/hooks/useClassGroups";
 import { GroupSetup } from "@/components/classes/GroupSetup";
 import { useT } from "@/i18n";
+import type { InvitePreview } from "@/types";
 import { AuthLayout } from "./AuthLayout";
 
 // A class's invite link (/join/<code>). Everyone sees the same page: the class and a Join button.
@@ -21,7 +22,7 @@ import { AuthLayout } from "./AuthLayout";
 // on "You're now part of <class>", with a button into the class.
 export function JoinClassPage() {
   const { code = "" } = useParams<{ code: string }>();
-  const [params] = useSearchParams();
+  const [params, setParams] = useSearchParams();
   const { isAuthenticated, isLoading: authLoading, connectionError } = useAuth();
   const navigate = useNavigate();
   const t = useT();
@@ -54,7 +55,11 @@ export function JoinClassPage() {
     try {
       await api.joinClass(code);
       void queryClient.invalidateQueries({ queryKey: ["class-groups"] });
+      // The cached invite now says you're in, so the page built again after a language switch knows.
+      queryClient.setQueryData<InvitePreview>(["invite", code, isAuthenticated], (d) => (d ? { ...d, alreadyMember: true } : d));
       setJoinedNow(true);
+      // Kept in the address too, so the page being built again (switching the language) continues here.
+      setParams({ joined: "1" }, { replace: true });
     } catch (err) {
       setJoinError(getErrorMessage(err, t.shell.join.joinFailed));
     } finally {
@@ -73,11 +78,15 @@ export function JoinClassPage() {
   // Joined: just now on this page, or by creating an account through the link. First the class's
   // questions about your groups, if it asks any you haven't answered.
   if (joined && data && timetableLoading) return <StartupScreen />;
-  if (joined && data && timetable?.enabled && timetable.unanswered.length > 0 && !setupDone) {
+  if (joined && data && timetable?.enabled && timetable.unanswered.length > 0 && !setupDone && params.get("setup") !== "done") {
     const tt = t.account.classTimetable;
     return (
-      <AuthLayout title={tt.setupTitle} description={timetable.welcome || tt.setupDescription(data.className)} footer={<>{t.shell.join.joinedDescription(data.className)}</>}>
-        <GroupSetup classId={data.classId} className={data.className} timetable={timetable} onDone={() => setSetupDone(true)} hideHeading />
+      <AuthLayout title={tt.setupTitle} description={tt.setupDescription(data.className)} footer={<>{t.shell.join.joinedDescription(data.className)}</>}>
+        <GroupSetup classId={data.classId} timetable={timetable} onDone={() => {
+            setSetupDone(true);
+            setParams({ joined: "1", setup: "done" }, { replace: true });
+          }}
+        />
       </AuthLayout>
     );
   }

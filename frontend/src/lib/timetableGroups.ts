@@ -1,4 +1,4 @@
-import type { TimetableQuestion } from "@/types";
+import type { TimetableAnswer, TimetableQuestion } from "@/types";
 
 // Suggested questions from the groups EduPage writes on lessons (a class's shared timetable). Groups
 // of one split share a name: "J1 1. skupina" and "J1 2. skupina" are split "J1"; "RIM1" and "RIM2"
@@ -45,4 +45,28 @@ export function emptyQuestion(): TimetableQuestion {
 
 export function emptyAnswer() {
   return { id: newId(), label: "", groups: [] as string[] };
+}
+
+/**
+ * The questions a person is asked, given their answers: a follow-up only when its earlier question
+ * (itself asked) got the answer it depends on. Same rule as the server's visibleQuestions.
+ */
+export function visibleQuestions(questions: TimetableQuestion[], answers: Record<string, string>): TimetableQuestion[] {
+  const shown = new Set<string>();
+  const out: TimetableQuestion[] = [];
+  for (const q of questions) {
+    const cond = q.showIf;
+    if (cond && !(shown.has(cond.questionId) && answers[cond.questionId] === cond.answerId)) continue;
+    shown.add(q.id);
+    out.push(q);
+  }
+  return out;
+}
+
+/**
+ * An answer whose people get none of its group's lessons yet: it stands for no EduPage group (no
+ * link has that group's lessons) and no follow-up question hangs off it (as "German" leads on).
+ */
+export function answerNeedsLink(answer: TimetableAnswer, questions: TimetableQuestion[]): boolean {
+  return answer.groups.length === 0 && !questions.some((q) => q.showIf?.answerId === answer.id);
 }

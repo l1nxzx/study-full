@@ -118,6 +118,8 @@ const MESSAGES: Record<string, string> = {
   "Give the question a name": "Zadaj názov otázky",
   "Give the answer a name": "Zadaj názov odpovede",
   "A question needs at least two answers": "Otázka musí mať aspoň dve odpovede",
+  "A follow-up question must depend on an answer of a question before it.":
+    "Doplňujúca otázka musí závisieť od odpovede na niektorú z predchádzajúcich otázok.",
   "Could not read the calendar": "Kalendár sa nepodarilo načítať",
 
   // Labels the server puts in responses (not stored).

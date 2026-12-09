@@ -47,6 +47,24 @@ export interface Question {
   id: string;
   label: string;
   answers: Answer[];
+  /** A follow-up: asked only when this earlier question got this answer ("German group" only for German). */
+  showIf?: { questionId: string; answerId: string } | null;
+}
+
+/**
+ * The questions this person is asked, given their answers: a follow-up only when its earlier question
+ * (itself asked) got the answer it depends on. Questions are in order, so a follow-up comes after it.
+ */
+export function visibleQuestions(questions: Question[], answers: Record<string, string>): Question[] {
+  const shown = new Set<string>();
+  const out: Question[] = [];
+  for (const q of questions) {
+    const cond = q.showIf;
+    if (cond && !(shown.has(cond.questionId) && answers[cond.questionId] === cond.answerId)) continue;
+    shown.add(q.id);
+    out.push(q);
+  }
+  return out;
 }
 export interface TimetableConfig {
   enabled: boolean;
@@ -211,7 +229,7 @@ export async function timetableView(userId: string, classId: string) {
     linkCount: linkSnap.size,
     maxLinks: MAX_LINKS,
     myAnswers,
-    unanswered: config.enabled ? config.questions.filter((q) => !myAnswers[q.id]).map((q) => q.id) : [],
+    unanswered: config.enabled ? visibleQuestions(config.questions, myAnswers).filter((q) => !myAnswers[q.id]).map((q) => q.id) : [],
     // Whether this class's timetable is the one you see (you can switch to your own link in Settings).
     usingThis: (await timetableClassFor(userId)) === classId,
     // You chose your own link in Settings.
@@ -227,6 +245,13 @@ function checkQuestions(questions: Question[]) {
     ids.add(q.id);
     const answerIds = new Set(q.answers.map((a) => a.id));
     if (answerIds.size !== q.answers.length) throw AppError.badRequest("Two answers of a question have the same id.", "BAD_QUESTIONS");
+    // A follow-up depends on an answer of a question before it.
+    if (q.showIf) {
+      const parent = questions.find((x) => x.id === q.showIf!.questionId);
+      if (!parent || questions.indexOf(parent) >= questions.indexOf(q) || !parent.answers.some((a) => a.id === q.showIf!.answerId)) {
+        throw AppError.badRequest("A follow-up question must depend on an answer of a question before it.", "BAD_QUESTIONS");
+      }
+    }
   }
 }
 
@@ -347,7 +372,13 @@ export async function classEventsFor(userId: string, classId: string, from?: str
   const chosen = new Set<string>();
   const notChosen = new Set<string>();
   const pending = new Set<string>();
+  // A follow-up you aren't asked (you're in Spanish, so not "German group"): none of its groups are yours.
+  const visible = new Set(visibleQuestions(config.questions, answers).map((q) => q.id));
   for (const q of config.questions) {
+    if (!visible.has(q.id)) {
+      for (const a of q.answers) a.groups.forEach((g) => notChosen.add(g));
+      continue;
+    }
     const picked = answers[q.id];
     for (const a of q.answers) {
       for (const g of a.groups) {
@@ -393,6 +424,6 @@ export async function classSourceStatus(userId: string, classId: string) {
     syncedAt: config.syncedAt,
     syncStatus: config.syncStatus,
     syncError: config.syncError,
-    unanswered: config.questions.filter((q) => !answers[q.id]).length,
+    unanswered: visibleQuestions(config.questions, answers).filter((q) => !answers[q.id]).length,
   };
 }
