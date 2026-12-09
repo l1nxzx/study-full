@@ -5,6 +5,7 @@ import * as classesService from "./classes.service";
 import * as scheduleEventsService from "./scheduleEvents.service";
 import * as scheduleIntegrationService from "./scheduleIntegration.service";
 import type { ScheduleEventStatus } from "./scheduleEvents.service";
+import { parseEdupageEvent } from "../utils/edupage";
 
 // How far back/forward a sync looks. EduPage-style feeds typically only publish a
 // rolling window of the school year anyway; this keeps the imported set focused on
@@ -165,12 +166,15 @@ export async function syncUserSchedule(userId: string): Promise<SyncResult> {
       const event = item as VEvent;
 
       for (const occurrence of expandEvent(event, rangeStart, rangeEnd)) {
-        const summary = occurrence.summary || "Lesson";
         const dateStr = formatDateInSchoolTz(occurrence.start);
         const externalUid = `${event.uid}::${dateStr}`;
         seenUids.add(externalUid);
 
-        const status = classifyStatus(occurrence.status, summary, occurrence.description);
+        // EduPage writes a change as "was -> now" in the subject, room and teacher (utils/edupage.ts).
+        const lesson = parseEdupageEvent(occurrence.summary, occurrence.location, occurrence.description);
+        const summary = lesson.title || "Lesson";
+        const heuristic = classifyStatus(occurrence.status, occurrence.summary, occurrence.description);
+        const status: ScheduleEventStatus = heuristic === "cancelled" ? "cancelled" : lesson.changes ? "changed" : heuristic;
         const subjectId = resolveSubjectId(summary);
 
         items.push({
@@ -182,10 +186,13 @@ export async function syncUserSchedule(userId: string): Promise<SyncResult> {
             date: dateStr,
             startTime: formatTimeInSchoolTz(occurrence.start),
             endTime: formatTimeInSchoolTz(occurrence.end),
-            room: occurrence.location || null,
-            teacher: null,
+            room: lesson.room,
+            teacher: lesson.teacher,
             status,
-            changeNote: status !== "scheduled" ? occurrence.description || null : null,
+            // Free text only when the change isn't one EduPage spelled out with "->" (shown from `changes`).
+            changeNote: status !== "scheduled" && !lesson.changes ? occurrence.description || null : null,
+            group: lesson.group,
+            changes: lesson.changes,
           },
         });
       }
