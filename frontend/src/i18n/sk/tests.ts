@@ -155,7 +155,6 @@ export const tests: Messages["tests"] = {
     stopSharingTitle: "Zrušiť zdieľanie (ostatným zostanú ich pokusy)",
     wholeClass: "(celá trieda)",
     shareWithClass: "Zdieľať s triedou",
-    classHint: "Môže ho písať každý v triede; každý vidí iba svoje výsledky.",
     quote: (text: string) => `„${text}“`,
     continueAnswered: (answered: number, total: number) => `Pokračovať (zodpovedané ${answered} z ${total})`,
     start: "Začať test",

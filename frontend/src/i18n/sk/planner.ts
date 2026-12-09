@@ -197,7 +197,6 @@ export const planner: Messages["planner"] = {
     colour: "Farba",
     colourUsed: "Už ju používa iný predmet",
     colourUsedHint: "Túto farbu už používa iný predmet.",
-    colourHint: "Všade sa zobrazuje ako malý štvorček pri predmete.",
     icon: "Ikona (nepovinné)",
     iconHint: "Jedno emoji, zobrazí sa na stránke predmetu.",
     create: "Vytvoriť predmet",

@@ -72,7 +72,6 @@ export const editor: Messages["editor"] = {
     cancel: "Zrušiť",
     position: "Umiestnenie",
     width: (percent: number) => `Šírka: ${percent} % textu`,
-    widthHint: "Do šírky sa rátajú aj popisy.",
     caption: "Titulok",
     captionPlaceholder: "Zobrazí sa pod obrázkom",
     alt: "Opis pre čítačky obrazovky",

@@ -74,7 +74,6 @@ export const editor = {
     cancel: "Cancel",
     position: "Position",
     width: (percent: number) => `Width: ${percent}% of the text`,
-    widthHint: "Labels are included in the width.",
     caption: "Caption",
     captionPlaceholder: "Shown under the figure",
     alt: "Description for screen readers",

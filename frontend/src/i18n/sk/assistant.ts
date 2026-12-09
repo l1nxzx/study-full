@@ -48,7 +48,6 @@ export const assistant: Messages["assistant"] = {
     newChat: "Nový chat",
     noteHeading: (title) => `Čo chceš vedieť o poznámke „${title}“?`,
     generalHeading: "S čím ti môžem pomôcť?",
-    noteHint: "Pýtaj sa na čokoľvek, aj na to, čo poznámka predpokladá, že už vieš.",
     generalHint: (hint) => `${hint} Vidím tvoje predmety, rozvrh hodín, úlohy a názvy poznámok.`,
     notePlaceholder: "Opýtaj sa na túto poznámku",
     generalPlaceholder: "Pýtaj sa na čokoľvek o učení",

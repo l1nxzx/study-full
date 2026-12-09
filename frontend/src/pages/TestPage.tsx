@@ -288,7 +288,6 @@ export function TestPage() {
               }
             />
           )}
-          <span className="text-meta text-fg-faint">{t.tests.test.classHint}</span>
         </div>
       )}
 

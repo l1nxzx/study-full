@@ -192,7 +192,6 @@ export const planner = {
     colour: "Colour",
     colourUsed: "Already used by another subject",
     colourUsedHint: "This colour is already used by another subject.",
-    colourHint: "Shown as a small square next to the subject everywhere.",
     icon: "Icon (optional)",
     iconHint: "A single emoji, shown on the subject's page.",
     create: "Create subject",

@@ -29,7 +29,7 @@ export function AuthLayout({
         <h1 className="page-title">{title}</h1>
         <p className="mt-1 text-sm text-fg-muted">{description}</p>
         <div className="mt-8">{children}</div>
-        <p className="mt-8 border-t border-rule pt-5 text-[0.8125rem] text-fg-muted">{footer}</p>
+        {footer && <p className="mt-8 border-t border-rule pt-5 text-[0.8125rem] text-fg-muted">{footer}</p>}
       </div>
     </div>
   );

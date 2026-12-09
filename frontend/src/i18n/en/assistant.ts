@@ -48,7 +48,6 @@ export const assistant = {
     newChat: "New chat",
     noteHeading: (title: string) => `What would you like to know about "${title}"?`,
     generalHeading: "What can I help you with?",
-    noteHint: "Ask anything, including what the note assumes you already know.",
     generalHint: (hint: string) => `${hint} I can see your subjects, timetable, tasks and note titles.`,
     notePlaceholder: "Ask about this note",
     generalPlaceholder: "Ask anything about your studies",

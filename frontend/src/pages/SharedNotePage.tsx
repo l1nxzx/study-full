@@ -404,7 +404,7 @@ export function SharedNotePage() {
               title={ts.addTitle}
               onClick={() =>
                 save.mutate(token, {
-                  onSuccess: () => toast({ title: ts.added, description: ts.addedDescription }),
+                  onSuccess: () => toast({ title: ts.added }),
                   onError: (err) => toast({ title: ts.addFailed, description: getErrorMessage(err), variant: "destructive" }),
                 })
               }

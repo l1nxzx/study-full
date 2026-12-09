@@ -213,7 +213,7 @@ export function FigureEditDialog({ open, onOpenChange, initial, mode, onSave }: 
               <Segmented label={td.position} value={draft.align} onChange={setAlign} options={alignOptions} className="w-full" />
             </Field>
 
-            <Field label={td.width(draft.width)} htmlFor="figure-width" hint={td.widthHint}>
+            <Field label={td.width(draft.width)} htmlFor="figure-width">
               <input
                 id="figure-width"
                 type="range"
