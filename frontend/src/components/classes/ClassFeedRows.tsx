@@ -1,0 +1,61 @@
+import { Users } from "lucide-react";
+import { Link } from "react-router-dom";
+import type { ClassFeedNote, ClassFeedTest } from "@/api/classGroups";
+import { SubjectLabel } from "@/components/shared/SubjectSwatch";
+import { useT } from "@/i18n";
+import { formatDateShort } from "@/lib/date";
+import type { Subject } from "@/types";
+
+// What classmates shared with your classes (or your groups), shown with your own notes and tests:
+// the Notes and Tests lists and a subject's page (services/classFeed.service.ts). Each says which
+// class (and group) it came from and who wrote it.
+
+function From({ className, groupName, author }: { className: string; groupName: string | null; author: string }) {
+  return (
+    <span className="inline-flex min-w-0 items-center gap-1.5">
+      <Users className="size-3 shrink-0" aria-hidden />
+      <span className="truncate">
+        {className}
+        {groupName && ` · ${groupName}`} · {author}
+      </span>
+    </span>
+  );
+}
+
+export function ClassNoteRow({ note, subject, showSubject = true }: { note: ClassFeedNote; subject?: Subject; showSubject?: boolean }) {
+  const c = useT().account.classPage;
+  return (
+    <Link to={`/shared/${note.token}`} className="group flex gap-6 py-3.5 transition-opacity active:opacity-60">
+      <div className="min-w-0 flex-1">
+        <p className="truncate font-serif text-[1.0625rem] font-medium leading-snug text-fg transition-colors [font-variation-settings:'opsz'_20] group-hover:text-accent">
+          {note.title}
+        </p>
+        <p className="mt-1.5 flex min-w-0 items-center gap-2 text-meta text-fg-faint">
+          {showSubject && subject && <SubjectLabel name={subject.name} color={subject.color} />}
+          {showSubject && subject && <span aria-hidden>·</span>}
+          <From className={note.className} groupName={note.groupName} author={note.owner.name ?? note.owner.email ?? c.aClassmate} />
+        </p>
+      </div>
+      <div className="shrink-0 pt-1 text-meta text-fg-faint tabular">{formatDateShort(note.date)}</div>
+    </Link>
+  );
+}
+
+export function ClassTestRow({ test, subject, showSubject = true }: { test: ClassFeedTest; subject?: Subject; showSubject?: boolean }) {
+  const c = useT().account.classPage;
+  return (
+    <Link to={test.openAttemptId ? `/tests/attempts/${test.openAttemptId}` : `/tests/${test.id}`} className="group flex gap-6 py-3.5 transition-opacity active:opacity-60">
+      <div className="min-w-0 flex-1">
+        <p className="truncate font-serif text-[1.0625rem] font-medium leading-snug text-fg transition-colors group-hover:text-accent">{test.title || c.testFallback}</p>
+        <p className="mt-1.5 flex min-w-0 items-center gap-2 text-meta text-fg-faint">
+          {showSubject && subject && <SubjectLabel name={subject.name} color={subject.color} />}
+          {showSubject && subject && <span aria-hidden>·</span>}
+          <From className={test.className} groupName={test.groupName} author={test.authorName} />
+        </p>
+      </div>
+      <div className="shrink-0 pt-1 text-meta tabular text-fg-muted">
+        {test.openAttemptId ? c.inProgress : test.bestPercent !== null ? c.best(Math.round(test.bestPercent)) : c.notTaken}
+      </div>
+    </Link>
+  );
+}

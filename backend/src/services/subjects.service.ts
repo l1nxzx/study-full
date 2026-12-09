@@ -44,6 +44,7 @@ export function createSubject(userId: string, input: CreateSubjectInput) {
       name: input.name,
       icon: input.icon ?? null,
       color: input.color ?? null,
+      code: input.code ?? null,
       createdAt: FieldValue.serverTimestamp(),
       updatedAt: FieldValue.serverTimestamp(),
     };
@@ -72,8 +73,11 @@ export async function findOrCreateSubjectByName(userId: string, name: string): P
 
 export function updateSubject(userId: string, id: string, input: UpdateSubjectInput) {
   return subjectsCache.afterWrite(userId, async () => {
-    await getSubject(userId, id);
-    await collection.doc(id).update({ ...input, updatedAt: FieldValue.serverTimestamp() });
+    const before = (await getSubject(userId, id)) as unknown as { name: string; code?: string | null };
+    // Renaming a subject named by its EduPage code ("MAT" -> "Matematika") keeps the code, so
+    // classmates' notes and tests in it are still matched to it.
+    const keepCode = input.name && input.name.trim() !== before.name && !before.code && /^[A-ZÁ-Ž0-9]{2,6}$/u.test(before.name.trim()) ? { code: before.name.trim() } : {};
+    await collection.doc(id).update({ ...keepCode, ...input, updatedAt: FieldValue.serverTimestamp() });
     return getSubject(userId, id);
   });
 }

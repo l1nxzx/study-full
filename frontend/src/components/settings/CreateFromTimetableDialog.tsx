@@ -106,7 +106,8 @@ export function CreateFromTimetableDialog({ open, onOpenChange }: { open: boolea
         if (!subjectId) {
           const color = firstUnusedColor(usedColors);
           usedColors.push(color);
-          const created = await subjectsApi.createSubject({ name: p.title, color });
+          // The EduPage code stays with it, so classmates' notes and tests in this subject find it even after a rename.
+          const created = await subjectsApi.createSubject({ name: p.title, color, code: p.title });
           subjectId = created.id;
           newSubjectIds.set(p.title.toLowerCase(), created.id);
         }

@@ -2,6 +2,11 @@ import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/rea
 import * as api from "@/api/classGroups";
 import type { ClassDetail, ClassGroups } from "@/types";
 
+/** What classmates shared with your classes and groups, for your notes, tests and subjects. */
+export function useClassFeed() {
+  return useQuery({ queryKey: ["class-groups", "feed"], queryFn: api.getClassFeed, staleTime: 60_000 });
+}
+
 export function useMyClasses(enabled = true) {
   return useQuery({ queryKey: ["class-groups"], queryFn: api.listMyClasses, enabled, staleTime: 60_000 });
 }

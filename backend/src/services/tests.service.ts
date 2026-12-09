@@ -732,3 +732,43 @@ export async function classTestsOnNotes(userId: string, noteIds: string[]) {
     classes: ((d.data().sharedClassIds ?? []) as string[]).filter((c) => mine.includes(c)).map((c) => classNames.get(c)!),
   }));
 }
+
+/**
+ * Ready tests shared with a class (or a group of one) you're in, other people's, with how you did:
+ * for listing them with your own tests and under your subjects (classFeed.service.ts).
+ */
+export async function classTestsForMe(user: AuthPayload) {
+  const [classIds, groups, attemptDocs] = await Promise.all([activeClassIds(user.userId), groupsOf(user.userId), listAttemptDocs(user.userId)]);
+  const found = new Map<string, FirebaseFirestore.QueryDocumentSnapshot>();
+  for (let i = 0; i < classIds.length; i += 30) {
+    const snap = await testsCollection.where("sharedClassIds", "array-contains-any", classIds.slice(i, i + 30)).get();
+    snap.docs.forEach((d) => found.set(d.id, d));
+  }
+  const docs = [...found.values()].filter(
+    (d) =>
+      d.data().userId !== user.userId &&
+      testState(d.data()).status === "ready" &&
+      ((d.data().sharedClassIds ?? []) as string[]).some((c) => classIds.includes(c) && groupAllows(d.data(), c, groups))
+  );
+  const names = await authorNames(docs.map((d) => d.data().userId));
+  const attempts = attemptDocs.map((a) => attemptSummary(a.id, a.data()));
+  return Promise.all(
+    docs.map(async (d) => {
+      const classId = ((d.data().sharedClassIds ?? []) as string[]).find((c) => classIds.includes(c) && groupAllows(d.data(), c, groups))!;
+      const g = (d.data().sharedGroups ?? {})[classId] as ClassGroupRef | undefined;
+      const mine = attempts.filter((a) => a.testId === d.id);
+      const graded = mine.filter((a) => a.status === "graded");
+      return {
+        ...testSummary(d.id, d.data()),
+        authorId: d.data().userId as string,
+        authorName: names.get(d.data().userId) ?? "Someone",
+        authorSubjectId: (d.data().subjectId as string | null | undefined) ?? null,
+        classId,
+        groupName: g ? await groupLabel(classId, g.questionId, g.answerId) : null,
+        attemptCount: mine.length,
+        bestPercent: graded.length ? Math.max(...graded.map((a) => a.percent ?? 0)) : null,
+        openAttemptId: mine.find((a) => a.status !== "graded")?.id ?? null,
+      };
+    })
+  );
+}

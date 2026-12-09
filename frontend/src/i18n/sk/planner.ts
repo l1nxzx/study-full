@@ -211,6 +211,8 @@ export const planner: Messages["planner"] = {
     mostRecent: "Najnovšie",
     noNotesTitle: "K tomuto predmetu zatiaľ nemáš poznámky",
     noNotesDescription: "Z poznámok, ktoré sem pridáš, si môžeš urobiť kvíz alebo kartičky a pýtať sa na ne asistenta.",
+    fromClasses: "Z tvojich tried",
+    fromClassesHint: "Poznámky a testy, ktoré spolužiaci zdieľali s tvojou triedou alebo skupinou, v ich predmete s rovnakým kódom.",
     seeAllNotes: (n: number) => `Zobraziť ${sk3(n, "", "všetky ", "všetkých ")}${n} ${poznamkuAcc(n)}`,
     openTasks: "Nesplnené úlohy",
     nothingOpen: "Pri tomto predmete nemáš nič nesplnené.",

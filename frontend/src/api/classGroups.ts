@@ -1,5 +1,5 @@
 import { apiClient } from "./client";
-import type { ClassDetail, ClassNote, ClassSummary, ClassGroups, InvitePreview, ClassQuestion } from "@/types";
+import type { ClassDetail, ClassNote, ClassSummary, ClassGroups, InvitePreview, ClassQuestion, ShareRole } from "@/types";
 import type { TestSummary } from "./tests";
 
 export interface ClassTest extends TestSummary {
@@ -80,4 +80,38 @@ export function setMyAnswers(id: string, answers: Record<string, string>) {
 
 export function setMemberAnswers(id: string, userId: string, answers: Record<string, string>) {
   return apiClient.put<ClassGroups>(`/class-groups/${id}/members/${userId}/answers`, { answers }).then((r) => r.data);
+}
+
+/** A note a classmate shared with a class (or group) you're in, under your subject with the same code. */
+export interface ClassFeedNote {
+  id: string;
+  token: string;
+  title: string;
+  date: string;
+  updatedAt: string | null;
+  role: ShareRole;
+  owner: { name: string | null; email: string | null };
+  classId: string;
+  className: string;
+  groupName: string | null;
+  /** Your subject with the same code as the author's, or null. */
+  subjectId: string | null;
+}
+
+/** A ready class test a classmate shared with a class (or group) you're in. */
+export interface ClassFeedTest extends TestSummary {
+  authorName: string;
+  classId: string;
+  className: string;
+  groupName: string | null;
+  attemptCount: number;
+  bestPercent: number | null;
+  openAttemptId: string | null;
+  /** Your subject with the same code as the author's, or null. */
+  subjectId: string | null;
+}
+
+/** What classmates shared with your classes and groups, matched to your subjects. */
+export function getClassFeed() {
+  return apiClient.get<{ notes: ClassFeedNote[]; tests: ClassFeedTest[] }>("/class-groups/feed").then((r) => r.data);
 }

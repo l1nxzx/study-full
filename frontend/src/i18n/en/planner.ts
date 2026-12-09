@@ -205,6 +205,8 @@ export const planner = {
     mostRecent: "Most recent",
     noNotesTitle: "No notes for this subject yet",
     noNotesDescription: "Notes you add here can be quizzed, turned into flashcards and asked about with the assistant.",
+    fromClasses: "From your classes",
+    fromClassesHint: "Notes and tests classmates shared with your class or group, in their subject with the same code.",
     seeAllNotes: (n: number) => `See all ${n} notes`,
     openTasks: "Open tasks",
     nothingOpen: "Nothing open for this subject.",

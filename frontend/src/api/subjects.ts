@@ -5,6 +5,8 @@ export interface SubjectInput {
   name: string;
   icon?: string;
   color?: string;
+  /** The EduPage code ("MAT") of a subject made from the timetable: classmates' material in it is matched by it. */
+  code?: string | null;
 }
 
 export function listSubjects() {
