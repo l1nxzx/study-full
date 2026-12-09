@@ -97,7 +97,7 @@ function ResetPasswordDialog({ user, onClose }: { user: adminApi.AdminUser | nul
           <InlineError>{reset.error ? getErrorMessage(reset.error, a.couldNotChangePassword) : null}</InlineError>
           <DialogFooter>
             <Button type="button" variant="ghost" onClick={onClose} disabled={reset.isPending}>
-              Cancel
+              {t.common.cancel}
             </Button>
             <Button type="submit" disabled={reset.isPending || password.length < 8}>
               {reset.isPending ? t.common.saving : a.setPassword}
@@ -195,7 +195,7 @@ function AccountsTab({ users, classes }: { users: adminApi.AdminUser[]; classes:
           <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder={a.searchPlaceholder} aria-label={a.searchLabel} className="pl-9" />
         </div>
         <Segmented
-          label="Show"
+          label={a.show}
           size="sm"
           value={filter}
           onChange={setFilter}
@@ -581,7 +581,7 @@ function OverviewTab({ users, classes, codes, go }: { users: adminApi.AdminUser[
   const newThisWeek = users.filter((u) => u.createdAt && new Date(u.createdAt).getTime() > weekAgo);
   const attention: { text: ReactNode; tab: Tab }[] = [
     ...flagged.map((c) => ({ text: <><span className="font-medium">{c.name}</span>: {c.flags.join(", ")}</>, tab: "classes" as Tab })),
-    ...disabledAdmins.filter((c) => !flagged.includes(c)).map((c) => ({ text: <><span className="font-medium">{c.name}</span>:{a.disabledAdminActive.slice(1)}</>, tab: "classes" as Tab })),
+    ...disabledAdmins.filter((c) => !flagged.includes(c)).map((c) => ({ text: <><span className="font-medium">{c.name}</span>{a.disabledAdminActive}</>, tab: "classes" as Tab })),
   ];
 
   return (

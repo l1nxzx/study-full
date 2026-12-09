@@ -9,7 +9,7 @@ import { BarChart, Figure, FigureRow, RankBars } from "@/components/stats/Charts
 import { AREA_LABELS, formatShort, formatStudyTime } from "@/components/stats/format";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useAuth } from "@/hooks/useAuth";
-import { dateLocale, getLocale, tr, useT } from "@/i18n";
+import { dateLocale, getLocale, useT } from "@/i18n";
 import { capitalize, formatDateLong, formatDateWithWeekday, formatDayShort, todayISO } from "@/lib/date";
 import { weekdayLabel, weekdayLabelFull } from "@/lib/nav";
 import { FRESHNESS } from "@/lib/freshness";
@@ -31,7 +31,7 @@ import {
 } from "@/lib/usage";
 import { cn } from "@/lib/utils";
 
-// A month in the interface language ("December 2026" / "December 2026"); Slovak months start lower case.
+// A month in the interface language ("December 2026" / "december 2026"), capitalized for Slovak.
 function formatMonth(month: string, pattern: string): string {
   const text = format(parseISO(`${month}-01`), pattern, { locale: dateLocale() });
   return getLocale() === "sk" ? capitalize(text) : text;
