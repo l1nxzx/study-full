@@ -146,6 +146,7 @@ export const tests = {
     sharedWith: (name: string) => `Shared with ${name}`,
     stopSharingLabel: (name: string) => `Stop sharing with ${name}`,
     stopSharingTitle: "Stop sharing (people keep the tries they made)",
+    wholeClass: "(whole class)",
     shareWithClass: "Share with a class",
     classHint: "Everyone in the class can take it; each sees only their own results.",
     quote: (text: string) => `"${text}"`,

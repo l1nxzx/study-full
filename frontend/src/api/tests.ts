@@ -95,7 +95,8 @@ export interface TestDetail extends TestSummary {
   /** Your own test (you can share, write again or delete it); otherwise a class test. */
   mine?: boolean;
   /** Classes it is shared with. */
-  sharedWith?: { id: string; name: string }[];
+  /** Classes it's shared with; `groupName` when only one group of the class ("German group: 1"). */
+  sharedWith?: { id: string; name: string; groupName?: string | null }[];
   /** Who wrote it, for a class test. */
   author?: { name: string | null; email: string | null } | null;
 }
@@ -115,8 +116,9 @@ export function classTestsOnNotes(noteIds: string[]) {
   return apiClient.get<ClassTestMatch[]>("/tests/class-matches", { params: { noteIds: noteIds.join(",") } }).then((r) => r.data);
 }
 
-export function shareTest(id: string, classId: string) {
-  return apiClient.post<TestDetail>(`/tests/${id}/share`, { classId }).then((r) => r.data);
+/** Shares a test with a class, or (`group`) with one group of it. */
+export function shareTest(id: string, classId: string, group: { questionId: string; answerId: string } | null = null) {
+  return apiClient.post<TestDetail>(`/tests/${id}/share`, { classId, group }).then((r) => r.data);
 }
 
 export function unshareTest(id: string, classId: string) {
@@ -147,7 +149,7 @@ export function getTest(id: string) {
 }
 
 // Returns at once with status "generating"; the questions are written in the background.
-export function createTest(input: { noteIds: string[]; title?: string; settings: TestSettings; shareWithClassId?: string }) {
+export function createTest(input: { noteIds: string[]; title?: string; settings: TestSettings; shareWithClassId?: string; shareWithGroup?: { questionId: string; answerId: string } | null }) {
   return apiClient.post<TestDetail>("/tests", input).then((r) => r.data);
 }
 

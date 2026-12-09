@@ -334,6 +334,7 @@ export const notes = {
     accessFor: (email: string) => `Access for ${email}`,
     removeAccess: "Remove access",
     block: "Block",
+    wholeClass: "(whole class)",
     classSuffix: "(class)",
     accessForClass: (name: string) => `Access for the class ${name}`,
     stopSharing: "Stop sharing",

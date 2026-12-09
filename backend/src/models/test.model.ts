@@ -18,9 +18,11 @@ export const createTestSchema = z.object({
   settings: testSettingsSchema,
   // Share it with a class you're in as soon as it is written (its members can take it).
   shareWithClassId: z.string().min(1).max(64).optional(),
+  // Only one group of that class (an answer to one of its questions); absent: the whole class.
+  shareWithGroup: z.object({ questionId: z.string().min(1).max(40), answerId: z.string().min(1).max(40) }).nullable().optional(),
 });
 
-export const shareTestSchema = z.object({ classId: z.string().min(1).max(64) });
+export const shareTestSchema = z.object({ classId: z.string().min(1).max(64), group: z.object({ questionId: z.string().min(1).max(40), answerId: z.string().min(1).max(40) }).nullable().optional() });
 
 export const saveTestAnswersSchema = z.object({
   answers: z.record(z.string().max(20), z.string().max(20000)),

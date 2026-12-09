@@ -43,6 +43,7 @@ function NotesTab({ classId }: { classId: string }) {
               <span className="block truncate font-serif text-[1.0625rem] font-medium text-fg group-hover:text-accent">{n.title}</span>
               <span className="mt-0.5 block truncate text-meta text-fg-muted">
                 {n.mine ? c.yours : (n.owner.name ?? n.owner.email ?? c.aClassmate)} · {format(parseISO(n.date), c.datePattern, { locale: dateLocale() })}
+                {n.group && <span className="text-accent"> · {n.group}</span>}
               </span>
             </span>
             <span className="shrink-0 text-meta text-fg-faint">{n.role === "editor" || n.role === "owner" ? c.canEdit : c.viewOnly}</span>
@@ -83,6 +84,7 @@ function TestsTab({ classId }: { classId: string }) {
                 <span className="block truncate text-[0.9375rem] font-medium text-fg group-hover:text-accent">{t.title || c.testFallback}</span>
                 <span className="mt-0.5 block truncate text-meta text-fg-muted">
                   {c.testMeta(t.mine ? c.yours : t.authorName, t.questionCount, t.estimatedMinutes)}
+                  {t.group && <span className="text-accent"> · {t.group}</span>}
                 </span>
               </span>
               <span className="shrink-0 text-meta tabular text-fg-muted">

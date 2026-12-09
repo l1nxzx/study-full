@@ -5,6 +5,8 @@ import type { TestSummary } from "./tests";
 export interface ClassTest extends TestSummary {
   mine: boolean;
   authorName: string;
+  /** Shared with one group of the class ("German group: 1") rather than all of it. */
+  group?: string | null;
   attemptCount: number;
   bestPercent: number | null;
   openAttemptId: string | null;

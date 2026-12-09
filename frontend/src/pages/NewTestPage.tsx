@@ -19,7 +19,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
 import { useAiStatus } from "@/hooks/useAiStatus";
 import { useNotes } from "@/hooks/useNotes";
-import { useAllClassNotes, useMyClasses } from "@/hooks/useClassGroups";
+import { audienceKey, useAllClassNotes, useAudiences, useMyClasses } from "@/hooks/useClassGroups";
 import { useSubjects } from "@/hooks/useSubjects";
 import { rememberWritingTest } from "@/hooks/useTestWritingWatcher";
 import { QuestionMix } from "@/components/tests/QuestionMix";
@@ -98,6 +98,9 @@ export function NewTestPage() {
     };
   const [title, setTitle] = useState("");
   const [shareWith, setShareWith] = useState<string>("none");
+  // A class or one of its groups (e.g. only German group 1).
+  const audiences = useAudiences();
+  const shareAudience = audiences.find((a) => audienceKey(a) === shareWith) ?? null;
   // A class test on exactly these notes already exists: offered before writing the same one again.
   const selectedKey = [...selected].sort().join(",");
   const { data: matches } = useQuery({
@@ -163,7 +166,7 @@ export function NewTestPage() {
       testsApi.createTest({
         noteIds: [...selected],
         ...(title.trim() ? { title: title.trim() } : {}),
-        ...(shareWith !== "none" ? { shareWithClassId: shareWith } : {}),
+        ...(shareAudience ? { shareWithClassId: shareAudience.classId, shareWithGroup: shareAudience.group } : {}),
         settings,
       }),
     onSuccess: (test) => {
@@ -414,9 +417,16 @@ export function NewTestPage() {
                   </SelectTrigger>
                   <SelectContent>
                     <SelectItem value="none">{t.tests.newTest.nobody}</SelectItem>
-                    {activeClasses.map((c) => (
-                      <SelectItem key={c.id} value={c.id}>
-                        {c.name}
+                    {audiences.map((a) => (
+                      <SelectItem key={audienceKey(a)} value={audienceKey(a)}>
+                        {a.group ? (
+                          <span className="pl-3">
+                            <span className="text-fg-faint">{a.className} · </span>
+                            {a.groupName}
+                          </span>
+                        ) : (
+                          a.className
+                        )}
                       </SelectItem>
                     ))}
                   </SelectContent>

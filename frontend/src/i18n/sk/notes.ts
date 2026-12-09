@@ -345,6 +345,7 @@ export const notes: Messages["notes"] = {
     accessFor: (email: string) => `Prístup pre ${email}`,
     removeAccess: "Odobrať prístup",
     block: "Zablokovať",
+    wholeClass: "(celá trieda)",
     classSuffix: "(trieda)",
     accessForClass: (name: string) => `Prístup pre triedu ${name}`,
     stopSharing: "Prestať zdieľať",

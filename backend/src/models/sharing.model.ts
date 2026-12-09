@@ -15,8 +15,18 @@ export const updateSharingSchema = z.object({
   allowCopy: z.boolean().optional(),
   // People who may never open the note, even with an open link, and can't be added. Omitted: unchanged.
   blocked: z.array(email).max(200).optional(),
-  // Classes the note is shared with: everyone in the class, as long as they are in it. Omitted: unchanged.
-  classes: z.array(z.object({ classId: z.string().min(1).max(64), role: shareRoleSchema })).max(10).optional(),
+  // Classes the note is shared with: everyone in the class, or one group of it (an answer to one of
+  // the class's questions), as long as they are in it. Omitted: unchanged.
+  classes: z
+    .array(
+      z.object({
+        classId: z.string().min(1).max(64),
+        role: shareRoleSchema,
+        group: z.object({ questionId: z.string().min(1).max(40), answerId: z.string().min(1).max(40) }).nullable().optional(),
+      })
+    )
+    .max(20)
+    .optional(),
   people: z
     .array(
       z.object({
