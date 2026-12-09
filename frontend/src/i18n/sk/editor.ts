@@ -79,7 +79,7 @@ export const editor: Messages["editor"] = {
     altPlaceholder: "Čo obrázok zobrazuje",
     labels: "Popisy",
     addLabel: "Pridať popis",
-    labelsEmpty: "Popis je názov vedľa obrázka so šípkou na niektorú jeho časť. Stlač Pridať popis a potom klikni na danú časť.",
+    labelsEmpty: "Popis je názov vedľa obrázka so šípkou na niektorú jeho časť. Stlač „Pridať popis“ a potom klikni na danú časť.",
     labelN: (n: number) => `Popis ${n}`,
     labelPlaceholder: "Názov časti",
     pointElsewhere: "Ukázať na iné miesto",

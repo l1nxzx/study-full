@@ -141,7 +141,7 @@ export const shell: Messages["shell"] = {
   },
   chatHints: {
     schedule: "Opýtaj sa na najbližšie hodiny, suplovanie alebo zrušené hodiny.",
-    tasks: "Opýtaj sa, čo máš odovzdať alebo čo urobiť najskôr.",
+    tasks: "Opýtaj sa, čo máš odovzdať alebo čím začať.",
     subject: "Opýtaj sa na poznámky alebo úlohy z tohto predmetu.",
     general: "Opýtaj sa ma čokoľvek o svojom učení.",
   },

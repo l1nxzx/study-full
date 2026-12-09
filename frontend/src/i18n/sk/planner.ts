@@ -27,7 +27,7 @@ export const planner: Messages["planner"] = {
 
   dashboard: {
     greeting: (hour: number) => (hour < 10 ? "Dobré ráno" : hour < 18 ? "Dobrý deň" : "Dobrý večer"),
-    summaryNoClasses: "dnes nemáš žiadne hodiny",
+    summaryNoClasses: "dnes žiadne hodiny",
     summaryClasses: (n: number) => `dnes ${n} ${hodina(n)}`,
     summaryNothingDue: "tento týždeň žiadne termíny",
     summaryDue: (n: number) => `tento týždeň ${n} ${termin(n)}`,
@@ -141,7 +141,7 @@ export const planner: Messages["planner"] = {
     allSubjects: "Všetky predmety",
     open: "Nesplnené",
     done: "Splnené",
-    allCaughtUp: "Nič nesplnené. Všetko máš hotové.",
+    allCaughtUp: "Nemáš nič nesplnené. Všetko je hotové.",
     nothingDone: "Zatiaľ nemáš nič označené ako splnené.",
   },
 
@@ -177,7 +177,7 @@ export const planner: Messages["planner"] = {
     counting: "Zisťuje sa počet poznámok...",
     itsNotes: "Jeho poznámky",
     keep: (n: number) => `Ponechať ${n} ${poznamkuAcc(n)}`,
-    keepDetail: "Zostanú v Poznámkach, bez predmetu. Kedykoľvek im môžeš priradiť iný predmet.",
+    keepDetail: "Zostanú v sekcii Poznámky bez predmetu. Kedykoľvek im môžeš priradiť iný predmet.",
     deleteToo: (n: number) => `Vymazať aj ${n} ${poznamkuAcc(n)}`,
     deleteTooDetail: "Natrvalo sa vymažú aj s prílohami.",
     noNotes: "Nemá žiadne poznámky.",
@@ -207,7 +207,7 @@ export const planner: Messages["planner"] = {
     mostRecent: "Najnovšie",
     noNotesTitle: "K tomuto predmetu zatiaľ nemáš poznámky",
     noNotesDescription: "Z poznámok, ktoré sem pridáš, si môžeš urobiť kvíz alebo kartičky a pýtať sa na ne asistenta.",
-    seeAllNotes: (n: number) => `Zobraziť ${sk3(n, "celú", "všetky", "všetkých")} ${n} ${poznamkuAcc(n)}`,
+    seeAllNotes: (n: number) => `Zobraziť ${sk3(n, "", "všetky ", "všetkých ")}${n} ${poznamkuAcc(n)}`,
     openTasks: "Nesplnené úlohy",
     nothingOpen: "Pri tomto predmete nemáš nič nesplnené.",
     weeklyClasses: "Pravidelné hodiny",

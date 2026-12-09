@@ -45,7 +45,7 @@ export const common: Messages["common"] = {
   inMinutes: (n: number) => `O ${n} min`,
   inHours: (hours: number, minutes: number) => (minutes === 0 ? `O ${hours} h` : `O ${hours} h ${minutes} min`),
   language: "Jazyk",
-  languageDescription: "Jazyk ponúk, tlačidiel a správ. Ukladá sa do tvojho účtu, takže ťa sprevádza na každom zariadení.",
+  languageDescription: "Jazyk ponúk, tlačidiel a správ. Ukladá sa do tvojho účtu, takže platí na všetkých tvojich zariadeniach.",
   languageNames: { en: "English", sk: "Slovenčina" },
   minutesShort: (n: number) => `${n} min`,
   items: (n: number) => `${n} ${sk3(n, "položka", "položky", "položiek")}`,

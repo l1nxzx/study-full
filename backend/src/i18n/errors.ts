@@ -42,7 +42,7 @@ const MESSAGES: Record<string, string> = {
   // Admin.
   "Only the superadmin can do this.": "Toto môže urobiť iba superadmin.",
   "This is your own account; use another account.": "Toto je tvoj vlastný účet. Použi iný účet.",
-  "A superadmin's password can only be changed by themselves.": "Heslo superadmina môže zmeniť iba jeho vlastník.",
+  "A superadmin's password can only be changed by themselves.": "Heslo superadmina si môže zmeniť iba on sám.",
   "A superadmin account cannot be disabled from the admin panel.": "Účet superadmina sa v administrácii nedá deaktivovať.",
 
   // AI.
