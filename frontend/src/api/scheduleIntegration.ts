@@ -6,6 +6,10 @@ export interface ScheduleIntegrationStatus {
   lastSyncAt: string | null;
   lastSyncStatus: "ok" | "error" | null;
   lastSyncError: string | null;
+  /** Set when you see a class's shared timetable instead of your own link. */
+  classSource?: { classId: string; className: string; syncedAt: string | null; syncStatus: "ok" | "error" | null; syncError: string | null; unanswered: number } | null;
+  /** Classes in which a shared timetable is on: what you can choose instead of your own link. */
+  classOptions?: { id: string; name: string }[];
 }
 
 export function getStatus() {
@@ -22,4 +26,9 @@ export function syncNow() {
 
 export function disconnect() {
   return apiClient.delete("/schedule-integration");
+}
+
+// "personal" (your own link) or a class's id: which timetable you see.
+export function setSource(source: string) {
+  return apiClient.put("/schedule-integration/source", { source });
 }

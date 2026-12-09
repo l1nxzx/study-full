@@ -1,5 +1,5 @@
 import { apiClient } from "./client";
-import type { ClassDetail, ClassNote, ClassSummary, InvitePreview } from "@/types";
+import type { ClassDetail, ClassNote, ClassSummary, ClassTimetable, InvitePreview, TimetableQuestion } from "@/types";
 import type { TestSummary } from "./tests";
 
 export interface ClassTest extends TestSummary {
@@ -61,4 +61,33 @@ export function joinClass(code: string) {
 // The address an invite opens: /join/<code> on this site.
 export function inviteUrl(code: string) {
   return `${window.location.origin}/join/${code}`;
+}
+
+// The class's shared timetable.
+export function getTimetable(id: string) {
+  return apiClient.get<ClassTimetable>(`/class-groups/${id}/timetable`).then((r) => r.data);
+}
+
+export function updateTimetable(id: string, input: { enabled: boolean; allowSkip: boolean; welcome: string | null; questions: TimetableQuestion[] }) {
+  return apiClient.put<ClassTimetable>(`/class-groups/${id}/timetable`, input).then((r) => r.data);
+}
+
+export function addTimetableLink(id: string, icsUrl: string) {
+  return apiClient.post<ClassTimetable>(`/class-groups/${id}/timetable/links`, { icsUrl }).then((r) => r.data);
+}
+
+export function removeTimetableLink(id: string, linkId: string) {
+  return apiClient.delete<ClassTimetable>(`/class-groups/${id}/timetable/links/${linkId}`).then((r) => r.data);
+}
+
+export function syncTimetable(id: string) {
+  return apiClient.post<ClassTimetable>(`/class-groups/${id}/timetable/sync`).then((r) => r.data);
+}
+
+export function setMyAnswers(id: string, answers: Record<string, string>) {
+  return apiClient.put<ClassTimetable>(`/class-groups/${id}/answers`, { answers }).then((r) => r.data);
+}
+
+export function setMemberAnswers(id: string, userId: string, answers: Record<string, string>) {
+  return apiClient.put<ClassTimetable>(`/class-groups/${id}/members/${userId}/answers`, { answers }).then((r) => r.data);
 }

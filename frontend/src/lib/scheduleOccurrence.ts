@@ -20,6 +20,8 @@ export interface ScheduleOccurrence {
   changeNote: string | null;
   /** What changed (subject, room, teacher) and what it was before; null when nothing did. */
   changes: LessonChanges | null;
+  /** From a class's shared timetable: a group lesson you haven't said whether you attend. */
+  pendingGroup: boolean;
   isImported: boolean;
   sourceClassId: string | null;
 }
@@ -43,6 +45,7 @@ function fromScheduleEvent(event: ScheduleEvent, subjectById: Map<string, Subjec
     status: event.status,
     changeNote: event.changeNote,
     changes: event.changes ?? null,
+    pendingGroup: event.pendingGroup === true,
     isImported: true,
     sourceClassId: null,
   };
@@ -65,6 +68,7 @@ function fromClass(classItem: ClassEntity, date: string, subjectById: Map<string
     status: "scheduled",
     changeNote: null,
     changes: null,
+    pendingGroup: false,
     isImported: false,
     sourceClassId: classItem.id,
   };

@@ -1,7 +1,8 @@
 import { Router } from "express";
 import * as controller from "../controllers/classGroups.controller";
 import { validateBody } from "../middleware/validate";
-import { createClassGroupSchema, transferAdminSchema, updateClassGroupSchema } from "../models/classGroup.model";
+import { answersSchema, createClassGroupSchema, timetableConfigSchema, transferAdminSchema, updateClassGroupSchema } from "../models/classGroup.model";
+import { connectScheduleSchema } from "../models/scheduleIntegration.model";
 
 // Classes (services/classGroups.service.ts). Mounted behind requireAuth.
 const router = Router();
@@ -16,5 +17,13 @@ router.delete("/:id/members/:userId", controller.removeMember);
 router.post("/:id/admin", validateBody(transferAdminSchema), controller.transferAdmin);
 router.get("/:id/notes", controller.notes);
 router.get("/:id/tests", controller.classTests);
+// The class timetable: settings and questions (admin), links (members add their own), answers.
+router.get("/:id/timetable", controller.getTimetable);
+router.put("/:id/timetable", validateBody(timetableConfigSchema), controller.updateTimetable);
+router.post("/:id/timetable/links", validateBody(connectScheduleSchema), controller.addTimetableLink);
+router.delete("/:id/timetable/links/:linkId", controller.removeTimetableLink);
+router.post("/:id/timetable/sync", controller.syncTimetable);
+router.put("/:id/answers", validateBody(answersSchema), controller.setMyAnswers);
+router.put("/:id/members/:userId/answers", validateBody(answersSchema), controller.setMemberAnswers);
 
 export default router;

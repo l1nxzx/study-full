@@ -18,3 +18,25 @@ export const suspendClassSchema = z.object({
   reason: z.string().trim().max(200).nullable().optional(),
 });
 export const allowClassesSchema = z.object({ enabled: z.boolean() });
+
+// Class timetable (services/classTimetable.service.ts)
+const id = z.string().trim().min(1).max(40);
+export const timetableConfigSchema = z.object({
+  enabled: z.boolean(),
+  allowSkip: z.boolean(),
+  welcome: z.string().trim().max(1000).nullable(),
+  questions: z
+    .array(
+      z.object({
+        id,
+        label: z.string().trim().min(1, "Give the question a name").max(80),
+        answers: z
+          .array(z.object({ id, label: z.string().trim().min(1, "Give the answer a name").max(60), groups: z.array(z.string().max(120)).max(20) }))
+          .min(2, "A question needs at least two answers")
+          .max(8),
+      })
+    )
+    .max(12),
+});
+export const answersSchema = z.object({ answers: z.record(z.string().max(40), z.string().max(40)) });
+export const timetableSourceSchema = z.object({ source: z.string().trim().min(1).max(64) });

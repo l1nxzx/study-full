@@ -9,8 +9,10 @@ import {
   useConnectSchedule,
   useDisconnectSchedule,
   useScheduleIntegrationStatus,
+  useSetTimetableSource,
   useSyncScheduleNow,
 } from "@/hooks/useScheduleIntegration";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useT } from "@/i18n";
 import { relativeSyncTime } from "@/lib/date";
 import { SettingsSection } from "./SettingsSection";
@@ -20,6 +22,7 @@ export function ScheduleIntegrationCard() {
   const connectMutation = useConnectSchedule();
   const syncMutation = useSyncScheduleNow();
   const disconnectMutation = useDisconnectSchedule();
+  const sourceMutation = useSetTimetableSource();
   const t = useT().account.scheduleImport;
 
   const [icsUrl, setIcsUrl] = useState("");
@@ -36,11 +39,33 @@ export function ScheduleIntegrationCard() {
     }
   }
 
+  // In a class that shares a timetable: which one you see (your own link is kept either way).
+  const tt = useT().account.classTimetable;
+  const options = status?.classOptions ?? [];
+  const sourceSelect = options.length > 0 && (
+    <Field label={tt.sourceTitle} htmlFor="timetable-source" hint={tt.sourceHint} className="mb-6">
+      <Select value={status?.classSource?.classId ?? "personal"} onValueChange={(v) => sourceMutation.mutate(v)} disabled={sourceMutation.isPending}>
+        <SelectTrigger id="timetable-source" className="sm:w-72">
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          {options.map((o) => (
+            <SelectItem key={o.id} value={o.id}>
+              {tt.sourceClass(o.name)}
+            </SelectItem>
+          ))}
+          <SelectItem value="personal">{tt.sourceOwn}</SelectItem>
+        </SelectContent>
+      </Select>
+    </Field>
+  );
+
   return (
     <SettingsSection
       title={t.title}
       description={t.description}
     >
+      {sourceSelect}
       {isLoading ? null : status?.connected ? (
         <div className="space-y-4">
           <div className="text-sm">

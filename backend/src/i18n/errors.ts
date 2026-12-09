@@ -108,6 +108,18 @@ const MESSAGES: Record<string, string> = {
   // Node's fetch, when the calendar's server can't be reached.
   "fetch failed": "Kalendár sa nepodarilo stiahnuť. Skontroluj odkaz a pripojenie.",
 
+  // Class timetables.
+  "You've already added your link to this class. Remove it first to add another.":
+    "Svoj odkaz si do tejto triedy už pridal. Ak chceš pridať iný, najprv ho odstráň.",
+  "Couldn't read this calendar link. Check it is your EduPage calendar link.":
+    "Tento odkaz na kalendár sa nepodarilo načítať. Skontroluj, či je to tvoj odkaz na kalendár z EduPage.",
+  "Two questions have the same id.": "Dve otázky majú rovnaké označenie.",
+  "Two answers of a question have the same id.": "Dve odpovede jednej otázky majú rovnaké označenie.",
+  "Give the question a name": "Zadaj názov otázky",
+  "Give the answer a name": "Zadaj názov odpovede",
+  "A question needs at least two answers": "Otázka musí mať aspoň dve odpovede",
+  "Could not read the calendar": "Kalendár sa nepodarilo načítať",
+
   // Labels the server puts in responses (not stored).
   "Class session": "Záznam z hodiny",
 
@@ -153,6 +165,7 @@ const NOT_FOUND: Record<string, string> = {
   attachment: "Príloha sa nenašla",
   version: "Verzia sa nenašla",
   member: "Člen sa nenašiel",
+  link: "Odkaz sa nenašiel",
   user: "Používateľ sa nenašiel",
   "referral code": "Pozývací kód sa nenašiel",
 };
@@ -177,6 +190,20 @@ const PATTERNS: [RegExp, (m: RegExpMatchArray) => string | null][] = [
     },
   ],
   [/^(.+) is blocked from this note\. Unblock them first\.$/, (m) => `${m[1]} má k tejto poznámke zablokovaný prístup. Najprv zruš blokovanie.`],
+  [
+    /^A class can have at most (\d+) links\.$/,
+    (m) => {
+      const n = Number(m[1]);
+      return `Trieda môže mať najviac ${n} ${sk3(n, "odkaz", "odkazy", "odkazov")}.`;
+    },
+  ],
+  [
+    /^(\d+) of (\d+) links couldn't be read$/,
+    (m) => {
+      const n = Number(m[2]);
+      return `${m[1]} z ${n} ${sk3(n, "odkazu", "odkazov", "odkazov")} sa nepodarilo načítať`;
+    },
+  ],
   [/^No route for (\S+) (.*)$/, (m) => `Pre ${m[1]} ${m[2]} neexistuje žiadna cesta`],
 
   // Calendar feed downloads (node-ical reports the HTTP status, fetch an unusable URL).

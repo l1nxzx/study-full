@@ -47,7 +47,11 @@ export type ClassActivityType =
   | "admin_transferred"
   | "suspended"
   | "unsuspended"
-  | "deleted";
+  | "deleted"
+  | "timetable_on"
+  | "timetable_off"
+  | "timetable_link_added"
+  | "timetable_link_removed";
 
 function memberId(classId: string, userId: string) {
   return `${classId}_${userId}`;
@@ -59,7 +63,7 @@ function newInviteCode() {
   return Array.from(randomBytes(12), (b) => alphabet[b % alphabet.length]).join("");
 }
 
-async function log(classId: string, className: string, type: ClassActivityType, actor: { userId: string | null; email: string | null }, targetEmail: string | null = null) {
+export async function log(classId: string, className: string, type: ClassActivityType, actor: { userId: string | null; email: string | null }, targetEmail: string | null = null) {
   await activity.add({ classId, className, type, actorId: actor.userId, actorEmail: actor.email, targetEmail, at: new Date().toISOString() });
 }
 
@@ -98,18 +102,18 @@ async function classDoc(classId: string) {
   return doc;
 }
 
-async function membership(classId: string, userId: string) {
+export async function membership(classId: string, userId: string) {
   const doc = await members.doc(memberId(classId, userId)).get();
   return doc.exists ? (doc.data() as { role: Role; email: string }) : null;
 }
 
-async function requireMember(classId: string, userId: string) {
+export async function requireMember(classId: string, userId: string) {
   const [cls, me] = await Promise.all([classDoc(classId), membership(classId, userId)]);
   if (!me) throw AppError.notFound("class");
   return { cls, me };
 }
 
-async function requireAdmin(classId: string, userId: string) {
+export async function requireAdmin(classId: string, userId: string) {
   const { cls, me } = await requireMember(classId, userId);
   if (me.role !== "admin") throw AppError.forbidden("Only the class admin can do this.");
   return { cls, me };
@@ -262,9 +266,16 @@ export async function transferAdmin(user: AuthPayload, classId: string, targetId
 }
 
 async function deleteEverything(classId: string) {
-  const list = await members.where("classId", "==", classId).get();
+  const [list, links] = await Promise.all([
+    members.where("classId", "==", classId).get(),
+    db.collection("classTimetableLinks").where("classId", "==", classId).get(),
+  ]);
   const batch = db.batch();
   list.docs.forEach((d) => batch.delete(d.ref));
+  // Its timetable: settings, the lessons read from the links, and the links (they are classmates' private links).
+  links.docs.forEach((d) => batch.delete(d.ref));
+  batch.delete(db.collection("classTimetables").doc(classId));
+  batch.delete(db.collection("classTimetableLessons").doc(classId));
   batch.delete(groups.doc(classId));
   await batch.commit();
   forgetAllMemberships();

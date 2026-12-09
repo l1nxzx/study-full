@@ -1,6 +1,6 @@
 import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import * as api from "@/api/classGroups";
-import type { ClassDetail } from "@/types";
+import type { ClassDetail, ClassTimetable } from "@/types";
 
 export function useMyClasses(enabled = true) {
   return useQuery({ queryKey: ["class-groups"], queryFn: api.listMyClasses, enabled, staleTime: 60_000 });
@@ -34,5 +34,22 @@ export function useClassAction<T>(id: string, action: (input: T) => Promise<Clas
       if (data) queryClient.setQueryData(["class-groups", id], data);
     },
     onSettled: () => void queryClient.invalidateQueries({ queryKey: ["class-groups"] }),
+  });
+}
+
+export function useClassTimetable(id: string | undefined, enabled = true) {
+  return useQuery({ queryKey: ["class-groups", id, "timetable"], queryFn: () => api.getTimetable(id!), enabled: Boolean(id) && enabled, staleTime: 30_000 });
+}
+
+// A change to the class timetable answers with the timetable as it is now; the schedule is read again.
+export function useTimetableAction<T>(id: string, action: (input: T) => Promise<ClassTimetable>) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: action,
+    onSuccess: (data) => {
+      queryClient.setQueryData(["class-groups", id, "timetable"], data);
+      void queryClient.invalidateQueries({ queryKey: ["scheduleEvents"] });
+      void queryClient.invalidateQueries({ queryKey: ["scheduleIntegration"] });
+    },
   });
 }
