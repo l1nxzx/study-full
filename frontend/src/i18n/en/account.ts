@@ -340,6 +340,7 @@ export const account = {
     addClassmateLink: "Add a classmate's link",
     addClassmateHint: "A link someone sent you, so the class gets their groups. Give it a name to tell the links apart.",
     addClassmateButton: "Add link",
+    otherSubject: (these: string, others: string) => `This group is in ${these}, the other answers in ${others}. Is it the right group?`,
     linkName: "Whose link",
     linkNamePlaceholder: "e.g. Ana",
     linkOf: (name: string) => `${name}'s link`,

@@ -401,6 +401,11 @@ function QuestionCard({ q, all, groups, onChange, t }: { q: TimetableQuestion; a
         <div className="space-y-2 p-3">
           {q.answers.map((a, ai) => {
             const followUps = children.filter((c) => c.showIf?.answerId === a.id);
+            // A group in another subject than the rest of the question's groups ("NEJ" under English).
+            const subjectsOf = (gs: string[]) => new Set(gs.flatMap((g) => groups.find((x) => x.label === g)?.subjects ?? []));
+            const mineSubjects = subjectsOf(a.groups);
+            const otherSubjects = subjectsOf(q.answers.filter((x) => x.id !== a.id).flatMap((x) => x.groups));
+            const mismatch = mineSubjects.size > 0 && otherSubjects.size > 0 && ![...mineSubjects].some((x) => otherSubjects.has(x));
             return (
               <div key={a.id}>
                 <div className="flex items-center gap-2">
@@ -430,6 +435,9 @@ function QuestionCard({ q, all, groups, onChange, t }: { q: TimetableQuestion; a
                   </p>
                 ) : (
                   a.label.trim() && answerNeedsLink(a, all) && <p className="mt-1 text-meta text-fg-faint">{t.noLinkYet}</p>
+                )}
+                {mismatch && (
+                  <p className="mt-1 text-meta text-warn">{t.otherSubject([...mineSubjects].join(", "), [...otherSubjects].join(", "))}</p>
                 )}
               </div>
             );
