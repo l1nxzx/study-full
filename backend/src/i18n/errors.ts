@@ -56,6 +56,11 @@ const MESSAGES: Record<string, string> = {
   "The AI response didn't match the expected format. Please try again.": "Odpoveď AI nemala očakávaný formát. Skús to znova.",
   "The AI couldn't write the test. Please try again.": "AI nedokázala vytvoriť test. Skús to znova.",
 
+  // A test that could not be written or graded (stored in English, translated when sent).
+  "Writing the test was interrupted.": "Písanie testu sa prerušilo.",
+  "Writing the test failed.": "Test sa nepodarilo vytvoriť.",
+  "Grading failed": "Hodnotenie zlyhalo",
+
   // Files.
   "No file uploaded": "Nenahral sa žiadny súbor",
   "Only pictures can be placed in a note": "Do poznámky môžeš vložiť iba obrázky",
@@ -225,4 +230,27 @@ export function translateFieldErrors(
     out[field] = messages?.map((m) => translateMessage(m, lang));
   }
   return out;
+}
+
+const STORED_ERROR_FIELDS = new Set(["generationError", "gradingError"]);
+
+/**
+ * Translates the error texts a test or attempt carries (`generationError`, `gradingError`), which
+ * are stored in English, in a response body of any shape. Returns a copy; the stored data is untouched.
+ */
+export function translateStoredErrors<T>(body: T, target: Request | Language): T {
+  const lang = typeof target === "string" ? target : requestLanguage(target);
+  if (lang === "en") return body;
+  const walk = (value: unknown): unknown => {
+    if (Array.isArray(value)) return value.map(walk);
+    if (value && typeof value === "object" && Object.getPrototypeOf(value) === Object.prototype) {
+      const out: Record<string, unknown> = {};
+      for (const [key, v] of Object.entries(value)) {
+        out[key] = STORED_ERROR_FIELDS.has(key) && typeof v === "string" ? translateMessage(v, lang) : walk(v);
+      }
+      return out;
+    }
+    return value;
+  };
+  return walk(body) as T;
 }

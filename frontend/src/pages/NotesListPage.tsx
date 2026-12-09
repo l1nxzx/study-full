@@ -13,6 +13,8 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useNotes } from "@/hooks/useNotes";
 import { useSavedSharedNotes, useSharedWithMe, useUnsaveSharedNote } from "@/hooks/useSharing";
 import { useSubjects } from "@/hooks/useSubjects";
+import { dateLocale, getLocale, useT } from "@/i18n";
+import { capitalize } from "@/lib/date";
 import type { Note, SavedSharedNote, SharedWithMeNote } from "@/types";
 
 // A row of the list: one of your notes, or a shared note you added (by the note's date, or the day
@@ -21,6 +23,12 @@ type ListItem = { kind: "own"; note: Note } | { kind: "shared"; note: SavedShare
 
 function itemDate(item: ListItem): string {
   return item.kind === "own" ? item.note.date : (item.note.date ?? item.note.addedAt.slice(0, 10));
+}
+
+// "December 2026" / "December 2026" (Slovak uses the nominative month name, capitalised as a heading).
+function monthLabel(dateStr: string): string {
+  if (getLocale() === "sk") return capitalize(format(parseISO(dateStr), "LLLL yyyy", { locale: dateLocale() }));
+  return format(parseISO(dateStr), "MMMM yyyy", { locale: dateLocale() });
 }
 
 // Notes grouped by the month they were taken, newest first - the way a binder is organised.
@@ -34,15 +42,16 @@ function groupByMonth(items: ListItem[]): { label: string; items: ListItem[] }[]
   }
   return [...groups.entries()]
     .sort(([a], [b]) => b.localeCompare(a))
-    .map(([key, list]) => ({ label: format(parseISO(`${key}-01`), "MMMM yyyy"), items: list }));
+    .map(([key, list]) => ({ label: monthLabel(`${key}-01`), items: list }));
 }
 
 // Notes other people shared with you by email, under your own.
 function SharedWithYou({ notes }: { notes: SharedWithMeNote[] }) {
+  const t = useT();
   return (
     <section className="mt-12">
       <h2 className="group-label flex items-center gap-1.5 border-b border-rule pb-2">
-        <Users className="size-3.5" /> Shared with you
+        <Users className="size-3.5" /> {t.notes.list.sharedWithYou}
       </h2>
       <div className="divide-y divide-rule">
         {notes.map((note) => (
@@ -50,10 +59,10 @@ function SharedWithYou({ notes }: { notes: SharedWithMeNote[] }) {
             <span className="min-w-0">
               <span className="block truncate text-sm font-medium text-fg">{note.title}</span>
               <span className="mt-0.5 block truncate text-meta text-fg-muted">
-                {note.owner.name || note.owner.email || "Someone"} · {format(parseISO(note.date), "d MMM yyyy")}
+                {note.owner.name || note.owner.email || t.notes.list.someone} · {format(parseISO(note.date), getLocale() === "sk" ? "d. M. yyyy" : "d MMM yyyy", { locale: dateLocale() })}
               </span>
             </span>
-            <span className="shrink-0 text-meta text-fg-faint">{note.role === "editor" ? "Can edit" : "View only"}</span>
+            <span className="shrink-0 text-meta text-fg-faint">{note.role === "editor" ? t.notes.shared.canEdit : t.notes.shared.viewOnly}</span>
           </Link>
         ))}
       </div>
@@ -62,6 +71,7 @@ function SharedWithYou({ notes }: { notes: SharedWithMeNote[] }) {
 }
 
 export function NotesListPage() {
+  const t = useT();
   const [subjectId, setSubjectId] = useState<string>("all");
   const [filter, setFilter] = useState("");
   const { data: subjects } = useSubjects();
@@ -90,7 +100,7 @@ export function NotesListPage() {
   const newNoteButton = (
     <Button asChild>
       <Link to={subjectId === "all" ? "/notes/new" : `/notes/new?subjectId=${subjectId}`}>
-        <Plus /> New note
+        <Plus /> {t.notes.list.newNote}
       </Link>
     </Button>
   );
@@ -98,8 +108,8 @@ export function NotesListPage() {
   return (
     <Page>
       <PageHeader
-        title="Notes"
-        description={notes && notes.length > 0 ? `${notes.length} ${notes.length === 1 ? "note" : "notes"}` : "Your class notes, cleaned up and searchable."}
+        title={t.notes.list.title}
+        description={notes && notes.length > 0 ? t.notes.list.noteCount(notes.length) : t.notes.list.description}
         actions={newNoteButton}
       />
 
@@ -107,15 +117,15 @@ export function NotesListPage() {
         <div className="mb-8 flex flex-col gap-2 sm:flex-row">
           <div className="relative sm:w-64">
             <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-fg-faint" />
-            <Input value={filter} onChange={(e) => setFilter(e.target.value)} placeholder="Filter by title" aria-label="Filter notes by title" className="pl-9" />
+            <Input value={filter} onChange={(e) => setFilter(e.target.value)} placeholder={t.notes.list.filterPlaceholder} aria-label={t.notes.list.filterLabel} className="pl-9" />
           </div>
           {subjects && subjects.length > 0 && (
             <Select value={subjectId} onValueChange={setSubjectId}>
-              <SelectTrigger className="sm:w-52" aria-label="Subject">
+              <SelectTrigger className="sm:w-52" aria-label={t.notes.list.subject}>
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="all">All subjects</SelectItem>
+                <SelectItem value="all">{t.notes.list.allSubjects}</SelectItem>
                 {subjects.map((subject) => (
                   <SelectItem key={subject.id} value={subject.id}>
                     {subject.name}
@@ -140,14 +150,14 @@ export function NotesListPage() {
 
       {!isLoading && notes?.length === 0 && !hasShared && (
         <EmptyState
-          title={subjectId === "all" ? "No notes yet" : "No notes for this subject yet"}
-          description="Photograph or scan your handwritten notes, turn them into Markdown with ChatGPT or Claude using the conversion prompt in the editor, and paste the result into a new note."
+          title={subjectId === "all" ? t.notes.list.emptyTitle : t.notes.list.emptyTitleSubject}
+          description={t.notes.list.emptyDescription}
           action={newNoteButton}
         />
       )}
 
       {!isLoading && notes && (notes.length > 0 || hasShared) && items.length === 0 && (
-        <EmptyState title={`No titles match "${filter.trim()}"`} description="Try another word, or search the content of every note with Ctrl+K." />
+        <EmptyState title={t.notes.list.noMatchTitle(filter.trim())} description={t.notes.list.noMatchDescription} />
       )}
 
       <div className="space-y-10">

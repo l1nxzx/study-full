@@ -9,15 +9,18 @@ import { SubjectLabel } from "@/components/shared/SubjectSwatch";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useSubjects } from "@/hooks/useSubjects";
+import { dateLocale, useT } from "@/i18n";
 import { describeSettings, testTitle } from "@/lib/testLabels";
 import { cn } from "@/lib/utils";
 import { FRESHNESS } from "@/lib/freshness";
 
 function ScoreText({ percent }: { percent: number }) {
-  return <span className={cn("tabular", percent >= 85 ? "text-ok" : percent >= 50 ? "text-fg" : "text-bad")}>{Math.round(percent)}%</span>;
+  const t = useT();
+  return <span className={cn("tabular", percent >= 85 ? "text-ok" : percent >= 50 ? "text-fg" : "text-bad")}>{t.tests.percent(Math.round(percent))}</span>;
 }
 
 export function TestsPage() {
+  const t = useT();
   const { data: tests, isLoading, isError } = useQuery({
     queryKey: ["tests"],
     queryFn: testsApi.listTests,
@@ -34,7 +37,7 @@ export function TestsPage() {
   const newTest = (
     <Button asChild>
       <Link to="/tests/new">
-        <Plus /> New test
+        <Plus /> {t.tests.list.newTest}
       </Link>
     </Button>
   );
@@ -42,11 +45,11 @@ export function TestsPage() {
   return (
     <Page>
       <PageHeader
-        title="Tests"
+        title={t.tests.list.title}
         description={
           graded.length > 0 && average !== null
-            ? `${graded.length} ${graded.length === 1 ? "test" : "tests"} graded · ${Math.round(average)}% average on the latest tries`
-            : "Long written tests from your notes, graded by the AI."
+            ? t.tests.list.gradedSummary(graded.length, Math.round(average))
+            : t.tests.list.description
         }
         actions={newTest}
       />
@@ -61,19 +64,19 @@ export function TestsPage() {
           ))}
         </div>
       )}
-      {isError && <InlineError>Couldn't load your tests.</InlineError>}
+      {isError && <InlineError>{t.tests.list.loadError}</InlineError>}
 
       {tests?.length === 0 && (
         <EmptyState
-          title="No tests yet"
-          description="Pick notes, choose how hard and how long the test should be, and answer every question in writing. When you hand it in, the AI grades each answer with points and tells you what to learn."
+          title={t.tests.list.emptyTitle}
+          description={t.tests.list.emptyDescription}
           action={newTest}
         />
       )}
 
       {tests && tests.length > 0 && (
         <ul className="divide-y divide-rule border-t border-rule">
-          {tests.map((t) => {
+          {tests.map((test) => {
             const subject = t.subjectId ? subjectById.get(t.subjectId) : undefined;
             return (
               <li key={t.id}>

@@ -3,6 +3,7 @@ import { InlineError } from "@/components/shared/EmptyState";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { SkeletonLines } from "@/components/ui/skeleton";
+import { useT } from "@/i18n";
 import { cn } from "@/lib/utils";
 
 /** The scrolling body every tool renders into, so all tools share the same margins. */
@@ -48,12 +49,13 @@ export function SetupRow({ label, children }: { label: string; children: ReactNo
 }
 
 export function BeyondNotesOption({ checked, onChange }: { checked: boolean; onChange: (checked: boolean) => void }) {
+  const t = useT();
   return (
     <label className="flex cursor-pointer items-start gap-3 text-sm">
       <Checkbox checked={checked} onCheckedChange={(v) => onChange(v === true)} className="mt-0.5" />
       <span>
-        <span className="text-fg">Add one question beyond my notes</span>
-        <span className="mt-0.5 block text-meta text-fg-faint">Tests related knowledge that isn't in the note, and is marked as such.</span>
+        <span className="text-fg">{t.assistant.toolParts.beyondOption}</span>
+        <span className="mt-0.5 block text-meta text-fg-faint">{t.assistant.toolParts.beyondOptionHint}</span>
       </span>
     </label>
   );
@@ -70,10 +72,11 @@ export function GeneratingState({ label }: { label: string }) {
 }
 
 export function BeyondNotesMark({ className }: { className?: string }) {
+  const t = useT();
   return (
     <span className={cn("inline-flex items-center gap-1.5 text-meta text-warn", className)}>
       <span aria-hidden className="size-1.5 rounded-full bg-warn" />
-      Beyond your notes
+      {t.assistant.toolParts.beyondMark}
     </span>
   );
 }

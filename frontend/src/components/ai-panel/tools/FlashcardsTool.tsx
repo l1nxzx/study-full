@@ -7,6 +7,7 @@ import { InlineMarkdown } from "@/components/notes/InlineMarkdown";
 import { Button } from "@/components/ui/button";
 import { Kbd } from "@/components/ui/kbd";
 import { Segmented } from "@/components/ui/segmented";
+import { useT } from "@/i18n";
 import { cn } from "@/lib/utils";
 import { GeneratingState, SetupRow, ToolSetup } from "./ToolParts";
 
@@ -20,6 +21,8 @@ function isTypingTarget(target: EventTarget | null): boolean {
 }
 
 function Deck({ cards, onNewSet, active }: { cards: aiApi.Flashcard[]; onNewSet: () => void; active: boolean }) {
+  const t = useT();
+  const f = t.assistant.flashcards;
   // `deck` is the order of card indices for this round: all cards, or just the ones marked "again".
   const [deck, setDeck] = useState(() => cards.map((_, i) => i));
   const [position, setPosition] = useState(0);
@@ -85,26 +88,25 @@ function Deck({ cards, onNewSet, active }: { cards: aiApi.Flashcard[]; onNewSet:
     return (
       <div className="space-y-5">
         <div>
-          <p className="text-meta text-fg-faint">Round finished</p>
+          <p className="text-meta text-fg-faint">{f.roundFinished}</p>
           <p className="mt-1 text-xl font-semibold text-fg">
-            {deck.length} {deck.length === 1 ? "card" : "cards"} reviewed
+            {f.reviewed(deck.length)}
           </p>
           <p className="mt-1 text-sm text-fg-muted">
-            {known.length} marked as known, {again.length} to go over again
-            {deck.length - known.length - again.length > 0 ? `, ${deck.length - known.length - again.length} skipped` : ""}.
+            {f.roundSummary(known.length, again.length, deck.length - known.length - again.length)}
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
           {again.length > 0 && (
             <Button size="sm" onClick={() => startRound(again)}>
-              Go over the {again.length} again
+              {f.goOverAgain(again.length)}
             </Button>
           )}
           <Button size="sm" variant="outline" onClick={() => startRound(cards.map((_, i) => i))}>
-            Start over
+            {f.startOver}
           </Button>
           <Button size="sm" variant="ghost" onClick={onNewSet}>
-            New set
+            {f.newSet}
           </Button>
         </div>
       </div>
@@ -116,9 +118,9 @@ function Deck({ cards, onNewSet, active }: { cards: aiApi.Flashcard[]; onNewSet:
       <div>
         <div className="mb-2 flex items-baseline justify-between text-meta">
           <span className="font-medium text-fg-muted">
-            Card {position + 1} <span className="text-fg-faint">of {deck.length}</span>
+            {f.card(position + 1)} <span className="text-fg-faint">{f.ofTotal(deck.length)}</span>
           </span>
-          {deck.length < cards.length && <span className="text-fg-faint">Reviewing marked cards</span>}
+          {deck.length < cards.length && <span className="text-fg-faint">{f.reviewingMarked}</span>}
         </div>
         <div className="h-0.5 w-full bg-rule">
           <div className="h-full bg-accent transition-[width]" style={{ width: `${((position + (revealed ? 1 : 0.5)) / deck.length) * 100}%` }} />
@@ -132,7 +134,7 @@ function Deck({ cards, onNewSet, active }: { cards: aiApi.Flashcard[]; onNewSet:
         </div>
         {revealed ? (
           <div className="border-t border-dashed border-rule-strong px-5 py-5" aria-live="polite">
-            <p className="mb-1.5 text-meta text-fg-faint">Answer</p>
+            <p className="mb-1.5 text-meta text-fg-faint">{f.answer}</p>
             <InlineMarkdown className="text-[1.0625rem] leading-relaxed text-fg" content={card.answer} />
           </div>
         ) : (
@@ -141,7 +143,7 @@ function Deck({ cards, onNewSet, active }: { cards: aiApi.Flashcard[]; onNewSet:
             onClick={() => setRevealed(true)}
             className="flex h-12 w-full items-center justify-center gap-2 border-t border-rule text-sm text-fg-muted transition-colors hover:bg-tint/60 hover:text-fg"
           >
-            Show answer <Kbd className="hidden lg:inline-flex">Space</Kbd>
+            {f.showAnswer} <Kbd className="hidden lg:inline-flex">{f.spaceKey}</Kbd>
           </button>
         )}
       </div>
@@ -149,44 +151,46 @@ function Deck({ cards, onNewSet, active }: { cards: aiApi.Flashcard[]; onNewSet:
       {revealed ? (
         <div className="grid grid-cols-2 gap-2">
           <Button variant="outline" onClick={() => mark("again")}>
-            Again <Kbd className="hidden lg:inline-flex">1</Kbd>
+            {f.again} <Kbd className="hidden lg:inline-flex">1</Kbd>
           </Button>
           <Button variant="outline" onClick={() => mark("known")}>
-            Got it <Kbd className="hidden lg:inline-flex">2</Kbd>
+            {f.gotIt} <Kbd className="hidden lg:inline-flex">2</Kbd>
           </Button>
         </div>
       ) : (
         <div className="flex items-center justify-between">
           <Button variant="ghost" size="sm" className="-ml-2.5" onClick={() => go(-1)} disabled={position === 0}>
-            <ChevronLeft /> Previous
+            <ChevronLeft /> {t.common.previous}
           </Button>
           <Button variant="ghost" size="sm" className="-mr-2.5" onClick={() => go(1)}>
-            Skip <ChevronRight />
+            {f.skip} <ChevronRight />
           </Button>
         </div>
       )}
 
-      <p className={cn("hidden text-meta text-fg-faint lg:block")}>Space shows the answer, arrows move between cards.</p>
+      <p className={cn("hidden text-meta text-fg-faint lg:block")}>{f.keysHint}</p>
     </div>
   );
 }
 
 export function FlashcardsTool({ noteId, noteTitle, active }: { noteId: string; noteTitle: string; active: boolean }) {
+  const t = useT();
+  const f = t.assistant.flashcards;
   const [count, setCount] = useState(10);
 
   const { mutate, data, isPending, error, reset } = useMutation({
     mutationFn: () => aiApi.generateFlashcards([noteId], count),
   });
 
-  if (isPending) return <GeneratingState label={`Making ${count} flashcards from "${noteTitle}"...`} />;
+  if (isPending) return <GeneratingState label={f.generating(count, noteTitle)} />;
 
   if (data) {
     if (data.cards.length === 0) {
       return (
         <div className="space-y-4">
-          <p className="text-sm text-fg-muted">No flashcards came back for this note. It may be too short to make cards from.</p>
+          <p className="text-sm text-fg-muted">{f.noneCame}</p>
           <Button size="sm" variant="outline" onClick={() => reset()}>
-            Back
+            {t.common.back}
           </Button>
         </div>
       );
@@ -196,14 +200,14 @@ export function FlashcardsTool({ noteId, noteTitle, active }: { noteId: string; 
 
   return (
     <ToolSetup
-      intro="Revise with question-and-answer cards made from this note. Reveal each answer, then sort the card into 'again' or 'got it'."
-      error={error ? getErrorMessage(error, "Could not generate flashcards") : null}
-      submitLabel="Make flashcards"
+      intro={f.intro}
+      error={error ? getErrorMessage(error, f.generateError) : null}
+      submitLabel={f.submit}
       onSubmit={() => mutate()}
     >
-      <SetupRow label="Cards">
+      <SetupRow label={f.cards}>
         <Segmented
-          label="Number of cards"
+          label={f.numberOfCards}
           value={String(count) as (typeof COUNTS)[number]}
           onChange={(v) => setCount(Number(v))}
           options={COUNTS.map((n) => ({ value: n, label: n }))}

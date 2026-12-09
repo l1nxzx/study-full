@@ -18,8 +18,8 @@ export function BackButton({ variant }: { variant: "header" | "sidebar" }) {
       <button
         type="button"
         onClick={() => navigate(-1)}
-        aria-label={`Back to ${target.label}`}
-        title={`Back to ${target.label}`}
+        aria-label={target.label}
+        title={target.label}
         className="flex size-10 shrink-0 items-center justify-center rounded-md text-fg-muted transition-colors hover:bg-tint hover:text-fg active:bg-tint"
       >
         <ArrowLeft className="size-5" strokeWidth={1.75} />
@@ -30,8 +30,8 @@ export function BackButton({ variant }: { variant: "header" | "sidebar" }) {
     <button
       type="button"
       onClick={() => navigate(-1)}
-      aria-label={`Back to ${target.label}`}
-      title={`Back to ${target.label}`}
+      aria-label={target.label}
+      title={target.label}
       className="flex size-11 shrink-0 items-center justify-center rounded-md text-fg-muted transition-colors hover:bg-tint hover:text-fg active:bg-tint"
     >
       <ArrowLeft className="size-6" strokeWidth={1.75} />

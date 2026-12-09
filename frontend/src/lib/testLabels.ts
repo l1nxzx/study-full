@@ -1,22 +1,24 @@
+import { formatNumber, tr } from "@/i18n";
 import type { TestDifficulty, TestLogic, TestSettings, TestSummary, TestThinking } from "@/api/tests";
 
+// Labels are getters, so they are read in the current language each time they are used.
 export const DIFFICULTY_LABELS: Record<TestDifficulty, string> = {
-  easy: "Easy",
-  medium: "Medium",
-  hard: "Hard",
-  very_hard: "Very hard",
+  get easy() { return tr().tests.labels.difficulty.easy; },
+  get medium() { return tr().tests.labels.difficulty.medium; },
+  get hard() { return tr().tests.labels.difficulty.hard; },
+  get very_hard() { return tr().tests.labels.difficulty.very_hard; },
 };
 
 export const THINKING_LABELS: Record<TestThinking, { label: string; description: string }> = {
-  recall: { label: "Recall", description: "Definitions, facts and formulas: knowing it." },
-  understanding: { label: "Understanding", description: "Explaining why, comparing, applying a rule to a new case." },
-  deep: { label: "Deep thinking", description: "Analysing, combining ideas and reasoning in several steps." },
+  get recall() { return tr().tests.labels.thinking.recall; },
+  get understanding() { return tr().tests.labels.thinking.understanding; },
+  get deep() { return tr().tests.labels.thinking.deep; },
 };
 
 export const LOGIC_LABELS: Record<TestLogic, { label: string; description: string }> = {
-  low: { label: "Little", description: "Mostly written answers, few problems to work out." },
-  medium: { label: "Some", description: "A fair share of calculations, derivations and cause-and-effect." },
-  high: { label: "Lots", description: "Mostly problems to reason through: calculations, proofs, derivations." },
+  get low() { return tr().tests.labels.logic.low; },
+  get medium() { return tr().tests.labels.logic.medium; },
+  get high() { return tr().tests.labels.logic.high; },
 };
 
 export const DURATIONS = [15, 30, 45, 60, 90] as const;
@@ -25,11 +27,12 @@ export const DURATIONS = [15, 30, 45, 60, 90] as const;
 export function testTitle(t: Pick<TestSummary, "title" | "noteTitles">): string {
   if (t.title) return t.title;
   const [first, ...rest] = t.noteTitles;
-  return first ? `Test from ${first}${rest.length ? ` and ${rest.length} more` : ""}` : "New test";
+  const labels = tr().tests.labels;
+  return first ? labels.fromNotes(first, rest.length) : labels.newTest;
 }
 
 export function describeSettings(s: TestSettings): string {
-  return `${DIFFICULTY_LABELS[s.difficulty]} · ${THINKING_LABELS[s.thinking].label} · ${LOGIC_LABELS[s.logic].label.toLowerCase()} logic`;
+  return tr().tests.labels.settings(DIFFICULTY_LABELS[s.difficulty], THINKING_LABELS[s.thinking].label, LOGIC_LABELS[s.logic].label);
 }
 
 export function formatDuration(totalSeconds: number): string {
@@ -51,7 +54,7 @@ export function formatClock(totalSeconds: number): string {
 }
 
 export function formatPoints(n: number): string {
-  return Number.isInteger(n) ? String(n) : n.toFixed(1);
+  return Number.isInteger(n) ? String(n) : formatNumber(n, { minimumFractionDigits: 1, maximumFractionDigits: 1, useGrouping: false });
 }
 
 /** ok for full marks or close, warn for partial, bad for little or nothing. */
