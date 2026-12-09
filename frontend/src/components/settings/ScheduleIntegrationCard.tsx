@@ -80,7 +80,6 @@ export function ScheduleIntegrationCard() {
           <Field
             label={t.linkLabel}
             htmlFor="ics-url"
-            hint={t.linkHint}
           >
             <Input
               id="ics-url"

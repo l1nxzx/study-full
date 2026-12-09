@@ -135,7 +135,7 @@ export function NotesListPage() {
     <Page>
       <PageHeader
         title={t.notes.list.title}
-        description={notes && notes.length > 0 ? t.notes.list.noteCount(notes.length) : t.notes.list.description}
+        description={notes && notes.length > 0 ? t.notes.list.noteCount(notes.length) : undefined}
         actions={newNoteButton}
       />
 

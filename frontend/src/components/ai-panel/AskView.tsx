@@ -206,11 +206,7 @@ export function AskView() {
             <p className="font-serif text-[1.1875rem] font-medium leading-snug text-fg">
               {activeNote ? t.assistant.ask.noteHeading(activeNote.title) : t.assistant.ask.generalHeading}
             </p>
-            <p className="mt-1.5 text-sm leading-relaxed text-fg-muted">
-              {activeNote
-                ? t.assistant.ask.noteHint
-                : t.assistant.ask.generalHint(chatHintFor(location.pathname))}
-            </p>
+            {!activeNote && <p className="mt-1.5 text-sm leading-relaxed text-fg-muted">{t.assistant.ask.generalHint(chatHintFor(location.pathname))}</p>}
             <ul className="mt-6 space-y-2">
               {suggestions.map((s) => (
                 <li key={s}>

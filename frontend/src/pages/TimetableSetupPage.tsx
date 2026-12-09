@@ -39,7 +39,7 @@ export function TimetableSetupPage() {
 
   if (done) {
     return (
-      <AuthLayout title={t.doneTitle} description={t.doneText} footer={<>{t.doneFooter}</>}>
+      <AuthLayout title={t.doneTitle} description={t.doneText} footer={null}>
         <div className="space-y-6">
           <CircleCheck className="size-10 text-ok" strokeWidth={1.5} aria-hidden />
           <Button size="lg" className="w-full" onClick={() => navigate(next, { replace: true })}>
@@ -57,7 +57,6 @@ export function TimetableSetupPage() {
         <label htmlFor="ics" className="text-sm font-medium text-fg">
           {t.pasteTitle}
         </label>
-        <p className="mt-0.5 text-[0.8125rem] text-fg-muted">{t.pasteText}</p>
         <Input id="ics" className="mt-3" value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://..." inputMode="url" autoComplete="off" />
         <InlineError className="mt-2">{connect.error ? getErrorMessage(connect.error, t.couldNotConnect) : null}</InlineError>
         <Button type="submit" size="lg" className="mt-4 w-full" disabled={!url.trim() || connect.isPending}>

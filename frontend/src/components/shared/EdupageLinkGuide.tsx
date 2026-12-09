@@ -51,7 +51,6 @@ export function EdupageLinkGuide() {
           </li>
         ))}
       </ol>
-      <p className="mt-5 text-meta leading-relaxed text-fg-faint">{t.private}</p>
     </div>
   );
 }

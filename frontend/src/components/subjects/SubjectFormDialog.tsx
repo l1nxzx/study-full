@@ -118,11 +118,7 @@ export function SubjectFormDialog({ editingSubject, open: openProp, onOpenChange
                 );
               })}
             </div>
-            <p className="text-meta text-fg-faint">
-              {usedColors.some((used) => used.toLowerCase() === color.toLowerCase())
-                ? tf.colourUsedHint
-                : tf.colourHint}
-            </p>
+            {usedColors.some((used) => used.toLowerCase() === color.toLowerCase()) && <p className="text-meta text-fg-faint">{tf.colourUsedHint}</p>}
           </div>
 
           <Field label={tf.icon} htmlFor="subject-icon" hint={tf.iconHint}>

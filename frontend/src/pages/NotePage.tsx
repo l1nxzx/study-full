@@ -327,7 +327,6 @@ export function NotePage() {
           <div className="absolute inset-0 -mx-3 flex min-h-64 items-start justify-center bg-canvas px-3 pt-16">
             <div className="max-w-xs text-center">
               <p className="text-sm font-medium text-fg">{t.notes.note.hiddenTitle}</p>
-              <p className="mt-1 text-[0.8125rem] text-fg-muted">{t.notes.note.hiddenText}</p>
               <Button size="sm" variant="outline" className="mt-4" onClick={toggleNotesRevealed}>
                 <Eye /> {t.notes.note.showNote}
               </Button>

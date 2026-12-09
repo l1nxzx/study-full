@@ -50,7 +50,6 @@ function MyGroups({ classId, groups }: { classId: string; groups: ClassGroups })
   const shown = visibleQuestions(treeOrder(groups.questions), groups.myAnswers);
   return (
     <Section title={t.yourGroups}>
-      <p className="mb-3 text-[0.8125rem] text-fg-muted">{t.yourGroupsHint}</p>
       {groups.questions.length === 0 ? (
         <p className="text-[0.8125rem] text-fg-faint">{t.noQuestions}</p>
       ) : (
@@ -211,8 +210,7 @@ function QuestionsEditor({ classId, groups }: { classId: string; groups: ClassGr
 
   return (
     <Section title={t.setup} open={open} onToggle={() => setOpen((o) => !o)} summary={dirty ? <span className="text-accent">{t.unsaved}</span> : t.questionsCount(groups.questions.length)}>
-      <p className="text-[0.8125rem] text-fg-muted">{t.setupHint}</p>
-      <p className="mt-1 mb-4 text-meta text-fg-faint">{t.followUpHint}</p>
+      <p className="mb-4 text-meta text-fg-faint">{t.followUpHint}</p>
       <div className="space-y-4">
         <div className="grid gap-4 @3xl:grid-cols-[1fr_18rem] @3xl:items-start">
           <div>
@@ -370,7 +368,6 @@ export function ClassGroupsTab({ classId, isAdmin }: { classId: string; isAdmin:
 
   return (
     <div className="space-y-6">
-      <p className="max-w-[46rem] text-[0.8125rem] leading-relaxed text-fg-muted">{t.intro}</p>
       {isAdmin && (groups.unansweredMembers ?? 0) > 0 && groups.questions.length > 0 && (
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-md border border-warn/40 bg-warn/[0.06] px-4 py-2.5 text-[0.8125rem] text-fg" role="status">
           <AlertTriangle className="size-4 text-warn" />

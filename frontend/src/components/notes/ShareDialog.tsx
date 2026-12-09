@@ -7,7 +7,7 @@ import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
 import { InlineError } from "@/components/shared/EmptyState";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -211,6 +211,7 @@ export function ShareDialog({ open, onOpenChange, noteId, noteTitle }: { open: b
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
+        aria-describedby={undefined}
         className="gap-4 sm:max-w-lg"
         // Opening Share doesn't jump into the email field (on a phone that pops up the keyboard):
         // people usually look at who has access first. Focus goes to the dialog itself instead.
@@ -221,7 +222,6 @@ export function ShareDialog({ open, onOpenChange, noteId, noteTitle }: { open: b
       >
         <DialogHeader>
           <DialogTitle className="truncate">{t.title(noteTitle)}</DialogTitle>
-          <DialogDescription className="text-[0.8125rem]">{t.description}</DialogDescription>
         </DialogHeader>
 
         <form onSubmit={addPeople} className="space-y-2">
@@ -425,7 +425,6 @@ export function ShareDialog({ open, onOpenChange, noteId, noteTitle }: { open: b
               <label className="flex cursor-pointer items-center justify-between gap-3 px-3 py-2.5">
                 <span className="min-w-0">
                   <span className="block text-[0.8125rem] font-medium text-fg">{t.shareSubject}</span>
-                  <span className="block text-meta text-fg-muted">{t.shareSubjectHint}</span>
                 </span>
                 <Checkbox
                   checked={current.shareSubject}

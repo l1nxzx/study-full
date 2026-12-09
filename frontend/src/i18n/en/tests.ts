@@ -149,7 +149,6 @@ export const tests = {
     stopSharingTitle: "Stop sharing (people keep the tries they made)",
     wholeClass: "(whole class)",
     shareWithClass: "Share with a class",
-    classHint: "Everyone in the class can take it; each sees only their own results.",
     quote: (text: string) => `"${text}"`,
     continueAnswered: (answered: number, total: number) => `Continue (${answered} of ${total} answered)`,
     start: "Start the test",
