@@ -23,6 +23,7 @@ Browser (React SPA / PWA) --/api (axios, Bearer token)--> Express API --firebase
 | `routes/`                 | One file per area, mounted in `routes/index.ts`. Wiring only: middleware, zod validation, controller                                                 |
 | `controllers/`            | Thin: read `req.user!.userId`, params and query, call a service, set the status code. Wrapped in `asyncHandler`                                        |
 | `services/`               | Business logic and all Firestore/Storage/OpenAI access                                                                                                 |
+| `i18n/errors.ts`          | Slovak versions of the messages sent to people (errors, rate limits, stored test and sync errors), chosen by `Accept-Language`; English is the source and codes never change |
 | `models/`                 | zod schemas for request bodies and the inferred input types                                                                                            |
 | `middleware/`             | `auth.ts` (`requireAuth`), `requireSuperAdmin.ts`, `rateLimit.ts` (general 900/15 min per account or 300 per address without a session; sign-in 10/15 min per email and address plus 100/15 min per address), `aiLimit.ts` (AI allowance per account, see AI), `upload.ts`, `validate.ts`, `errorHandler.ts` |
 | `utils/`                  | `AppError`, `jwt`, `password`, caches (`userCache`, `statsCache`), `userQueue`, `accountStatus`, `noteMarkup`, `referralCode`, `colorPalette`          |
