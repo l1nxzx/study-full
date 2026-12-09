@@ -19,6 +19,8 @@ export interface ScheduleEventInput {
   group: string | null;
   /** What EduPage says changed, with what it was before (subject, room, teacher); null when nothing did. */
   changes: { title?: string; room?: string; teacher?: string } | null;
+  /** Not in the feed but part of the usual week or a regular class: probably cancelled (utils/missingLessons.ts). */
+  probablyCancelled?: boolean;
 }
 
 // The imported timetable only changes when the calendar sync writes it, so the server keeps a

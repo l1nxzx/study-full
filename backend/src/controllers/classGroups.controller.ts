@@ -69,7 +69,7 @@ export const updateTimetable = asyncHandler(async (req: Request, res: Response) 
 });
 
 export const addTimetableLink = asyncHandler(async (req: Request, res: Response) => {
-  res.status(201).json(await timetable.addLink(req.user!, id(req), req.body.icsUrl));
+  res.status(201).json(await timetable.addLink(req.user!, id(req), req.body));
 });
 
 export const removeTimetableLink = asyncHandler(async (req: Request, res: Response) => {

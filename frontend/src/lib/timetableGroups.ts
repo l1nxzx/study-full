@@ -20,23 +20,51 @@ function splitOf(label: string): { key: string; answer: string } {
   return { key: label, answer: label };
 }
 
-export function suggestQuestions(groups: { label: string; subjects: string[] }[], otherGroupLabel: string): TimetableQuestion[] {
-  const bySplit = new Map<string, { subjects: Set<string>; answers: { label: string; group: string }[] }>();
+interface SuggestLabels {
+  otherGroup: string;
+  /** "Language (NEJ, SPJ)": a split whose groups are in different subjects. */
+  language: (subjects: string) => string;
+  /** "NEJ group": the follow-up for one of those subjects. */
+  groupOf: (subject: string) => string;
+}
+
+export function suggestQuestions(groups: { label: string; subjects: string[] }[], labels: SuggestLabels): TimetableQuestion[] {
+  const bySplit = new Map<string, { subjects: Set<string>; answers: { label: string; group: string; subjects: string[] }[] }>();
   for (const g of groups) {
     const { key, answer } = splitOf(g.label);
     if (!bySplit.has(key)) bySplit.set(key, { subjects: new Set(), answers: [] });
     const entry = bySplit.get(key)!;
     g.subjects.forEach((s) => entry.subjects.add(s));
-    entry.answers.push({ label: answer, group: g.label });
+    entry.answers.push({ label: answer, group: g.label, subjects: g.subjects });
   }
-  return [...bySplit.entries()].map(([key, entry]) => {
-    const answers = entry.answers
-      .sort((a, b) => a.label.localeCompare(b.label))
-      .map((a) => ({ id: newId(), label: a.label, groups: [a.group] }));
-    if (answers.length < 2) answers.push({ id: newId(), label: otherGroupLabel, groups: [] });
-    const subjects = [...entry.subjects];
-    return { id: newId(), label: subjects.length ? subjects.join(", ") : key, answers };
-  });
+  const out: TimetableQuestion[] = [];
+  const groupQuestion = (label: string, answers: { label: string; group: string }[], showIf: TimetableQuestion["showIf"] = null): TimetableQuestion => {
+    const list = [...answers].sort((a, b) => a.label.localeCompare(b.label)).map((a) => ({ id: newId(), label: a.label, groups: [a.group] }));
+    if (list.length < 2) list.push({ id: newId(), label: labels.otherGroup, groups: [] });
+    return { id: newId(), label, answers: list, showIf };
+  };
+  for (const [key, entry] of bySplit) {
+    // One split, groups in different subjects (EduPage's "J2" for German and Spanish groups): first
+    // which subject, then a follow-up per subject for its group.
+    const bySubject = new Map<string, { label: string; group: string }[]>();
+    for (const a of entry.answers) {
+      const subject = a.subjects.join(", ") || key;
+      if (!bySubject.has(subject)) bySubject.set(subject, []);
+      bySubject.get(subject)!.push(a);
+    }
+    if (bySubject.size > 1) {
+      const subjects = [...bySubject.keys()].sort();
+      const parent: TimetableQuestion = { id: newId(), label: labels.language(subjects.join(", ")), answers: subjects.map((s) => ({ id: newId(), label: s, groups: [] })), showIf: null };
+      out.push(parent);
+      for (const [i, subject] of subjects.entries()) {
+        out.push(groupQuestion(labels.groupOf(subject), bySubject.get(subject)!, { questionId: parent.id, answerId: parent.answers[i].id }));
+      }
+    } else {
+      const subjects = [...entry.subjects];
+      out.push(groupQuestion(subjects.length ? subjects.join(", ") : key, entry.answers));
+    }
+  }
+  return out;
 }
 
 export function emptyQuestion(): TimetableQuestion {

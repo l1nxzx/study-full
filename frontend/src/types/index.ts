@@ -157,6 +157,8 @@ export interface ScheduleEvent {
   pendingGroup?: boolean;
   /** From a class's shared timetable: missing from EduPage's export but part of the usual week. */
   probablyCancelled?: boolean;
+  /** From a class's shared timetable: your group's lesson where no link covers your group (time from the other group). */
+  unknownGroup?: boolean;
   createdAt: string;
   updatedAt: string;
 }
@@ -378,7 +380,7 @@ export interface ClassTimetable {
   /** Groups found in the links, with the subjects they're in and how many links have them. */
   groups: { label: string; subjects: string[]; links: number }[];
   /** Links (the admin sees all; a member only their own); never the address itself. */
-  links: { id: string; addedBy: string; mine: boolean; host: string | null; groups: string[]; lastSyncAt: string | null; lastError: string | null }[];
+  links: { id: string; addedBy: string; label: string | null; mine: boolean; host: string | null; groups: string[]; lastSyncAt: string | null; lastError: string | null }[];
   linkCount: number;
   maxLinks: number;
   myAnswers: Record<string, string>;
@@ -390,5 +392,7 @@ export interface ClassTimetable {
   /** For the admin: everyone's answers. */
   memberAnswers: { userId: string; email: string; name: string | null; answers: Record<string, string> }[] | null;
   /** For the admin: answers people are in that no link covers yet, and how many haven't answered. */
+  /** You have a timetable link in Settings (it can be added to the class with one tap). */
+  hasSettingsLink: boolean;
   attention: { uncovered: { questionId: string; answerId: string; members: number }[]; unansweredMembers: number } | null;
 }

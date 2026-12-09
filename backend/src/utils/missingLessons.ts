@@ -109,3 +109,41 @@ export function missingLessons(usual: Record<string, UsualSlot>, lessons: SeenLe
   }
   return { missing: out, changedSlots: changed };
 }
+
+export interface RegularClass {
+  id: string;
+  /** 0 = Sunday ... 6 = Saturday (the regular classes' own numbering). */
+  weekday: number;
+  startTime: string;
+  endTime: string;
+  title: string;
+  subjectId: string;
+  room: string | null;
+  teacher: string | null;
+}
+
+/**
+ * A personal timetable with regular weekly classes set: a regular class with no lesson at its time
+ * on a school day (a day with other lessons) is probably cancelled. A class missing on two or more
+ * school days in the window isn't flagged (the regular classes are out of date, not cancelled).
+ */
+export function missingFromRegular(regular: RegularClass[], lessons: SeenLesson[], from: string, to: string) {
+  const byDate = new Map<string, SeenLesson[]>();
+  for (const l of lessons) {
+    if (l.date < from || l.date > to) continue;
+    if (!byDate.has(l.date)) byDate.set(l.date, []);
+    byDate.get(l.date)!.push(l);
+  }
+  const out: (SeenLesson & { classId: string; subjectId: string })[] = [];
+  for (const c of regular) {
+    const found: (SeenLesson & { classId: string; subjectId: string })[] = [];
+    for (const [date, dayLessons] of byDate) {
+      if ((weekdayOf(date) % 7) !== c.weekday) continue;
+      // Any lesson overlapping the class's time (a substitution or a moved lesson keeps it).
+      if (dayLessons.some((l) => l.startTime < c.endTime && l.endTime > c.startTime)) continue;
+      found.push({ classId: c.id, subjectId: c.subjectId, date, startTime: c.startTime, endTime: c.endTime, title: c.title, room: c.room, teacher: c.teacher, group: null });
+    }
+    if (found.length === 1) out.push(...found);
+  }
+  return out;
+}

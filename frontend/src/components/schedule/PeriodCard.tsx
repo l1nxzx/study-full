@@ -25,7 +25,7 @@ function useOccurrenceState(occurrence: ScheduleOccurrence, timeState?: Occurren
   const remaining = isNow && nowMinutes !== undefined ? Math.max(0, end - nowMinutes) : 0;
   const progressPct =
     isNow && nowMinutes !== undefined ? Math.min(100, Math.max(0, ((nowMinutes - start) / Math.max(end - start, 1)) * 100)) : 0;
-  return { cancelled, changed, isNow, isNext, isPast, remaining, progressPct, pendingGroup: occurrence.pendingGroup, probablyCancelled: occurrence.probablyCancelled };
+  return { cancelled, changed, isNow, isNext, isPast, remaining, progressPct, pendingGroup: occurrence.pendingGroup, probablyCancelled: occurrence.probablyCancelled, unknownGroup: occurrence.unknownGroup };
 }
 
 function StatusText({ state }: { state: ReturnType<typeof useOccurrenceState> }) {
@@ -37,6 +37,7 @@ function StatusText({ state }: { state: ReturnType<typeof useOccurrenceState> })
   if (state.isNext) return <span className="text-accent">{t.next}</span>;
   // A class timetable's group lesson before you've picked your group (you may not have it).
   if (state.pendingGroup) return <span className="text-fg-faint">{tt.pendingLesson}</span>;
+  if (state.unknownGroup) return <span className="text-fg-faint">{tt.unknownGroupLesson}</span>;
   return null;
 }
 
@@ -55,6 +56,7 @@ export function PeriodCard({ occurrence, periodNumber, timeState, nowMinutes, on
     changes?.teacher && occurrence.teacher && t.substitute(occurrence.teacher, changes.teacher),
     occurrence.changeNote,
     occurrence.probablyCancelled && tt.probablyCancelledHint,
+    occurrence.unknownGroup && tt.unknownGroupHint,
   ].filter(Boolean) as string[];
   const state = useOccurrenceState(occurrence, timeState, nowMinutes);
   const Comp = onClick ? "button" : "div";

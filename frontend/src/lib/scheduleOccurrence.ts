@@ -24,6 +24,8 @@ export interface ScheduleOccurrence {
   pendingGroup: boolean;
   /** Missing from EduPage's export but part of the usual week (class timetables). */
   probablyCancelled: boolean;
+  /** Your group's lesson where no class link covers your group: time from the other group. */
+  unknownGroup: boolean;
   isImported: boolean;
   sourceClassId: string | null;
 }
@@ -49,6 +51,7 @@ function fromScheduleEvent(event: ScheduleEvent, subjectById: Map<string, Subjec
     changes: event.changes ?? null,
     pendingGroup: event.pendingGroup === true,
     probablyCancelled: event.probablyCancelled === true,
+    unknownGroup: event.unknownGroup === true,
     isImported: true,
     sourceClassId: null,
   };
@@ -73,6 +76,7 @@ function fromClass(classItem: ClassEntity, date: string, subjectById: Map<string
     changes: null,
     pendingGroup: false,
     probablyCancelled: false,
+    unknownGroup: false,
     isImported: false,
     sourceClassId: classItem.id,
   };
