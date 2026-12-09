@@ -25,13 +25,13 @@ function useOccurrenceState(occurrence: ScheduleOccurrence, timeState?: Occurren
   const remaining = isNow && nowMinutes !== undefined ? Math.max(0, end - nowMinutes) : 0;
   const progressPct =
     isNow && nowMinutes !== undefined ? Math.min(100, Math.max(0, ((nowMinutes - start) / Math.max(end - start, 1)) * 100)) : 0;
-  return { cancelled, changed, isNow, isNext, isPast, remaining, progressPct, pendingGroup: occurrence.pendingGroup };
+  return { cancelled, changed, isNow, isNext, isPast, remaining, progressPct, pendingGroup: occurrence.pendingGroup, probablyCancelled: occurrence.probablyCancelled };
 }
 
 function StatusText({ state }: { state: ReturnType<typeof useOccurrenceState> }) {
   const t = useT().planner.period;
   const tt = useT().account.classTimetable;
-  if (state.cancelled) return <span className="text-bad">{t.cancelled}</span>;
+  if (state.cancelled) return <span className="text-bad">{state.probablyCancelled ? tt.probablyCancelled : t.cancelled}</span>;
   if (state.changed) return <span className="text-warn">{t.changed}</span>;
   if (state.isNow) return <span className="text-accent">{t.nowLeft(state.remaining)}</span>;
   if (state.isNext) return <span className="text-accent">{t.next}</span>;
@@ -45,6 +45,7 @@ function StatusText({ state }: { state: ReturnType<typeof useOccurrenceState> })
 // happening now, a change, or a cancellation.
 export function PeriodCard({ occurrence, periodNumber, timeState, nowMinutes, onClick, layout = "cell" }: PeriodCardProps) {
   const t = useT().planner.period;
+  const tt = useT().account.classTimetable;
   // What EduPage changed, in words: a different room, a substitute, another subject.
   const changes = occurrence.changes;
   const roomText = occurrence.room ? (changes?.room ? t.roomChanged(occurrence.room, changes.room) : t.room(occurrence.room)) : null;
@@ -53,6 +54,7 @@ export function PeriodCard({ occurrence, periodNumber, timeState, nowMinutes, on
     changes?.title && t.insteadOf(changes.title),
     changes?.teacher && occurrence.teacher && t.substitute(occurrence.teacher, changes.teacher),
     occurrence.changeNote,
+    occurrence.probablyCancelled && tt.probablyCancelledHint,
   ].filter(Boolean) as string[];
   const state = useOccurrenceState(occurrence, timeState, nowMinutes);
   const Comp = onClick ? "button" : "div";

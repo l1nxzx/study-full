@@ -5,6 +5,7 @@ import * as classesService from "./classes.service";
 import * as subjectsService from "./subjects.service";
 import { activeClassIds, log, membership, requireAdmin, requireMember } from "./classGroups.service";
 import { readFeedLessons, type FeedLesson } from "./icsSync.service";
+import { missingLessons, updateUsual, type UsualSlot } from "../utils/missingLessons";
 
 // A class's shared timetable. EduPage only gives each student a link to their own timetable, so a
 // class pieces one together from a few classmates' links: lessons in everyone's feed are the whole
@@ -22,7 +23,9 @@ import { readFeedLessons, type FeedLesson } from "./icsSync.service";
 //
 // Documents:
 //   classTimetables/<classId>        { enabled, allowSkip, welcome, questions, syncedAt, syncStatus, syncError }
-//   classTimetableLessons/<classId>  { lessons: FeedLesson[], groups: { label, subjects, links }[], syncedAt }
+//   classTimetableLessons/<classId>  { lessons: FeedLesson[], groups: { label, subjects, links }[], syncedAt, usual }
+//     (usual: the lessons of a usual week, from earlier reads; EduPage leaves a cancelled lesson out,
+//     so one missing from it is added as probably cancelled, utils/missingLessons.ts)
 //   classTimetableLinks/<auto>       { classId, userId, email, icsUrl, addedAt, groups, lastSyncAt, lastError }
 //   classMembers/<classId>_<userId>  + timetableAnswers: { <questionId>: <answerId> }
 //   users/<userId>                   + timetableSource: "personal" | <classId> (absent: the class, if any)
@@ -66,6 +69,11 @@ export function visibleQuestions(questions: Question[], answers: Record<string, 
   }
   return out;
 }
+/** An answer whose people get none of its lessons yet: no EduPage group, and no follow-up leads on from it. */
+export function answerNeedsLink(answer: Answer, questions: Question[]): boolean {
+  return answer.groups.length === 0 && !questions.some((q) => q.showIf?.answerId === answer.id);
+}
+
 export interface TimetableConfig {
   enabled: boolean;
   allowSkip: boolean;
@@ -86,6 +94,7 @@ interface LessonsDoc {
   lessons: FeedLesson[];
   groups: GroupInfo[];
   syncedAt: string | null;
+  usual?: Record<string, UsualSlot>;
 }
 
 const DEFAULT_CONFIG: TimetableConfig = { enabled: false, allowSkip: false, welcome: null, questions: [], syncedAt: null, syncStatus: null, syncError: null };
@@ -164,7 +173,30 @@ export async function syncClassTimetable(classId: string): Promise<{ ok: boolean
   const allFailed = list.length > 0 && failures === list.length;
   // A sync where every link failed keeps the lessons from the last good one.
   if (!allFailed) {
-    await lessonDocs.doc(classId).set({ lessons: [...merged.values()], groups, syncedAt: now });
+    const read = [...merged.values()];
+    const previous = (await lessonDocs.doc(classId).get()).data()?.usual as Record<string, UsualSlot> | undefined;
+    const today = now.slice(0, 10);
+    let usual = updateUsual(previous ?? {}, read, today);
+    const dates = read.map((l) => l.date).sort();
+    const { missing, changedSlots } = dates.length
+      ? missingLessons(usual, read, new Set(groupLinks.keys()), dates[0], dates[dates.length - 1])
+      : { missing: [], changedSlots: new Set<string>() };
+    if (changedSlots.size) usual = Object.fromEntries(Object.entries(usual).filter(([k]) => !changedSlots.has(k)));
+    const inferred: FeedLesson[] = missing.map((m) => ({
+      key: `missing:${m.slot}:${m.date}`,
+      date: m.date,
+      startTime: m.startTime,
+      endTime: m.endTime,
+      title: m.title,
+      room: m.room,
+      teacher: m.teacher,
+      group: m.group,
+      changes: null,
+      status: "cancelled",
+      changeNote: null,
+      inferred: true,
+    }));
+    await lessonDocs.doc(classId).set({ lessons: [...read, ...inferred], groups, syncedAt: now, usual });
   }
   const error = failures ? `${failures} of ${list.length} links couldn't be read` : null;
   await configs.doc(classId).set({ syncedAt: now, syncStatus: allFailed ? "error" : "ok", syncError: error }, { merge: true });
@@ -204,6 +236,26 @@ export async function timetableView(userId: string, classId: string) {
       .sort((a, b) => a.email.localeCompare(b.email));
   }
 
+  // For the admin: groups members said they're in that no link covers (they get none of those
+  // lessons until someone in the group adds their link), and members who haven't answered yet.
+  let attention: { uncovered: { questionId: string; answerId: string; members: number }[]; unansweredMembers: number } | null = null;
+  if (memberAnswers && config.enabled && config.questions.length) {
+    const counts = new Map<string, number>();
+    let unansweredMembers = 0;
+    for (const m of memberAnswers) {
+      const shown = visibleQuestions(config.questions, m.answers);
+      if (shown.some((q) => !m.answers[q.id])) unansweredMembers++;
+      for (const q of shown) {
+        const a = q.answers.find((x) => x.id === m.answers[q.id]);
+        if (a && answerNeedsLink(a, config.questions)) counts.set(`${q.id}:${a.id}`, (counts.get(`${q.id}:${a.id}`) ?? 0) + 1);
+      }
+    }
+    attention = {
+      uncovered: [...counts.entries()].map(([k, n]) => ({ questionId: k.split(":")[0], answerId: k.split(":")[1], members: n })),
+      unansweredMembers,
+    };
+  }
+
   const source = (user.data()?.timetableSource as string | undefined) ?? null;
   return {
     enabled: config.enabled,
@@ -235,6 +287,7 @@ export async function timetableView(userId: string, classId: string) {
     // You chose your own link in Settings.
     prefersOwnLink: source === "personal",
     memberAnswers,
+    attention,
   };
 }
 
@@ -407,6 +460,8 @@ export async function classEventsFor(userId: string, classId: string, from?: str
       changeNote: l.changeNote,
       group: l.group,
       changes: l.changes,
+      // Missing from EduPage's export but part of the usual week.
+      probablyCancelled: l.inferred === true,
       // A group lesson you haven't said whether you attend.
       pendingGroup: Boolean(l.group && pending.has(l.group) && !chosen.has(l.group)),
       fromClass: classId,

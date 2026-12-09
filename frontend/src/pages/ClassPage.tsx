@@ -234,7 +234,7 @@ export function ClassPage() {
 
   if (isLoading) {
     return (
-      <Page>
+      <Page width="wide">
         <Skeleton className="h-8 w-56" />
         <Skeleton className="mt-10 h-24 w-full" />
       </Page>
@@ -257,7 +257,7 @@ export function ClassPage() {
   }
 
   return (
-    <Page>
+    <Page width="wide">
       <PageHeader
         title={
           renaming !== null ? (
@@ -317,6 +317,10 @@ export function ClassPage() {
           </TabsTrigger>
           <TabsTrigger value="timetable">
             <CalendarDays className="mr-1.5 inline size-4" /> {tt.tab}
+            {/* The admin has something to sort out in the timetable (see its Needs attention). */}
+            {isAdmin && timetable?.enabled && timetable.attention && (timetable.attention.uncovered.length > 0 || timetable.attention.unansweredMembers > 0) && (
+              <span aria-hidden className="ml-1.5 inline-block size-1.5 rounded-full bg-warn align-middle" />
+            )}
           </TabsTrigger>
           <TabsTrigger value="people">
             <Link2 className="mr-1.5 inline size-4" /> {c.people}

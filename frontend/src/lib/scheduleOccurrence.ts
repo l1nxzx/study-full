@@ -22,6 +22,8 @@ export interface ScheduleOccurrence {
   changes: LessonChanges | null;
   /** From a class's shared timetable: a group lesson you haven't said whether you attend. */
   pendingGroup: boolean;
+  /** Missing from EduPage's export but part of the usual week (class timetables). */
+  probablyCancelled: boolean;
   isImported: boolean;
   sourceClassId: string | null;
 }
@@ -46,6 +48,7 @@ function fromScheduleEvent(event: ScheduleEvent, subjectById: Map<string, Subjec
     changeNote: event.changeNote,
     changes: event.changes ?? null,
     pendingGroup: event.pendingGroup === true,
+    probablyCancelled: event.probablyCancelled === true,
     isImported: true,
     sourceClassId: null,
   };
@@ -69,6 +72,7 @@ function fromClass(classItem: ClassEntity, date: string, subjectById: Map<string
     changeNote: null,
     changes: null,
     pendingGroup: false,
+    probablyCancelled: false,
     isImported: false,
     sourceClassId: classItem.id,
   };

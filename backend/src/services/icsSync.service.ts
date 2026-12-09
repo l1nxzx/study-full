@@ -228,6 +228,8 @@ export interface FeedLesson {
   changes: { title?: string; room?: string; teacher?: string } | null;
   status: ScheduleEventStatus;
   changeNote: string | null;
+  /** Not in the feed but part of the usual week: probably cancelled (utils/missingLessons.ts). */
+  inferred?: boolean;
 }
 
 /**
