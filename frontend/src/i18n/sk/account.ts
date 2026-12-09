@@ -245,8 +245,8 @@ export const account: Messages["account"] = {
     yours: "Tvoja",
     aClassmate: "Spolužiak",
     datePattern: "d. M. yyyy",
-    canEdit: "Môže upravovať",
-    viewOnly: "Iba na čítanie",
+    canEdit: "Editor",
+    viewOnly: "Čitateľ",
     noTestsTitle: "Zatiaľ žiadne testy triedy",
     noTestsDescription:
       "Vytvor test z poznámok a zdieľaj ho s triedou, alebo otvor niektorý zo svojich testov a zdieľaj ho. Každý ho píše sám a svoje výsledky vidí iba on.",

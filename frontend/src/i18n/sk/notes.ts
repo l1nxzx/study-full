@@ -17,8 +17,8 @@ function changesOf(who: Who): string {
 
 export const notes: Messages["notes"] = {
   shared: {
-    canEdit: "Môžeš upravovať",
-    viewOnly: "Iba na čítanie",
+    canEdit: "Editor",
+    viewOnly: "Čitateľ",
   },
   list: {
     title: "Poznámky",
@@ -178,7 +178,7 @@ export const notes: Messages["notes"] = {
     addToMyNotes: "Pridať do mojich poznámok",
     editingLatest: (version: number) =>
       `Upravuješ najnovšiu verziu. Ostatní vidia verziu ${version}, kým vlastník tvoje zmeny nezverejní.`,
-    readOnlyHint: "Túto poznámku môžeš čítať a učiť sa z nej s asistentom. Ak ju chceš meniť, popros vlastníka, aby ti dal právo upravovať.",
+    readOnlyHint: "Túto poznámku môžeš čítať a učiť sa z nej s asistentom. Ak ju chceš meniť, popros vlastníka, aby ťa nastavil ako editora.",
   },
   savedRow: {
     lost: "Túto poznámku už nemôžeš otvoriť. Vlastník zmenil prístup alebo ju vymazal.",
@@ -303,7 +303,7 @@ export const notes: Messages["notes"] = {
     discard: "Zahodiť",
   },
   share: {
-    roles: { viewer: "Môže zobraziť", editor: "Môže upravovať" },
+    roles: { viewer: "Čitateľ", editor: "Editor" },
     failed: {
       share: "Poznámku sa nepodarilo zdieľať",
       changeAccess: "Prístup sa nepodarilo zmeniť",
@@ -363,7 +363,7 @@ export const notes: Messages["notes"] = {
     liveHint: "Každá zmena sa na odkaze objaví hneď.",
     publishingFirst: "Zverejňuje sa verzia 1...",
     publishedHint: (version: number, when: string) =>
-      `Ostatní vidia verziu ${version}, zverejnenú ${when}. Tí, čo môžu upravovať, pracujú na najnovšej.`,
+      `Ostatní vidia verziu ${version}, zverejnenú ${when}. Editori pracujú na najnovšej.`,
     updating: "Aktualizuje sa...",
     updateToCurrent: "Aktualizovať na súčasnú verziu",
     changedSince: (version: number) => `Zmenené od verzie ${version}`,
