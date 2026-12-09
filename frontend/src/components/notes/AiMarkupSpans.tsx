@@ -1,6 +1,7 @@
 import { Check, Pencil, Undo2, X } from "lucide-react";
 import { type KeyboardEvent, useState } from "react";
 import { usePressMenu } from "@/components/shared/PressMenu";
+import { useT } from "@/i18n";
 import type { AlterationAction } from "@/lib/aiMarkup";
 import { cn } from "@/lib/utils";
 
@@ -18,6 +19,7 @@ interface AiAlterSpanProps {
 // review banner), the caller rewrites the note's Markdown so this unwraps into plain
 // text permanently.
 export function AiAlterSpan({ original, corrected, onResolve }: AiAlterSpanProps) {
+  const t = useT().notes.aiMarkup;
   const [isEditing, setIsEditing] = useState(false);
   const [draft, setDraft] = useState(corrected);
 
@@ -50,7 +52,7 @@ export function AiAlterSpan({ original, corrected, onResolve }: AiAlterSpanProps
           size={Math.max(6, draft.length)}
           className="rounded-sm border border-accent bg-canvas px-1.5 py-0.5 font-sans text-sm text-fg focus-visible:outline-none"
         />
-        <button type="button" onClick={confirmManual} title="Save my correction" className={cn(markButton, "text-ok")}>
+        <button type="button" onClick={confirmManual} title={t.saveCorrection} className={cn(markButton, "text-ok")}>
           <Check className="size-3.5" />
         </button>
         <button
@@ -59,7 +61,7 @@ export function AiAlterSpan({ original, corrected, onResolve }: AiAlterSpanProps
             setIsEditing(false);
             setDraft(corrected);
           }}
-          title="Cancel"
+          title={t.cancel}
           className={markButton}
         >
           <X className="size-3.5" />
@@ -76,10 +78,10 @@ export function AiAlterSpan({ original, corrected, onResolve }: AiAlterSpanProps
       </span>
       {onResolve && (
         <span className="ml-1 inline-flex items-center align-middle">
-          <button type="button" onClick={() => onResolve("accept")} title="Keep the AI's correction" className={cn(markButton, "hover:text-ok")}>
+          <button type="button" onClick={() => onResolve("accept")} title={t.keepCorrection} className={cn(markButton, "hover:text-ok")}>
             <Check className="size-3.5" />
           </button>
-          <button type="button" onClick={() => onResolve("reject")} title="Keep my original text" className={markButton}>
+          <button type="button" onClick={() => onResolve("reject")} title={t.keepOriginal} className={markButton}>
             <Undo2 className="size-3.5" />
           </button>
           <button
@@ -88,7 +90,7 @@ export function AiAlterSpan({ original, corrected, onResolve }: AiAlterSpanProps
               setDraft(corrected);
               setIsEditing(true);
             }}
-            title="The AI got this wrong too - type the correct text myself"
+            title={t.typeMyself}
             className={markButton}
           >
             <Pencil className="size-3" />
@@ -109,15 +111,16 @@ interface AiAddSpanProps {
 // student's own original notes, even after review. Removing it is in a menu opened by
 // right-click or a long press, never a button on the text that's easy to hit by accident.
 export function AiAddSpan({ text, onRemove }: AiAddSpanProps) {
-  const { handlers, menu } = usePressMenu([onRemove && { label: "Remove AI-added text", onSelect: onRemove, destructive: true }]);
+  const t = useT().notes.aiMarkup;
+  const { handlers, menu } = usePressMenu([onRemove && { label: t.removeAdded, onSelect: onRemove, destructive: true }]);
   return (
     <span className="inline align-baseline [-webkit-touch-callout:none] pointer-coarse:select-none" {...(onRemove ? handlers : {})}>
-      <span className="mr-1 align-[0.12em] font-sans text-[0.625rem] font-semibold tracking-wide text-accent" title="Added by the AI, not in the original notes">
+      <span className="mr-1 align-[0.12em] font-sans text-[0.625rem] font-semibold tracking-wide text-accent" title={t.addedByAi}>
         AI
       </span>
       <span
         className="text-fg underline decoration-accent/60 decoration-dashed underline-offset-4"
-        title={onRemove ? "Added by the AI. Right-click or long-press for options." : undefined}
+        title={onRemove ? t.addedByAiOptions : undefined}
       >
         {text}
       </span>

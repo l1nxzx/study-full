@@ -12,6 +12,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { TaskTypeIcon } from "@/components/tasks/TaskTypeIcon";
 import { useCreateTask, useDeleteTask, useUpdateTask } from "@/hooks/useTasks";
 import { useSubjects } from "@/hooks/useSubjects";
+import { tr, useT } from "@/i18n";
 import { EXAM_KINDS, EXAM_KIND_LABELS } from "@/lib/taskMeta";
 import type { ExamKind, Task, TaskType } from "@/types";
 
@@ -32,6 +33,8 @@ export function TaskFormDialog({
   onOpenChange: onOpenChangeProp,
   trigger,
 }: TaskFormDialogProps) {
+  const t = useT();
+  const tf = t.planner.taskForm;
   const [internalOpen, setInternalOpen] = useState(false);
   const open = openProp ?? internalOpen;
   const onOpenChange = onOpenChangeProp ?? setInternalOpen;
@@ -85,7 +88,7 @@ export function TaskFormDialog({
       }
       onOpenChange(false);
     } catch (err) {
-      setError(getErrorMessage(err, "Could not save this task"));
+      setError(getErrorMessage(err, tr().planner.taskForm.saveError));
     }
   }
 
@@ -104,34 +107,34 @@ export function TaskFormDialog({
       ) : openProp === undefined ? (
         <DialogTrigger asChild>
           <Button>
-            <Plus /> Add task
+            <Plus /> {t.planner.actions.addTask}
           </Button>
         </DialogTrigger>
       ) : null}
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>{editingTask ? "Edit task" : "Add task"}</DialogTitle>
+          <DialogTitle>{editingTask ? tf.editTitle : t.planner.actions.addTask}</DialogTitle>
         </DialogHeader>
         <form onSubmit={handleSubmit} className="space-y-5">
           <Segmented
-            label="Kind"
+            label={tf.kind}
             value={type}
             onChange={setType}
             options={[
-              { value: "homework", label: "Homework" },
-              { value: "exam", label: "Exam" },
+              { value: "homework", label: t.planner.taskTypes.homework },
+              { value: "exam", label: t.planner.taskTypes.exam },
             ]}
             className="w-full"
           />
 
-          <Field label="Title" htmlFor="task-title">
+          <Field label={tf.title} htmlFor="task-title">
             <Input id="task-title" value={title} onChange={(e) => setTitle(e.target.value)} required autoFocus />
           </Field>
 
           {type === "exam" && (
-            <Field label="Exam type">
+            <Field label={tf.examType}>
               <Select value={examKind} onValueChange={(v) => setExamKind(v as ExamKind)}>
-                <SelectTrigger aria-label="Exam type">
+                <SelectTrigger aria-label={tf.examType}>
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -149,13 +152,13 @@ export function TaskFormDialog({
           )}
 
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <Field label="Subject">
+            <Field label={t.planner.fields.subject}>
               <Select value={subjectId} onValueChange={setSubjectId}>
-                <SelectTrigger aria-label="Subject">
+                <SelectTrigger aria-label={t.planner.fields.subject}>
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="none">None</SelectItem>
+                  <SelectItem value="none">{tf.noSubject}</SelectItem>
                   {subjects?.map((subject) => (
                     <SelectItem key={subject.id} value={subject.id}>
                       {subject.name}
@@ -164,17 +167,17 @@ export function TaskFormDialog({
                 </SelectContent>
               </Select>
             </Field>
-            <Field label={type === "exam" ? "Exam date" : "Due date"} htmlFor="task-due">
+            <Field label={type === "exam" ? tf.examDate : tf.dueDate} htmlFor="task-due">
               <Input id="task-due" type="date" value={dueDate} onChange={(e) => setDueDate(e.target.value)} required={type === "exam"} />
             </Field>
           </div>
 
-          <Field label="Details (optional)" htmlFor="task-description">
+          <Field label={tf.details} htmlFor="task-description">
             <Textarea
               id="task-description"
               value={description}
               onChange={(e) => setDescription(e.target.value)}
-              placeholder={type === "exam" ? "Topics to study, chapters, what to bring..." : "Any extra details..."}
+              placeholder={type === "exam" ? tf.examPlaceholder : tf.homeworkPlaceholder}
               rows={3}
             />
           </Field>
@@ -184,13 +187,13 @@ export function TaskFormDialog({
           <DialogFooter className="sm:justify-between">
             {editingTask ? (
               <Button type="button" variant="ghost" className="text-bad hover:bg-bad/10 hover:text-bad" onClick={handleDelete} disabled={deleteTask.isPending}>
-                Delete
+                {t.common.delete}
               </Button>
             ) : (
               <span className="hidden sm:block" />
             )}
             <Button type="submit" disabled={!title.trim() || isSubmitting}>
-              {isSubmitting ? "Saving..." : editingTask ? "Save changes" : "Add task"}
+              {isSubmitting ? t.common.saving : editingTask ? t.planner.actions.saveChanges : t.planner.actions.addTask}
             </Button>
           </DialogFooter>
         </form>

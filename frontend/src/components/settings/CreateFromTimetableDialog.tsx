@@ -9,7 +9,8 @@ import { InlineError } from "@/components/shared/EmptyState";
 import { useClasses } from "@/hooks/useClasses";
 import { useScheduleEvents } from "@/hooks/useScheduleEvents";
 import { useSubjects } from "@/hooks/useSubjects";
-import { WEEKDAY_LABELS_FULL } from "@/lib/nav";
+import { intlLocale, useT } from "@/i18n";
+import { weekdayLabelFull } from "@/lib/nav";
 import { firstUnusedColor } from "@/lib/scheduleColors";
 import type { ScheduleEvent, Weekday } from "@/types";
 
@@ -44,6 +45,8 @@ interface Proposal {
  */
 export function CreateFromTimetableDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
   const queryClient = useQueryClient();
+  const t = useT();
+  const tt = t.account.fromTimetable;
   const { data: classes } = useClasses();
   const { data: subjects } = useSubjects();
   const [weekStart, setWeekStart] = useState(() => mondayOf(new Date(Date.now() + 7 * DAY_MS)));
@@ -120,7 +123,7 @@ export function CreateFromTimetableDialog({ open, onOpenChange }: { open: boolea
       onOpenChange(false);
       setPicked(null);
     } catch (err) {
-      setError(getErrorMessage(err, "Couldn't create every class. The ones already created are kept."));
+      setError(getErrorMessage(err, tt.couldNotCreate));
       await queryClient.invalidateQueries({ queryKey: ["classes"] });
       await queryClient.invalidateQueries({ queryKey: ["subjects"] });
     } finally {
@@ -135,40 +138,40 @@ export function CreateFromTimetableDialog({ open, onOpenChange }: { open: boolea
     setPicked(next);
   }
 
-  const label = `${weekStart.toLocaleDateString(undefined, { day: "numeric", month: "short" })} – ${weekEnd.toLocaleDateString(undefined, { day: "numeric", month: "short" })}`;
+  const label = `${weekStart.toLocaleDateString(intlLocale(), { day: "numeric", month: "short" })} – ${weekEnd.toLocaleDateString(intlLocale(), { day: "numeric", month: "short" })}`;
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-lg">
         <DialogHeader>
-          <DialogTitle>Create from school timetable</DialogTitle>
+          <DialogTitle>{tt.title}</DialogTitle>
         </DialogHeader>
         <div className="flex items-center justify-between gap-3">
           <Button variant="outline" size="sm" onClick={() => shiftWeek(-1)}>
-            Previous week
+            {tt.previousWeek}
           </Button>
           <p className="text-sm text-fg-muted">{label}</p>
           <Button variant="outline" size="sm" onClick={() => shiftWeek(1)}>
-            Next week
+            {tt.nextWeek}
           </Button>
         </div>
         <div className="max-h-[50vh] overflow-y-auto">
           {isLoading ? (
-            <p className="text-sm text-fg-faint">Loading the week…</p>
+            <p className="text-sm text-fg-faint">{tt.loadingWeek}</p>
           ) : offered.length === 0 ? (
-            <p className="text-sm text-fg-faint">No school lessons in this week. Try another week.</p>
+            <p className="text-sm text-fg-faint">{tt.noLessons}</p>
           ) : (
             <ul className="divide-y divide-rule rounded-md border border-rule">
               {offered.map((p) => (
                 <li key={p.key}>
                   <label className="flex cursor-pointer items-baseline gap-3 px-3 py-2.5 text-sm">
                     <input type="checkbox" checked={selected.has(p.key)} onChange={() => toggle(p.key)} className="self-center" />
-                    <span className="w-24 shrink-0 text-fg-muted">{WEEKDAY_LABELS_FULL[p.weekday]}</span>
+                    <span className="w-24 shrink-0 text-fg-muted">{weekdayLabelFull(p.weekday)}</span>
                     <span className="tabular shrink-0 text-fg-muted">
                       {p.startTime}–{p.endTime}
                     </span>
                     <span className="min-w-0 flex-1 truncate">{p.title}</span>
-                    {!p.existingSubjectId && <span className="shrink-0 text-meta text-fg-faint">new subject</span>}
+                    {!p.existingSubjectId && <span className="shrink-0 text-meta text-fg-faint">{tt.newSubject}</span>}
                   </label>
                 </li>
               ))}
@@ -178,10 +181,10 @@ export function CreateFromTimetableDialog({ open, onOpenChange }: { open: boolea
         {error && <InlineError>{error}</InlineError>}
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)}>
-            Cancel
+            {t.common.cancel}
           </Button>
           <Button onClick={create} disabled={saving || selected.size === 0}>
-            {saving ? "Creating..." : `Create ${selected.size} ${selected.size === 1 ? "class" : "classes"}`}
+            {saving ? t.common.creating : tt.create(selected.size)}
           </Button>
         </DialogFooter>
       </DialogContent>

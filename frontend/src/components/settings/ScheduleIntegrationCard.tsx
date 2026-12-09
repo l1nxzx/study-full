@@ -11,6 +11,7 @@ import {
   useScheduleIntegrationStatus,
   useSyncScheduleNow,
 } from "@/hooks/useScheduleIntegration";
+import { useT } from "@/i18n";
 import { relativeSyncTime } from "@/lib/date";
 import { SettingsSection } from "./SettingsSection";
 
@@ -19,6 +20,7 @@ export function ScheduleIntegrationCard() {
   const connectMutation = useConnectSchedule();
   const syncMutation = useSyncScheduleNow();
   const disconnectMutation = useDisconnectSchedule();
+  const t = useT().account.scheduleImport;
 
   const [icsUrl, setIcsUrl] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -30,33 +32,33 @@ export function ScheduleIntegrationCard() {
       await connectMutation.mutateAsync(icsUrl);
       setIcsUrl("");
     } catch (err) {
-      setError(getErrorMessage(err, "Could not connect to this calendar"));
+      setError(getErrorMessage(err, t.couldNotConnect));
     }
   }
 
   return (
     <SettingsSection
-      title="Timetable import"
-      description="Import your timetable, substitutions and cancellations from EduPage's iCalendar link. No Google account needed."
+      title={t.title}
+      description={t.description}
     >
       {isLoading ? null : status?.connected ? (
         <div className="space-y-4">
           <div className="text-sm">
             <p className="font-medium text-fg">
-              Connected{status.sourceHost && <span className="font-normal text-fg-muted"> to {status.sourceHost}</span>}
+              {t.connected}{status.sourceHost && <span className="font-normal text-fg-muted">{t.connectedTo(status.sourceHost)}</span>}
             </p>
             <p className={status.lastSyncStatus === "error" ? "mt-0.5 text-[0.8125rem] text-warn" : "mt-0.5 text-[0.8125rem] text-fg-muted"}>
               {status.lastSyncStatus === "error"
-                ? `Last sync failed${status.lastSyncError ? `: ${status.lastSyncError}` : ""}`
+                ? t.lastSyncFailed(status.lastSyncError ?? null)
                 : status.lastSyncAt
-                  ? `Last synced ${relativeSyncTime(status.lastSyncAt)}`
-                  : "Not synced yet"}
+                  ? t.lastSynced(relativeSyncTime(status.lastSyncAt))
+                  : t.notSynced}
             </p>
           </div>
 
           <div className="flex gap-2">
             <Button size="sm" variant="outline" onClick={() => syncMutation.mutate()} disabled={syncMutation.isPending}>
-              <RefreshCw className={syncMutation.isPending ? "animate-spin" : undefined} /> {syncMutation.isPending ? "Syncing..." : "Sync now"}
+              <RefreshCw className={syncMutation.isPending ? "animate-spin" : undefined} /> {syncMutation.isPending ? t.syncing : t.syncNow}
             </Button>
             <Button
               size="sm"
@@ -65,16 +67,16 @@ export function ScheduleIntegrationCard() {
               onClick={() => disconnectMutation.mutate()}
               disabled={disconnectMutation.isPending}
             >
-              Disconnect
+              {t.disconnect}
             </Button>
           </div>
         </div>
       ) : (
         <form onSubmit={handleConnect} className="space-y-4">
           <Field
-            label="EduPage calendar link"
+            label={t.linkLabel}
             htmlFor="ics-url"
-            hint="webcal:// links work too. The link is private and only ever stored on the server."
+            hint={t.linkHint}
           >
             <Input
               id="ics-url"
@@ -86,7 +88,7 @@ export function ScheduleIntegrationCard() {
           </Field>
           <InlineError>{error}</InlineError>
           <Button type="submit" variant="outline" disabled={!icsUrl.trim() || connectMutation.isPending}>
-            {connectMutation.isPending ? "Connecting..." : "Connect"}
+            {connectMutation.isPending ? t.connecting : t.connect}
           </Button>
         </form>
       )}

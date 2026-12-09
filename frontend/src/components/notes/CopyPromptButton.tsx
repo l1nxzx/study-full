@@ -2,6 +2,7 @@ import { Check, ClipboardCopy } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { useT } from "@/i18n";
 import {
   buildConversionPrompt,
   PROMPT_FIDELITIES,
@@ -83,6 +84,7 @@ function OptionList<T extends string>({
 // and how freely the AI may treat it. The prompt is generated per-subject so the AI has that
 // context, and the last choice is remembered on this device.
 export function CopyPromptButton({ subjectName, className }: CopyPromptButtonProps) {
+  const { common: tc, notes: { copyPrompt: t } } = useT();
   const [open, setOpen] = useState(false);
   const [choice, setChoice] = useState(loadChoice);
   const [copied, setCopied] = useState(false);
@@ -122,47 +124,47 @@ export function CopyPromptButton({ subjectName, className }: CopyPromptButtonPro
           setFailed(false);
           setOpen(true);
         }}
-        title="Get a ChatGPT / Claude prompt for turning handwritten notes or a presentation into Markdown"
+        title={t.buttonTitle}
         className={cn(
           "inline-flex h-8 shrink-0 items-center gap-1.5 rounded-sm px-2 text-[0.8125rem] text-fg-muted transition-colors hover:bg-tint hover:text-fg",
           className
         )}
       >
         <ClipboardCopy className="size-3.5" />
-        Conversion prompt
+        {t.button}
       </button>
 
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Conversion prompt</DialogTitle>
+            <DialogTitle>{t.title}</DialogTitle>
             <DialogDescription>
-              Copy the prompt, give it to ChatGPT or Claude together with your files, and paste what comes back into the note.
+              {t.description}
             </DialogDescription>
           </DialogHeader>
 
           <div className="space-y-6">
-            <OptionList legend="What are you converting?" options={PROMPT_SOURCES} value={choice.source} onChange={(source) => update({ source })} />
+            <OptionList legend={t.sourceLegend} options={PROMPT_SOURCES} value={choice.source} onChange={(source) => update({ source })} />
             <OptionList
-              legend="How closely should it follow the original?"
+              legend={t.fidelityLegend}
               options={PROMPT_FIDELITIES}
               value={choice.fidelity}
               onChange={(fidelity) => update({ fidelity })}
             />
             {failed && (
               <p role="alert" className="text-[0.8125rem] text-bad">
-                Couldn't copy to the clipboard. Allow clipboard access for this site and try again.
+                {t.copyFailed}
               </p>
             )}
           </div>
 
           <DialogFooter>
             <Button variant="ghost" onClick={() => setOpen(false)}>
-              Close
+              {tc.close}
             </Button>
             <Button onClick={handleCopy}>
               {copied ? <Check className="size-4" /> : <ClipboardCopy className="size-4" />}
-              {copied ? "Prompt copied" : "Copy prompt"}
+              {copied ? t.copied : t.copy}
             </Button>
           </DialogFooter>
         </DialogContent>

@@ -10,6 +10,7 @@ import { StartupScreen } from "@/components/shared/StartupScreen";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useAuth } from "@/hooks/useAuth";
+import { useT } from "@/i18n";
 import { AuthLayout } from "./AuthLayout";
 
 // A class's invite link (/join/<code>). Everyone sees the same page: the class and a Join button.
@@ -21,6 +22,7 @@ export function JoinClassPage() {
   const [params] = useSearchParams();
   const { isAuthenticated, isLoading: authLoading, connectionError } = useAuth();
   const navigate = useNavigate();
+  const t = useT();
   const queryClient = useQueryClient();
   const [joining, setJoining] = useState(false);
   const [joinError, setJoinError] = useState<string | null>(null);
@@ -47,7 +49,7 @@ export function JoinClassPage() {
       void queryClient.invalidateQueries({ queryKey: ["class-groups"] });
       setJoinedNow(true);
     } catch (err) {
-      setJoinError(getErrorMessage(err, "Couldn't join the class"));
+      setJoinError(getErrorMessage(err, t.shell.join.joinFailed));
     } finally {
       setJoining(false);
     }
@@ -56,7 +58,7 @@ export function JoinClassPage() {
   const goToStudy = (classId: string) => (
     <Button asChild size="lg" className="w-full">
       <Link to={`/my-classes/${classId}`} replace>
-        Go to Study
+        {t.shell.join.goToStudy}
       </Link>
     </Button>
   );
@@ -64,7 +66,7 @@ export function JoinClassPage() {
   // Joined: just now on this page, or by creating an account through the link.
   if (data && isAuthenticated && (joinedNow || (params.get("joined") === "1" && data.alreadyMember))) {
     return (
-      <AuthLayout title="Joined successfully" description={`You're now part of ${data.className}.`} footer={<>Notes and tests shared with the class are on its page. Your own notes and results stay private.</>}>
+      <AuthLayout title={t.shell.join.joinedTitle} description={t.shell.join.joinedDescription(data.className)} footer={<>{t.shell.join.joinedFooter}</>}>
         <div className="space-y-6">
           <CircleCheck className="size-10 text-ok" strokeWidth={1.5} aria-hidden />
           {goToStudy(data.classId)}
@@ -75,10 +77,10 @@ export function JoinClassPage() {
 
   let body;
   if (isLoading) body = <Skeleton className="h-24 w-full" />;
-  else if (error || !data) body = <InlineError>{getErrorMessage(error, "This invite link doesn't work.")}</InlineError>;
+  else if (error || !data) body = <InlineError>{getErrorMessage(error, t.shell.join.linkBroken)}</InlineError>;
   else {
     const unavailable =
-      data.unavailable === "full" ? "This class is full." : data.unavailable === "off" ? "This invite link doesn't work anymore. Ask your class for a new one." : null;
+      data.unavailable === "full" ? t.shell.join.full : data.unavailable === "off" ? t.shell.join.linkOff : null;
     // Without an account the class must also still be able to take new accounts.
     const cantSignUp = !isAuthenticated && !data.canSignUp;
     body = (
@@ -90,28 +92,29 @@ export function JoinClassPage() {
           <div className="min-w-0">
             <p className="truncate text-[0.9375rem] font-medium text-fg">{data.className}</p>
             <p className="text-meta text-fg-muted">
-              {data.memberCount} of {data.maxMembers} people{data.adminName ? ` · run by ${data.adminName}` : ""}
+              {t.shell.join.members(data.memberCount, data.maxMembers)}
+              {data.adminName ? t.shell.join.runBy(data.adminName) : ""}
             </p>
           </div>
         </div>
         {data.alreadyMember ? (
           <Button asChild className="w-full">
-            <Link to={`/my-classes/${data.classId}`}>You're in this class: open it</Link>
+            <Link to={`/my-classes/${data.classId}`}>{t.shell.join.alreadyMember}</Link>
           </Button>
         ) : unavailable ? (
           <InlineError>{unavailable}</InlineError>
         ) : (
           <>
-            <p className="text-[0.8125rem] text-fg-muted">You'll see the notes and tests shared with the class. Your own notes and results stay private.</p>
+            <p className="text-[0.8125rem] text-fg-muted">{t.shell.join.whatYouSee}</p>
             {cantSignUp ? (
-              <p className="text-[0.8125rem] text-fg-muted">This class can't bring in new accounts anymore. If you have an account, sign in to join.</p>
+              <p className="text-[0.8125rem] text-fg-muted">{t.shell.join.cantSignUp}</p>
             ) : (
               <Button className="w-full" size="lg" onClick={() => void join()} disabled={joining}>
-                {joining ? "Joining..." : "Join class"}
+                {joining ? t.shell.join.joining : t.shell.join.join}
               </Button>
             )}
             {!isAuthenticated && !cantSignUp && (
-              <p className="text-meta text-fg-faint">You'll create an account first. It takes a minute and needs no referral code.</p>
+              <p className="text-meta text-fg-faint">{t.shell.join.accountFirst}</p>
             )}
             <InlineError>{joinError}</InlineError>
           </>
@@ -122,18 +125,18 @@ export function JoinClassPage() {
 
   return (
     <AuthLayout
-      title="Join a class"
-      description="You've been invited to a class on Study."
+      title={t.shell.join.title}
+      description={t.shell.join.description}
       footer={
         isAuthenticated ? (
           <Link to="/dashboard" className="font-medium text-accent underline-offset-4 hover:underline">
-            Go to Study
+            {t.shell.join.goToStudy}
           </Link>
         ) : (
           <>
-            Already have an account?{" "}
+            {t.shell.auth.haveAccount}{" "}
             <Link to={`/login?next=${next}`} className="font-medium text-accent underline-offset-4 hover:underline">
-              Sign in
+              {t.shell.join.signIn}
             </Link>
           </>
         )

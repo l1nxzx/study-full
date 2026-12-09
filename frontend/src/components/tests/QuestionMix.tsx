@@ -1,6 +1,7 @@
 import { Minus, Plus } from "lucide-react";
 import { useState } from "react";
 import { Segmented } from "@/components/ui/segmented";
+import { formatNumber, useT } from "@/i18n";
 import { MAX_QUESTIONS, MIN_QUESTIONS } from "@/lib/testPlan";
 import { cn } from "@/lib/utils";
 
@@ -24,6 +25,7 @@ function Stepper({
   /** Shown fainter, e.g. while the number is still the automatic one. */
   muted?: boolean;
 }) {
+  const t = useT();
   const [draft, setDraft] = useState<string | null>(null);
   const commit = () => {
     if (draft === null) return;
@@ -35,7 +37,7 @@ function Stepper({
     "flex size-10 items-center justify-center text-fg-muted transition-colors hover:bg-tint hover:text-fg disabled:pointer-events-none disabled:opacity-35 sm:size-9";
   return (
     <div className="inline-flex h-10 items-stretch overflow-hidden rounded-md border border-rule-strong sm:h-9" role="group" aria-label={label}>
-      <button type="button" className={button} onClick={() => onChange(Math.max(min, value - 1))} disabled={value <= min} aria-label={`Fewer: ${label}`}>
+      <button type="button" className={button} onClick={() => onChange(Math.max(min, value - 1))} disabled={value <= min} aria-label={t.tests.mix.fewer(label)}>
         <Minus className="size-4" />
       </button>
       <input
@@ -63,7 +65,7 @@ function Stepper({
           muted ? "text-fg-muted" : "text-fg"
         )}
       />
-      <button type="button" className={button} onClick={() => onChange(Math.min(max, value + 1))} disabled={value >= max} aria-label={`More: ${label}`}>
+      <button type="button" className={button} onClick={() => onChange(Math.min(max, value + 1))} disabled={value >= max} aria-label={t.tests.mix.more(label)}>
         <Plus className="size-4" />
       </button>
     </div>
@@ -100,6 +102,7 @@ export function QuestionMix({
   /** Minutes answering everything takes, from the plan. */
   plannedMinutes: number;
 }) {
+  const t = useT();
   const written = total - choice;
   const half = Math.floor(total / 2);
   const preset: Preset = choice === 0 ? "written" : choice === total ? "choice" : choice === half ? "half" : "custom";
@@ -110,45 +113,45 @@ export function QuestionMix({
     <div className="max-w-xl space-y-6">
       <div>
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-          <Stepper label="Number of questions" value={total} min={MIN_QUESTIONS} max={MAX_QUESTIONS} onChange={(n) => onTotalChange(n)} muted={!overridden} />
+          <Stepper label={t.tests.mix.questionCount} value={total} min={MIN_QUESTIONS} max={MAX_QUESTIONS} onChange={(n) => onTotalChange(n)} muted={!overridden} />
           {overridden ? (
             <p className="text-[0.8125rem] text-fg-muted">
-              Your number
+              {t.tests.mix.yourNumber}
               <span aria-hidden className="mx-1.5 text-fg-faint">
                 ·
               </span>
               <button type="button" onClick={() => onTotalChange(null)} className="text-accent underline-offset-4 hover:underline">
-                Use automatic ({auto})
+                {t.tests.mix.useAuto(auto)}
               </button>
             </p>
           ) : (
-            <p className="text-[0.8125rem] text-fg-muted">Automatic, from the length and settings</p>
+            <p className="text-[0.8125rem] text-fg-muted">{t.tests.mix.auto}</p>
           )}
         </div>
         {overrun ? (
           <p className="mt-2 text-meta text-warn">
-            More than fits in {durationMinutes} min: answering all of them takes about {Math.round(plannedMinutes)} min.
+            {t.tests.mix.overrun(durationMinutes, Math.round(plannedMinutes))}
           </p>
         ) : (
           <p className="mt-2 text-meta text-fg-faint">
-            About {perQuestion >= 10 ? Math.round(perQuestion) : Math.round(perQuestion * 2) / 2} min per question.
+            {t.tests.mix.perQuestion(formatNumber(perQuestion >= 10 ? Math.round(perQuestion) : Math.round(perQuestion * 2) / 2))}
           </p>
         )}
       </div>
 
       <div>
         <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-          <p className="text-[0.8125rem] font-medium text-fg">Kinds of question</p>
+          <p className="text-[0.8125rem] font-medium text-fg">{t.tests.mix.kinds}</p>
           <Segmented<Preset>
-            label="Kinds of question"
+            label={t.tests.mix.kinds}
             size="sm"
             value={preset}
             // "All A-D" asks for the most there can be, so it stays all if the total changes.
             onChange={(p) => onChoiceChange(p === "written" ? 0 : p === "choice" ? MAX_QUESTIONS : half)}
             options={[
-              { value: "written", label: "All written" },
-              { value: "half", label: "Half and half" },
-              { value: "choice", label: "All A–D" },
+              { value: "written", label: t.tests.mix.allWritten },
+              { value: "half", label: t.tests.mix.half },
+              { value: "choice", label: t.tests.mix.allChoice },
             ]}
           />
         </div>
@@ -163,24 +166,24 @@ export function QuestionMix({
           <div>
             <p className="mb-1.5 flex items-center gap-2 text-[0.8125rem] text-fg-muted">
               <span aria-hidden className="size-2 rounded-full bg-accent" />
-              Written answers
+              {t.tests.mix.writtenAnswers}
             </p>
-            <Stepper label="Written answers" value={written} min={0} max={total} onChange={(n) => onChoiceChange(total - n)} />
+            <Stepper label={t.tests.mix.writtenAnswers} value={written} min={0} max={total} onChange={(n) => onChoiceChange(total - n)} />
           </div>
           <div>
             <p className="mb-1.5 flex items-center gap-2 text-[0.8125rem] text-fg-muted">
               <span aria-hidden className="size-2 rounded-full bg-fg-faint/45" />
-              Multiple choice (A–D)
+              {t.tests.mix.choice}
             </p>
-            <Stepper label="Multiple-choice questions" value={choice} min={0} max={total} onChange={onChoiceChange} />
+            <Stepper label={t.tests.mix.choiceQuestions} value={choice} min={0} max={total} onChange={onChoiceChange} />
           </div>
         </div>
         <p className="mt-3 text-meta text-fg-faint">
           {choice === 0
-            ? "Every answer in your own words."
+            ? t.tests.mix.hintWritten
             : choice === total
-              ? "Four options each, one correct. Marked instantly, so grading uses no AI credits."
-              : "Multiple choice comes first, then the written part. Multiple choice is marked instantly, without AI credits."}
+              ? t.tests.mix.hintChoice
+              : t.tests.mix.hintMixed}
         </p>
       </div>
     </div>

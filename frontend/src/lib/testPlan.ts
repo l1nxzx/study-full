@@ -1,3 +1,4 @@
+import { tr } from "@/i18n";
 import type { QuestionFormat, TestSettings } from "@/api/tests";
 
 // Mirrors backend/src/services/testPlan.ts, so the New test page can show the test the settings
@@ -29,7 +30,12 @@ export const MAX_QUESTIONS = 40;
 
 type PlanSettings = Pick<TestSettings, "difficulty" | "thinking" | "logic" | "durationMinutes" | "questionCount" | "choiceQuestions">;
 
-export const KIND_LABELS: Record<QuestionKind, string> = { recall: "recall", understanding: "understanding", deep: "deep thinking" };
+// Getters, so the labels are read in the current language each time they are used.
+export const KIND_LABELS: Record<QuestionKind, string> = {
+  get recall() { return tr().tests.plan.kinds.recall; },
+  get understanding() { return tr().tests.plan.kinds.understanding; },
+  get deep() { return tr().tests.plan.kinds.deep; },
+};
 
 const clamp = (n: number, min: number, max: number) => Math.min(max, Math.max(min, n));
 
@@ -98,7 +104,7 @@ export function describePlan(s: PlanSettings) {
   const choice = slots.filter((q) => q.format === "choice").length;
   const kinds = { recall: 0, understanding: 0, deep: 0 } as Record<QuestionKind, number>;
   slots.forEach((q) => (kinds[q.kind] += 1));
-  const parts = (["deep", "understanding", "recall"] as QuestionKind[]).filter((k) => kinds[k] > 0).map((k) => `${kinds[k]} ${KIND_LABELS[k]}`);
+  const parts = (["deep", "understanding", "recall"] as QuestionKind[]).filter((k) => kinds[k] > 0).map((k) => tr().tests.plan.kindPart(kinds[k], KIND_LABELS[k]));
   return {
     total,
     auto: autoQuestionCount(s),

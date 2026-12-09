@@ -5,6 +5,7 @@ import { Menu, MessagesSquare, Search, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { NavLink, useLocation, useNavigate } from "react-router-dom";
 import { useAiPanel } from "@/hooks/useAiPanel";
+import { tr, useT } from "@/i18n";
 import { useShell } from "@/hooks/useShell";
 import { mainNavItems } from "@/lib/nav";
 import { sectionReturnPath } from "@/lib/sectionMemory";
@@ -17,12 +18,13 @@ const headerButton =
 function currentSectionLabel(pathname: string): string {
   const item = mainNavItems.find((i) => pathname.startsWith(i.to));
   if (item) return item.label;
-  if (pathname.startsWith("/settings")) return "Settings";
-  if (pathname.startsWith("/profile")) return "Profile";
-  return "Study";
+  if (pathname.startsWith("/settings")) return tr().shell.layout.settings;
+  if (pathname.startsWith("/profile")) return tr().shell.layout.profile;
+  return tr().common.appName;
 }
 
 export function MobileHeader() {
+  const t = useT();
   const [open, setOpen] = useState(false);
   useCloseOnBack(open, () => setOpen(false));
   const { openSearch } = useShell();
@@ -47,7 +49,7 @@ export function MobileHeader() {
     <header className="flex h-[calc(3.5rem+env(safe-area-inset-top))] shrink-0 items-center gap-1 border-b border-rule bg-canvas px-2 pt-[env(safe-area-inset-top)] lg:hidden">
       <BackButton variant="header" />
       <DialogPrimitive.Root open={open} onOpenChange={setOpen}>
-        <DialogPrimitive.Trigger className={headerButton} aria-label="Open menu">
+        <DialogPrimitive.Trigger className={headerButton} aria-label={t.shell.layout.openMenu}>
           <Menu className="size-5" strokeWidth={1.75} />
         </DialogPrimitive.Trigger>
         <DialogPrimitive.Portal>
@@ -62,7 +64,7 @@ export function MobileHeader() {
                   <Brand />
                 </span>
               </DialogPrimitive.Title>
-              <DialogPrimitive.Close className={headerButton} aria-label="Close menu">
+              <DialogPrimitive.Close className={headerButton} aria-label={t.shell.layout.closeMenu}>
                 <X className="size-5" strokeWidth={1.75} />
               </DialogPrimitive.Close>
             </div>
@@ -78,14 +80,14 @@ export function MobileHeader() {
 
       <p className="min-w-0 flex-1 truncate px-1 text-[0.9375rem] font-semibold">{currentSectionLabel(pathname)}</p>
 
-      <button type="button" onClick={openSearch} className={headerButton} aria-label="Search">
+      <button type="button" onClick={openSearch} className={headerButton} aria-label={t.shell.layout.search}>
         <Search className="size-5" strokeWidth={1.75} />
       </button>
       <button
         type="button"
         onClick={toggleAssistant}
         aria-pressed={assistantOpen}
-        aria-label="Assistant"
+        aria-label={t.shell.layout.assistant}
         className={cn(headerButton, assistantOpen && "bg-tint text-accent")}
       >
         <MessagesSquare className="size-5" strokeWidth={1.75} />
@@ -96,9 +98,10 @@ export function MobileHeader() {
 
 export function BottomNav() {
   const navigate = useNavigate();
+  const t = useT();
   return (
     <nav
-      aria-label="Sections"
+      aria-label={t.shell.layout.sections}
       className="fixed inset-x-0 bottom-0 z-40 flex border-t border-rule bg-canvas pb-[env(safe-area-inset-bottom)] lg:hidden"
     >
       {mainNavItems.map((item) => (

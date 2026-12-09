@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient, type QueryClient } from "@tansta
 import * as tasksApi from "@/api/tasks";
 import type { TaskInput } from "@/api/tasks";
 import { useToast } from "@/hooks/useToast";
+import { tr } from "@/i18n";
 import { getErrorMessage } from "@/api/client";
 import type { Task } from "@/types";
 import { FRESHNESS } from "@/lib/freshness";
@@ -70,7 +71,7 @@ export function useUpdateTask() {
     },
     onError: (err, _variables, context) => {
       if (context) restoreTaskCaches(queryClient, context.snapshot);
-      toast({ title: "Couldn't save task", description: getErrorMessage(err), variant: "destructive" });
+      toast({ title: tr().shell.toasts.taskSaveFailed, description: getErrorMessage(err), variant: "destructive" });
     },
     onSuccess: (updated) => {
       mapTaskCaches(queryClient, (t) => (t.id === updated.id ? updated : t));
@@ -91,7 +92,7 @@ export function useDeleteTask() {
     },
     onError: (err, _id, context) => {
       if (context) restoreTaskCaches(queryClient, context.snapshot);
-      toast({ title: "Couldn't delete task", description: getErrorMessage(err), variant: "destructive" });
+      toast({ title: tr().shell.toasts.taskDeleteFailed, description: getErrorMessage(err), variant: "destructive" });
     },
   });
 }

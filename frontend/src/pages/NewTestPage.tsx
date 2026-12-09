@@ -24,6 +24,7 @@ import { useSubjects } from "@/hooks/useSubjects";
 import { rememberWritingTest } from "@/hooks/useTestWritingWatcher";
 import { QuestionMix } from "@/components/tests/QuestionMix";
 import { TestTemplatePicker } from "@/components/tests/TestTemplatePicker";
+import { dateLocale, useT } from "@/i18n";
 import { formatDateShort } from "@/lib/date";
 import { DIFFICULTY_LABELS, DURATIONS, LOGIC_LABELS, testTitle, THINKING_LABELS } from "@/lib/testLabels";
 import { describePlan, MAX_QUESTIONS, testWritingCredits } from "@/lib/testPlan";
@@ -44,6 +45,7 @@ function SettingRow({ label, hint, children }: { label: string; hint?: string; c
 }
 
 export function NewTestPage() {
+  const t = useT();
   const [params] = useSearchParams();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -174,43 +176,45 @@ export function NewTestPage() {
   return (
     <Page>
       <PageHeader
-        title="New test"
-        description="A long test from your notes: written answers in your own words, with as many multiple-choice questions as you want."
+        title={t.tests.newTest.title}
+        description={t.tests.newTest.description}
       />
 
       {writing.length > 0 && (
         <div className="mb-8 border-l-2 border-accent py-1 pl-4" role="status">
-          <p className="text-sm font-medium text-fg">{writing.length === 1 ? "A test is still being written" : `${writing.length} tests are still being written`}</p>
+          <p className="text-sm font-medium text-fg">{writing.length === 1 ? t.tests.newTest.writingOne : t.tests.newTest.writingMany(writing.length)}</p>
           <ul className="mt-1.5 space-y-1">
-            {writing.map((t) => (
-              <li key={t.id} className="text-[0.8125rem] text-fg-muted">
-                <Link to={`/tests/${t.id}`} className="text-accent underline-offset-4 hover:underline">
-                  {testTitle(t)}
+            {writing.map((w) => (
+              <li key={w.id} className="text-[0.8125rem] text-fg-muted">
+                <Link to={`/tests/${w.id}`} className="text-accent underline-offset-4 hover:underline">
+                  {testTitle(w)}
                 </Link>
-                {t.generationStartedAt && <> · started {formatDistanceToNow(parseISO(t.generationStartedAt), { addSuffix: true })}</>}
+                {w.generationStartedAt && (
+                  <> · {t.tests.newTest.startedAgo(formatDistanceToNow(parseISO(w.generationStartedAt), { addSuffix: true, locale: dateLocale() }))}</>
+                )}
               </li>
             ))}
           </ul>
-          <p className="mt-1.5 text-meta text-fg-faint">It keeps going if you leave, and you'll be told when it's ready. Creating another test here writes a second one.</p>
+          <p className="mt-1.5 text-meta text-fg-faint">{t.tests.newTest.writingNote}</p>
         </div>
       )}
 
       {aiEnabled === false && (
-        <InlineError className="mb-6">Tests need the AI, and the server has no OpenAI API key configured.</InlineError>
+        <InlineError className="mb-6">{t.tests.newTest.aiDisabled}</InlineError>
       )}
 
       <div className="space-y-12">
         <Section
-          title="Material"
-          description={selected.size > 0 ? `${selected.size} ${selected.size === 1 ? "note" : "notes"} selected` : "Choose the notes the test covers."}
+          title={t.tests.newTest.material}
+          description={selected.size > 0 ? t.tests.newTest.selectedCount(selected.size) : t.tests.newTest.chooseNotes}
         >
           <div className="mt-4 flex flex-col gap-2 sm:flex-row">
             <Select value={effectiveSubject} onValueChange={setSubjectFilter}>
-              <SelectTrigger className="sm:w-56" aria-label="Subject">
+              <SelectTrigger className="sm:w-56" aria-label={t.tests.newTest.subject}>
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="all">All subjects</SelectItem>
+                <SelectItem value="all">{t.tests.newTest.allSubjects}</SelectItem>
                 {subjects?.map((s) => (
                   <SelectItem key={s.id} value={s.id}>
                     {s.name}
@@ -218,14 +222,14 @@ export function NewTestPage() {
                 ))}
                 {activeClasses.map((c) => (
                   <SelectItem key={c.id} value={`class:${c.id}`}>
-                    Class: {c.name}
+                    {t.tests.newTest.classOption(c.name)}
                   </SelectItem>
                 ))}
               </SelectContent>
             </Select>
             <div className="relative sm:w-64">
               <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-fg-faint" />
-              <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Filter by title" aria-label="Filter notes" className="pl-9" />
+              <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t.tests.newTest.filterPlaceholder} aria-label={t.tests.newTest.filterLabel} className="pl-9" />
             </div>
           </div>
 
@@ -235,11 +239,11 @@ export function NewTestPage() {
               <Skeleton className="h-4 w-2/5" />
             </div>
           ) : visibleNotes.length === 0 ? (
-            <p className="py-4 text-sm text-fg-faint">No notes here.</p>
+            <p className="py-4 text-sm text-fg-faint">{t.tests.newTest.noNotes}</p>
           ) : (
             <>
               <button type="button" onClick={toggleAllVisible} className="mt-4 text-[0.8125rem] text-accent underline-offset-4 hover:underline">
-                {allVisibleSelected ? "Deselect these" : `Select all ${visibleNotes.length}`}
+                {allVisibleSelected ? t.tests.newTest.deselect : t.tests.newTest.selectAll(visibleNotes.length)}
               </button>
               <ul className="mt-2 max-h-80 divide-y divide-rule overflow-y-auto border-y border-rule">
                 {visibleNotes.map((n) => {
@@ -256,66 +260,66 @@ export function NewTestPage() {
                   );
                 })}
               </ul>
-              {selected.size >= MAX_NOTES && <p className="mt-2 text-meta text-warn">A test can cover up to {MAX_NOTES} notes.</p>}
+              {selected.size >= MAX_NOTES && <p className="mt-2 text-meta text-warn">{t.tests.newTest.maxNotes(MAX_NOTES)}</p>}
             </>
           )}
         </Section>
 
-        <Section title="The test" description="Shape it to what you're preparing for.">
+        <Section title={t.tests.newTest.theTest} description={t.tests.newTest.theTestDescription}>
           <div className="divide-y divide-rule">
-            <SettingRow label="Template">
+            <SettingRow label={t.tests.newTest.template}>
               <TestTemplatePicker
                 settings={settings}
-                onApply={(t) => {
-                  setDifficulty(t.difficulty);
-                  setThinking(t.thinking);
-                  setLogic(t.logic);
-                  setDuration(String(t.durationMinutes));
-                  setInstructions(t.instructions ?? "");
-                  setTotalOverride(t.questionCount ?? null);
-                  setChoiceWanted(t.choiceQuestions ?? 0);
+                onApply={(s) => {
+                  setDifficulty(s.difficulty);
+                  setThinking(s.thinking);
+                  setLogic(s.logic);
+                  setDuration(String(s.durationMinutes));
+                  setInstructions(s.instructions ?? "");
+                  setTotalOverride(s.questionCount ?? null);
+                  setChoiceWanted(s.choiceQuestions ?? 0);
                 }}
                 subjectId={templateSubject}
                 untouched={!touched}
               />
             </SettingRow>
-            <SettingRow label="Difficulty">
+            <SettingRow label={t.tests.newTest.difficulty}>
               <Segmented
-                label="Difficulty"
+                label={t.tests.newTest.difficulty}
                 value={difficulty}
                 onChange={byHand(setDifficulty)}
                 options={(Object.keys(DIFFICULTY_LABELS) as testsApi.TestDifficulty[]).map((v) => ({ value: v, label: DIFFICULTY_LABELS[v] }))}
                 className="w-full sm:w-auto"
               />
             </SettingRow>
-            <SettingRow label="Kind of thinking" hint={THINKING_LABELS[thinking].description}>
+            <SettingRow label={t.tests.newTest.thinking} hint={THINKING_LABELS[thinking].description}>
               <Segmented
-                label="Kind of thinking"
+                label={t.tests.newTest.thinking}
                 value={thinking}
                 onChange={byHand(setThinking)}
                 options={(Object.keys(THINKING_LABELS) as testsApi.TestThinking[]).map((v) => ({ value: v, label: THINKING_LABELS[v].label }))}
                 className="w-full sm:w-auto"
               />
             </SettingRow>
-            <SettingRow label="Logic and problem solving" hint={LOGIC_LABELS[logic].description}>
+            <SettingRow label={t.tests.newTest.logic} hint={LOGIC_LABELS[logic].description}>
               <Segmented
-                label="Logic and problem solving"
+                label={t.tests.newTest.logic}
                 value={logic}
                 onChange={byHand(setLogic)}
                 options={(Object.keys(LOGIC_LABELS) as testsApi.TestLogic[]).map((v) => ({ value: v, label: LOGIC_LABELS[v].label }))}
                 className="w-full sm:w-auto"
               />
             </SettingRow>
-            <SettingRow label="Length" hint="How long a well-prepared student would need.">
+            <SettingRow label={t.tests.newTest.length} hint={t.tests.newTest.lengthHint}>
               <Segmented
-                label="Length"
+                label={t.tests.newTest.length}
                 value={duration}
                 onChange={byHand(setDuration)}
-                options={DURATIONS.map((d) => ({ value: String(d), label: `${d} min` }))}
+                options={DURATIONS.map((d) => ({ value: String(d), label: t.common.minutesShort(d) }))}
                 className="w-full sm:w-auto"
               />
             </SettingRow>
-            <SettingRow label="Questions">
+            <SettingRow label={t.tests.questions}>
               <QuestionMix
                 total={plan.total}
                 auto={plan.auto}
@@ -332,18 +336,18 @@ export function NewTestPage() {
                 plannedMinutes={plan.minutes}
               />
             </SettingRow>
-            <SettingRow label="Notes for the AI" hint="Optional. Anything that helps it write the test you need.">
+            <SettingRow label={t.tests.newTest.aiNotes} hint={t.tests.newTest.aiNotesHint}>
               <Textarea
                 value={instructions}
                 onChange={(e) => byHand(setInstructions)(e.target.value)}
                 maxLength={3000}
                 rows={4}
-                placeholder="e.g. like our end-of-term exam, mostly calculations, include one question comparing the two theories, skip chapter 3"
+                placeholder={t.tests.newTest.aiNotesPlaceholder}
               />
             </SettingRow>
-            <SettingRow label="Title">
-              <Field label="Title" className="[&>label]:sr-only">
-                <Input value={title} onChange={(e) => setTitle(e.target.value)} maxLength={200} placeholder="Leave empty to let the AI name it" />
+            <SettingRow label={t.tests.newTest.titleLabel}>
+              <Field label={t.tests.newTest.titleLabel} className="[&>label]:sr-only">
+                <Input value={title} onChange={(e) => setTitle(e.target.value)} maxLength={200} placeholder={t.tests.newTest.titlePlaceholder} />
               </Field>
             </SettingRow>
           </div>
@@ -351,19 +355,19 @@ export function NewTestPage() {
 
         {matches && matches.length > 0 && (
           <div className="rounded-md border border-rule bg-tint/40 px-4 py-3">
-            <p className="text-sm font-medium text-fg">{matches.length === 1 ? "There's already a class test on these notes" : "There are already class tests on these notes"}</p>
-            <p className="mt-0.5 text-[0.8125rem] text-fg-muted">Taking it saves your credits for writing a new one. You can still create your own below.</p>
+            <p className="text-sm font-medium text-fg">{matches.length === 1 ? t.tests.newTest.matchOne : t.tests.newTest.matchMany}</p>
+            <p className="mt-0.5 text-[0.8125rem] text-fg-muted">{t.tests.newTest.matchHint}</p>
             <ul className="mt-2 divide-y divide-rule">
               {matches.map((m) => (
                 <li key={m.id} className="flex items-center justify-between gap-3 py-2">
                   <span className="min-w-0">
-                    <span className="block truncate text-[0.875rem] text-fg">{m.title || "Test"}</span>
+                    <span className="block truncate text-[0.875rem] text-fg">{m.title || t.tests.newTest.matchFallbackTitle}</span>
                     <span className="block truncate text-meta text-fg-muted">
-                      {m.classes.join(", ")} · {m.mine ? "yours" : `by ${m.authorName}`} · {m.questionCount} questions · {m.estimatedMinutes} min
+                      {m.classes.join(", ")} · {m.mine ? t.tests.newTest.yours : t.tests.newTest.byAuthor(m.authorName)} · {t.tests.questionsMinutes(m.questionCount, m.estimatedMinutes)}
                     </span>
                   </span>
                   <Button size="sm" variant="outline" asChild>
-                    <Link to={`/tests/${m.id}`}>Take it</Link>
+                    <Link to={`/tests/${m.id}`}>{t.tests.newTest.takeIt}</Link>
                   </Button>
                 </li>
               ))}
@@ -374,44 +378,42 @@ export function NewTestPage() {
         <div className="flex flex-col gap-3 border-t border-rule pt-6 sm:flex-row sm:items-center sm:justify-between">
           <div className="min-w-0" aria-live="polite">
             <p className="text-sm text-fg">
-              <span className="font-medium tabular">{plan.total} questions</span>
+              <span className="font-medium tabular">{t.tests.newTest.summaryQuestions(plan.total)}</span>
               <span className="text-fg-muted tabular">
                 {" "}
-                · {Math.max(Number(duration), Math.round(plan.minutes))} min · {plan.points} points
+                {t.tests.newTest.summaryMeta(Math.max(Number(duration), Math.round(plan.minutes)), plan.points)}
               </span>
             </p>
             <p className="mt-0.5 text-[0.8125rem] text-fg-muted">
               {plan.choice === 0
-                ? "All written"
+                ? t.tests.newTest.allWritten
                 : plan.written === 0
-                  ? "All multiple choice"
-                  : `${plan.written} written, ${plan.choice} multiple choice`}
+                  ? t.tests.newTest.allChoice
+                  : t.tests.newTest.mixed(plan.written, plan.choice)}
               {" · "}
               {plan.parts.join(", ")}
             </p>
             <p className="mt-0.5 text-meta text-fg-faint">
-              {plan.problems > 0
-                ? `${plan.problems} of them ${plan.problems === 1 ? "is a problem" : "are problems"} to reason through. `
-                : ""}
-              Points follow the work each question takes.
+              {plan.problems > 0 ? t.tests.newTest.problems(plan.problems) : ""}
+              {t.tests.newTest.pointsFollow}
             </p>
             {aiEnabled !== false && (
               <AiAllowance
                 cost={credits}
-                costHint="More questions, harder settings and more notes use more credits."
+                costHint={t.tests.newTest.costHint}
                 className="mt-1 block"
               />
             )}
-            <InlineError className="mt-2">{create.error ? getErrorMessage(create.error, "Couldn't create the test") : null}</InlineError>
+            <InlineError className="mt-2">{create.error ? getErrorMessage(create.error, t.tests.newTest.createError) : null}</InlineError>
             {activeClasses.length > 0 && (
               <div className="mt-3 flex items-center gap-2">
-                <span className="text-[0.8125rem] text-fg-muted">Share with</span>
+                <span className="text-[0.8125rem] text-fg-muted">{t.tests.newTest.shareWith}</span>
                 <Select value={shareWith} onValueChange={setShareWith}>
-                  <SelectTrigger className="h-8 w-auto gap-1.5 text-[0.8125rem] sm:h-8" aria-label="Share the test with a class">
+                  <SelectTrigger className="h-8 w-auto gap-1.5 text-[0.8125rem] sm:h-8" aria-label={t.tests.newTest.shareLabel}>
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="none">Nobody (just me)</SelectItem>
+                    <SelectItem value="none">{t.tests.newTest.nobody}</SelectItem>
                     {activeClasses.map((c) => (
                       <SelectItem key={c.id} value={c.id}>
                         {c.name}
@@ -423,7 +425,7 @@ export function NewTestPage() {
             )}
           </div>
           <Button size="lg" onClick={() => create.mutate()} disabled={selected.size === 0 || aiEnabled === false || create.isPending} className="sm:ml-auto">
-            {create.isPending ? "Starting..." : "Create test"}
+            {create.isPending ? t.tests.starting : t.tests.newTest.create}
           </Button>
         </div>
       </div>

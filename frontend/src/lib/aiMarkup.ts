@@ -12,6 +12,8 @@
 // *before* the string is ever handed to the markdown parser; remarkAiMarkup.ts then
 // only ever has to find that sentinel inside plain text nodes.
 
+import { tr } from "@/i18n";
+
 export const AI_ALTER_PATTERN = /<aialter\s+original="([^"]*)"\s*>([\s\S]*?)<\/aialter>/gi;
 export const AI_ADD_PATTERN = /<aiadd>([\s\S]*?)<\/aiadd>/gi;
 export const HIGHLIGHT_TAG_PATTERN =
@@ -43,7 +45,10 @@ const NO_TEST_CLOSE_PATTERN = /<\/notest>/gi;
 export const NO_TEST_OPEN_SENTINEL = `\u2e1c${String.fromCharCode(0xe001)}\u2e1c`;
 export const NO_TEST_CLOSE_SENTINEL = `\u2e1d${String.fromCharCode(0xe002)}\u2e1d`;
 export const NO_TEST_SENTINEL_PATTERN = new RegExp(`${NO_TEST_OPEN_SENTINEL}|${NO_TEST_CLOSE_SENTINEL}`, "g");
-export const NO_TEST_TITLE = "Not included in quizzes, flashcards or tests";
+/** The tooltip on text kept out of quizzes, flashcards and tests, in the current language. */
+export function noTestTitle(): string {
+  return tr().shell.noTestTitle;
+}
 
 export interface AiAlteration {
   index: number;

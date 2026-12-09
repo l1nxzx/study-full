@@ -6,7 +6,8 @@ import { SettingsSection } from "@/components/settings/SettingsSection";
 import { Button } from "@/components/ui/button";
 import { useClasses } from "@/hooks/useClasses";
 import { useSubjects } from "@/hooks/useSubjects";
-import { WEEKDAY_LABELS } from "@/lib/nav";
+import { useT } from "@/i18n";
+import { weekdayLabel } from "@/lib/nav";
 import type { ClassEntity } from "@/types";
 
 // Monday first, as the timetable is read.
@@ -19,6 +20,7 @@ const dayOrder = (weekday: number) => (weekday + 6) % 7;
 export function RegularClassesCard() {
   const { data: classes } = useClasses();
   const { data: subjects } = useSubjects();
+  const t = useT().account.regularClasses;
   const [dialog, setDialog] = useState<{
     open: boolean;
     editing: ClassEntity | null;
@@ -51,19 +53,19 @@ export function RegularClassesCard() {
 
   return (
     <SettingsSection
-      title="Regular classes"
-      description="Your normal week. It shows on days without school events. School lessons are matched to these subjects by name; other school events show by their name, without a subject."
+      title={t.title}
+      description={t.description}
     >
       <div className="space-y-4">
         {sorted.length === 0 ? (
-          <p className="text-sm text-fg-faint">No regular classes yet.</p>
+          <p className="text-sm text-fg-faint">{t.none}</p>
         ) : !expanded ? (
           <button
             type="button"
             onClick={() => setExpanded(true)}
             className="text-sm text-fg-muted transition-colors hover:text-fg"
           >
-            Show {sorted.length} {sorted.length === 1 ? "class" : "classes"}
+            {t.show(sorted.length)}
           </button>
         ) : (
           <>
@@ -76,13 +78,13 @@ export function RegularClassesCard() {
                     className="flex w-full items-baseline gap-3 px-3 py-2.5 text-left text-sm transition-colors hover:bg-tint"
                   >
                     <span className="w-10 shrink-0 text-fg-muted">
-                      {WEEKDAY_LABELS[c.weekday]}
+                      {weekdayLabel(c.weekday)}
                     </span>
                     <span className="tabular shrink-0 text-fg-muted">
                       {c.startTime}–{c.endTime}
                     </span>
                     <span className="min-w-0 flex-1 truncate">
-                      {subjectById.get(c.subjectId)?.name ?? "Subject"}
+                      {subjectById.get(c.subjectId)?.name ?? t.subjectFallback}
                     </span>
                     {c.room && (
                       <span className="shrink-0 text-meta text-fg-faint">
@@ -98,26 +100,26 @@ export function RegularClassesCard() {
               onClick={() => setExpanded(false)}
               className="text-sm text-fg-muted transition-colors hover:text-fg"
             >
-              Hide classes
+              {t.hide}
             </button>
           </>
         )}
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap gap-2">
             <Button variant="outline" onClick={() => setFromTimetable(true)}>
-              Create from school timetable
+              {t.fromTimetable}
             </Button>
             <Button
               variant="outline"
               onClick={() => setDialog({ open: true, editing: null })}
             >
               <Plus />
-              Add class
+              {t.addClass}
             </Button>
           </div>
           {fixedSubjects.length > 0 && (
             <p className="text-meta text-fg-faint">
-              Subjects: {fixedSubjects.join(", ")}
+              {t.subjects(fixedSubjects.join(", "))}
             </p>
           )}
         </div>

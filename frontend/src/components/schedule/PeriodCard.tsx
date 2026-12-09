@@ -1,4 +1,5 @@
 import { SubjectSwatch } from "@/components/shared/SubjectSwatch";
+import { useT } from "@/i18n";
 import { formatTime, formatTimeRange, minutesSinceMidnight } from "@/lib/date";
 import type { OccurrenceTimeState, ScheduleOccurrence } from "@/lib/scheduleOccurrence";
 import { cn } from "@/lib/utils";
@@ -28,10 +29,11 @@ function useOccurrenceState(occurrence: ScheduleOccurrence, timeState?: Occurren
 }
 
 function StatusText({ state }: { state: ReturnType<typeof useOccurrenceState> }) {
-  if (state.cancelled) return <span className="text-bad">Cancelled</span>;
-  if (state.changed) return <span className="text-warn">Changed</span>;
-  if (state.isNow) return <span className="text-accent">Now · {state.remaining} min left</span>;
-  if (state.isNext) return <span className="text-accent">Next</span>;
+  const t = useT().planner.period;
+  if (state.cancelled) return <span className="text-bad">{t.cancelled}</span>;
+  if (state.changed) return <span className="text-warn">{t.changed}</span>;
+  if (state.isNow) return <span className="text-accent">{t.nowLeft(state.remaining)}</span>;
+  if (state.isNext) return <span className="text-accent">{t.next}</span>;
   return null;
 }
 
@@ -39,10 +41,11 @@ function StatusText({ state }: { state: ReturnType<typeof useOccurrenceState> })
 // swatch; colour and a top rule only appear when something is different - the lesson
 // happening now, a change, or a cancellation.
 export function PeriodCard({ occurrence, periodNumber, timeState, nowMinutes, onClick, layout = "cell" }: PeriodCardProps) {
+  const t = useT().planner.period;
   const state = useOccurrenceState(occurrence, timeState, nowMinutes);
   const Comp = onClick ? "button" : "div";
   const status = <StatusText state={state} />;
-  const label = `${occurrence.title}, ${formatTimeRange(occurrence.startTime, occurrence.endTime)}${occurrence.room ? `, room ${occurrence.room}` : ""}`;
+  const label = t.ariaLabel(occurrence.title, formatTimeRange(occurrence.startTime, occurrence.endTime), occurrence.room);
 
   if (layout === "row") {
     return (
@@ -58,7 +61,7 @@ export function PeriodCard({ occurrence, periodNumber, timeState, nowMinutes, on
         {state.isNow && <span aria-hidden className="absolute inset-y-0 left-0 w-0.5 bg-accent" />}
         <span className="w-16 shrink-0 pl-2.5 pt-px text-[0.8125rem] leading-tight tabular text-fg-muted">
           {formatTime(occurrence.startTime).replace(" ", " ")}
-          <span className="block text-meta text-fg-faint">Period {periodNumber}</span>
+          <span className="block text-meta text-fg-faint">{t.number(periodNumber)}</span>
         </span>
         <span className="min-w-0 flex-1">
           <span className="flex items-center gap-2">
@@ -66,7 +69,7 @@ export function PeriodCard({ occurrence, periodNumber, timeState, nowMinutes, on
             <span className={cn("truncate text-sm font-medium text-fg", state.cancelled && "text-fg-muted line-through")}>{occurrence.title}</span>
           </span>
           <span className="mt-0.5 block truncate pl-4 text-meta text-fg-muted">
-            {[occurrence.room && `Room ${occurrence.room}`, occurrence.changeNote].filter(Boolean).join(" · ") || " "}
+            {[occurrence.room && t.room(occurrence.room), occurrence.changeNote].filter(Boolean).join(" · ") || " "}
           </span>
         </span>
         <span className="shrink-0 pr-2.5 pt-px text-meta font-medium">{status}</span>
@@ -96,7 +99,7 @@ export function PeriodCard({ occurrence, periodNumber, timeState, nowMinutes, on
           {occurrence.title}
         </span>
       </span>
-      {occurrence.room && <span className="pl-3.5 text-meta text-fg-muted">Room {occurrence.room}</span>}
+      {occurrence.room && <span className="pl-3.5 text-meta text-fg-muted">{t.room(occurrence.room)}</span>}
       <span className="mt-auto pl-3.5 text-meta font-medium">{status}</span>
       {state.isNow && (
         <span aria-hidden className="absolute inset-x-0 bottom-0 h-0.5 bg-rule">

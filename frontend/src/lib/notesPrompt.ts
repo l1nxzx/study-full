@@ -1,21 +1,19 @@
+import { tr } from "@/i18n";
 import { FIGURE_FORMAT_RULES } from "@/lib/figure/prompt";
 
 export type PromptSource = "handwritten" | "presentation";
 export type PromptFidelity = "exact" | "tidy" | "free";
 
+// Labels are getters, read in the interface language when shown. (The prompt itself stays English.)
 export const PROMPT_SOURCES: { value: PromptSource; label: string; description: string }[] = [
-  { value: "handwritten", label: "Handwritten notes", description: "Photos or a scanned PDF of notes written by hand." },
-  { value: "presentation", label: "Presentation", description: "Slides from class: a PowerPoint, a PDF or screenshots." },
+  { value: "handwritten", get label() { return tr().notes.promptOptions.handwritten.label; }, get description() { return tr().notes.promptOptions.handwritten.description; } },
+  { value: "presentation", get label() { return tr().notes.promptOptions.presentation.label; }, get description() { return tr().notes.promptOptions.presentation.description; } },
 ];
 
 export const PROMPT_FIDELITIES: { value: PromptFidelity; label: string; description: string }[] = [
-  { value: "exact", label: "Copy as is", description: "The same words in the same order. Nothing reworded, added or left out." },
-  { value: "tidy", label: "Tidy up", description: "May fix mistakes and unclear wording and format things a bit differently. Adds nothing new." },
-  {
-    value: "free",
-    label: "Rework freely",
-    description: "Keeps the ideas and everything that is there, but may restructure, explain and add what helps.",
-  },
+  { value: "exact", get label() { return tr().notes.promptOptions.exact.label; }, get description() { return tr().notes.promptOptions.exact.description; } },
+  { value: "tidy", get label() { return tr().notes.promptOptions.tidy.label; }, get description() { return tr().notes.promptOptions.tidy.description; } },
+  { value: "free", get label() { return tr().notes.promptOptions.free.label; }, get description() { return tr().notes.promptOptions.free.description; } },
 ];
 
 export interface ConversionPromptOptions {

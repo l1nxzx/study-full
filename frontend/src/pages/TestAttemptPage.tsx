@@ -16,6 +16,7 @@ import { Button } from "@/components/ui/button";
 import { Segmented } from "@/components/ui/segmented";
 import { Skeleton, SkeletonLines } from "@/components/ui/skeleton";
 import { usePauseRefresh } from "@/hooks/usePauseRefresh";
+import { useT } from "@/i18n";
 import { setActivityHint } from "@/lib/activity";
 import { clearBackup, readBackup, writeBackup } from "@/lib/testAttemptBackup";
 import { formatClock, formatDuration, formatPoints, scoreTone } from "@/lib/testLabels";
@@ -30,6 +31,7 @@ const toneBorder = { ok: "border-ok", warn: "border-warn", bad: "border-bad" } a
 
 // A textarea that grows with what you write, so a long answer never hides in a scroll box.
 function AnswerField({ value, onChange, label, disabled }: { value: string; onChange: (v: string) => void; label: string; disabled?: boolean }) {
+  const t = useT();
   const ref = useRef<HTMLTextAreaElement>(null);
   useLayoutEffect(() => {
     const el = ref.current;
@@ -44,7 +46,7 @@ function AnswerField({ value, onChange, label, disabled }: { value: string; onCh
       onChange={(e) => onChange(e.target.value)}
       disabled={disabled}
       aria-label={label}
-      placeholder="Write your answer"
+      placeholder={t.tests.attempt.answerPlaceholder}
       spellCheck
       className="block min-h-28 w-full resize-none overflow-hidden rounded-md border border-rule-strong bg-canvas px-4 py-3 font-serif text-[1rem] leading-[1.7] text-fg transition-colors placeholder:text-fg-faint hover:border-fg-faint/60 focus-visible:border-accent focus-visible:outline-none disabled:opacity-60"
     />
@@ -104,6 +106,7 @@ function ChoiceField({
 // Taking the test
 
 function TakeTest({ attempt, onSubmitted }: { attempt: testsApi.TestAttempt; onSubmitted: (a: testsApi.TestAttempt) => void }) {
+  const t = useT();
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const questions = attempt.test.questions;
@@ -271,12 +274,12 @@ function TakeTest({ attempt, onSubmitted }: { attempt: testsApi.TestAttempt; onS
             <p className="truncate text-sm font-medium text-fg">{attempt.test.title}</p>
             <p className="text-meta text-fg-muted">
               <span className="tabular">
-                {answeredCount} of {questions.length} answered
+                {t.tests.answeredOf(answeredCount, questions.length)}
               </span>
               <span aria-hidden className="mx-1.5 text-fg-faint">
                 ·
               </span>
-              <span className={cn("tabular", elapsed > estimatedSeconds && "text-warn")} title="Time spent on this try">
+              <span className={cn("tabular", elapsed > estimatedSeconds && "text-warn")} title={t.tests.attempt.timeTitle}>
                 {formatClock(elapsed)} <span className="text-fg-faint">/ ~{attempt.test.estimatedMinutes} min</span>
               </span>
               <span aria-hidden className="mx-1.5 text-fg-faint">
@@ -284,23 +287,23 @@ function TakeTest({ attempt, onSubmitted }: { attempt: testsApi.TestAttempt; onS
               </span>
               <span className={cn(saveState === "offline" ? "text-warn" : "text-fg-faint")} aria-live="polite">
                 {saveState === "saved"
-                  ? "Saved"
+                  ? t.common.saved
                   : saveState === "saving"
-                    ? "Saving..."
+                    ? t.common.saving
                     : saveState === "offline"
-                      ? "Offline - kept on this device"
-                      : "Editing"}
+                      ? t.tests.attempt.offline
+                      : t.tests.attempt.editing}
               </span>
             </p>
           </div>
           <Button size="sm" onClick={() => setConfirmOpen(true)}>
-            Hand in
+            {t.tests.attempt.handIn}
           </Button>
           <MoreMenu
             className="-mr-2"
             items={[
-              { label: "Hand in for grading", onSelect: () => setConfirmOpen(true) },
-              { label: "Back to the test", onSelect: () => navigate(`/tests/${attempt.testId}`) },
+              { label: t.tests.attempt.handInForGrading, onSelect: () => setConfirmOpen(true) },
+              { label: t.tests.attempt.backToTest, onSelect: () => navigate(`/tests/${attempt.testId}`) },
               { label: cancelTry.label, onSelect: cancelTry.ask, destructive: true },
             ]}
           />
@@ -311,9 +314,9 @@ function TakeTest({ attempt, onSubmitted }: { attempt: testsApi.TestAttempt; onS
       </div>
 
       {initial.fromBackup && (
-        <p className="mb-6 text-meta text-fg-faint">Restored your latest answers from this device; they're being saved now.</p>
+        <p className="mb-6 text-meta text-fg-faint">{t.tests.attempt.restored}</p>
       )}
-      <InlineError className="mb-6">{submit.error ? getErrorMessage(submit.error, "Couldn't hand in the test") : null}</InlineError>
+      <InlineError className="mb-6">{submit.error ? getErrorMessage(submit.error, t.tests.attempt.handInError) : null}</InlineError>
 
       <div className="grid grid-cols-1 gap-x-12 @5xl:grid-cols-[minmax(0,46rem)_9rem]">
         <ol className="min-w-0 space-y-12">
@@ -325,7 +328,7 @@ function TakeTest({ attempt, onSubmitted }: { attempt: testsApi.TestAttempt; onS
                   <span className="w-6 shrink-0 text-sm text-fg-faint tabular">{i + 1}.</span>
                   <InlineMarkdown className="min-w-0 flex-1 text-[1.0625rem] leading-relaxed text-fg" content={q.prompt} />
                   <span className="shrink-0 text-meta text-fg-faint tabular">
-                    {q.points} {q.points === 1 ? "pt" : "pts"}
+                    {t.tests.attempt.points(q.points)}
                   </span>
                 </div>
                 <div className="pl-9">
@@ -334,14 +337,14 @@ function TakeTest({ attempt, onSubmitted }: { attempt: testsApi.TestAttempt; onS
                       options={q.options!}
                       value={answers[q.id] ?? ""}
                       onChange={(v) => setAnswers((a) => ({ ...a, [q.id]: v }))}
-                      label={`Options for question ${i + 1}`}
+                      label={t.tests.attempt.optionsLabel(i + 1)}
                     />
                   ) : (
-                    <AnswerField value={answers[q.id] ?? ""} onChange={(v) => setAnswers((a) => ({ ...a, [q.id]: v }))} label={`Answer to question ${i + 1}`} />
+                    <AnswerField value={answers[q.id] ?? ""} onChange={(v) => setAnswers((a) => ({ ...a, [q.id]: v }))} label={t.tests.attempt.answerLabel(i + 1)} />
                   )}
                   {/* Only the question itself, as on a real test: no topic, note or kind of question. */}
                   <p className="mt-1.5 flex justify-end text-meta text-fg-faint">
-                    <span>{answered ? <Check className="inline size-3.5 text-ok" aria-label="Answered" /> : `about ${q.estimatedMinutes} min`}</span>
+                    <span>{answered ? <Check className="inline size-3.5 text-ok" aria-label={t.tests.attempt.answered} /> : t.tests.attempt.aboutMinutes(q.estimatedMinutes)}</span>
                   </p>
                 </div>
               </li>
@@ -351,7 +354,7 @@ function TakeTest({ attempt, onSubmitted }: { attempt: testsApi.TestAttempt; onS
 
         <aside className="hidden @5xl:block">
           <div className="sticky top-28">
-            <p className="group-label mb-2">Questions</p>
+            <p className="group-label mb-2">{t.tests.questions}</p>
             <div className="grid grid-cols-4 gap-1">
               {questions.map((q, i) => {
                 const answered = Boolean((answers[q.id] ?? "").trim());
@@ -367,7 +370,7 @@ function TakeTest({ attempt, onSubmitted }: { attempt: testsApi.TestAttempt; onS
                       "flex h-7 items-center justify-center rounded-sm border text-meta tabular transition-colors",
                       answered ? "border-accent/50 bg-accent/12 text-fg" : "border-rule text-fg-faint hover:border-rule-strong hover:text-fg"
                     )}
-                    aria-label={`Question ${i + 1}${answered ? ", answered" : ""}`}
+                    aria-label={t.tests.attempt.questionNav(i + 1, answered)}
                   >
                     {i + 1}
                   </a>
@@ -381,12 +384,12 @@ function TakeTest({ attempt, onSubmitted }: { attempt: testsApi.TestAttempt; onS
       <div className="mt-14 flex flex-col gap-3 border-t border-rule pt-6 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <p className="text-sm text-fg-muted">
-            {answeredCount === questions.length ? "Every question has an answer." : `${questions.length - answeredCount} still unanswered.`}
+            {answeredCount === questions.length ? t.tests.attempt.allAnswered : t.tests.attempt.unanswered(questions.length - answeredCount)}
           </p>
-          <AiAllowance cost={gradingCost} costHint="Grading reads your written answers; multiple choice is free." className="mt-0.5 block" />
+          <AiAllowance cost={gradingCost} costHint={t.tests.attempt.gradingCostHint} className="mt-0.5 block" />
         </div>
         <Button size="lg" onClick={() => setConfirmOpen(true)}>
-          Hand in for grading
+          {t.tests.attempt.handInForGrading}
         </Button>
       </div>
       {cancelTry.dialog}
@@ -395,13 +398,13 @@ function TakeTest({ attempt, onSubmitted }: { attempt: testsApi.TestAttempt; onS
         open={confirmOpen}
         onOpenChange={setConfirmOpen}
         destructive={false}
-        title="Hand in the test?"
+        title={t.tests.attempt.confirmTitle}
         description={
           answeredCount === questions.length
-            ? "Your answers will be graded and can't be changed afterwards."
-            : `You've answered ${answeredCount} of ${questions.length}. Unanswered questions get 0 points, and answers can't be changed after handing in.`
+            ? t.tests.attempt.confirmAll
+            : t.tests.attempt.confirmPartial(answeredCount, questions.length)
         }
-        confirmLabel="Hand in"
+        confirmLabel={t.tests.attempt.handIn}
         onConfirm={() => {
           setConfirmOpen(false);
           submit.mutate();
@@ -412,24 +415,24 @@ function TakeTest({ attempt, onSubmitted }: { attempt: testsApi.TestAttempt; onS
 }
 
 function GradingScreen({ error, onRetry, retrying }: { error?: string | null; onRetry?: () => void; retrying?: boolean }) {
+  const t = useT();
   return (
     <Page width="reading">
       {error ? (
         <>
-          <h1 className="page-title">Grading didn't finish</h1>
+          <h1 className="page-title">{t.tests.attempt.gradingFailedTitle}</h1>
           <p className="mt-2 text-sm leading-relaxed text-fg-muted">
-            Your answers are handed in and safe. The grading itself failed: {error}
+            {t.tests.attempt.gradingFailedBody(error)}
           </p>
           <Button className="mt-6" onClick={onRetry} disabled={retrying}>
-            {retrying ? "Grading..." : "Grade it again"}
+            {retrying ? t.tests.attempt.grading : t.tests.attempt.gradeItAgain}
           </Button>
         </>
       ) : (
         <>
-          <h1 className="page-title">Grading your answers</h1>
+          <h1 className="page-title">{t.tests.attempt.gradingTitle}</h1>
           <p className="mt-2 text-sm leading-relaxed text-fg-muted" aria-live="polite">
-            Each answer is compared with a full-mark answer and given points. This usually takes under a minute; you can leave this page
-            and come back.
+            {t.tests.attempt.gradingBody}
           </p>
           <SkeletonLines lines={4} className="mt-10" />
           <SkeletonLines lines={3} className="mt-8" />
@@ -443,6 +446,7 @@ function GradingScreen({ error, onRetry, retrying }: { error?: string | null; on
 // Results
 
 function QuestionResult({ index, question, grade, answer }: { index: number; question: testsApi.TestQuestion; grade: testsApi.QuestionGrade; answer: string }) {
+  const t = useT();
   const [showModel, setShowModel] = useState(grade.awarded < grade.max);
   const tone = scoreTone(grade.max ? grade.awarded / grade.max : 0);
   return (
@@ -460,11 +464,11 @@ function QuestionResult({ index, question, grade, answer }: { index: number; que
       ) : (
       <div className="mt-4 space-y-4 pl-9">
         <div>
-          <p className="mb-1 text-meta text-fg-faint">Your answer</p>
+          <p className="mb-1 text-meta text-fg-faint">{t.tests.attempt.yourAnswer}</p>
           {answer.trim() ? (
             <p className="whitespace-pre-wrap font-serif text-[0.9375rem] leading-relaxed text-fg-muted">{answer}</p>
           ) : (
-            <p className="text-sm text-fg-faint">No answer.</p>
+            <p className="text-sm text-fg-faint">{t.tests.attempt.noAnswer}</p>
           )}
         </div>
 
@@ -476,7 +480,7 @@ function QuestionResult({ index, question, grade, answer }: { index: number; que
 
         {grade.toLearn && (
           <p className="text-[0.875rem] text-fg-muted">
-            <span className="font-medium text-fg">To learn: </span>
+            <span className="font-medium text-fg">{t.tests.attempt.toLearn}</span>
             {grade.toLearn}
           </p>
         )}
@@ -489,7 +493,7 @@ function QuestionResult({ index, question, grade, answer }: { index: number; que
             className="inline-flex items-center gap-1 text-[0.8125rem] text-fg-muted hover:text-fg"
           >
             <ChevronDown className={cn("size-3.5 transition-transform", showModel && "rotate-180")} />
-            {showModel ? "Hide the full-mark answer" : "Show the full-mark answer"}
+            {showModel ? t.tests.attempt.hideModel : t.tests.attempt.showModel}
           </button>
           {showModel && (
             <div className="mt-2 space-y-2 rounded-md bg-panel px-4 py-3">
@@ -524,6 +528,7 @@ function ChoiceResult({
   answer: string;
   tone: "ok" | "warn" | "bad";
 }) {
+  const t = useT();
   const picked = LETTERS.indexOf(answer.trim().toUpperCase() as (typeof LETTERS)[number]);
   const correct = question.correctOption ?? -1;
   return (
@@ -555,19 +560,19 @@ function ChoiceResult({
               {isCorrect ? (
                 <span className="flex shrink-0 items-center gap-1 text-meta text-ok">
                   <Check className="size-3.5" aria-hidden />
-                  {isPicked ? "Your answer" : "Correct"}
+                  {isPicked ? t.tests.attempt.yourAnswer : t.tests.attempt.correct}
                 </span>
               ) : isPicked ? (
                 <span className="flex shrink-0 items-center gap-1 text-meta text-bad">
                   <X className="size-3.5" aria-hidden />
-                  Your answer
+                  {t.tests.attempt.yourAnswer}
                 </span>
               ) : null}
             </li>
           );
         })}
       </ul>
-      {picked < 0 && <p className="text-sm text-fg-faint">No answer.</p>}
+      {picked < 0 && <p className="text-sm text-fg-faint">{t.tests.attempt.noAnswer}</p>}
       {(grade.feedback || question.modelAnswer) && (
         <div className={cn("border-l-2 pl-3", picked < 0 ? "border-rule-strong" : toneBorder[tone])}>
           <InlineMarkdown className="text-[0.9375rem] text-fg" content={grade.feedback || question.modelAnswer || ""} />
@@ -578,6 +583,7 @@ function ChoiceResult({
 }
 
 function Results({ attempt, onRegrade, regradeError }: { attempt: testsApi.TestAttempt; onRegrade: () => void; regradeError: unknown }) {
+  const t = useT();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [filter, setFilter] = useState<"all" | "lost">("all");
@@ -609,21 +615,21 @@ function Results({ attempt, onRegrade, regradeError }: { attempt: testsApi.TestA
         <MoreMenu
           className="absolute -right-2 -top-1"
           items={[
-            { label: "Take it again", onSelect: () => retake.mutate(), disabled: retake.isPending },
-            { label: "Grade again", onSelect: () => setConfirmRegrade(true) },
-            { label: "All tries", onSelect: () => navigate(`/tests/${attempt.testId}`) },
+            { label: t.tests.takeAgain, onSelect: () => retake.mutate(), disabled: retake.isPending },
+            { label: t.tests.attempt.gradeAgain, onSelect: () => setConfirmRegrade(true) },
+            { label: t.tests.attempt.allTries, onSelect: () => navigate(`/tests/${attempt.testId}`) },
             removeTry.available && { label: removeTry.label, onSelect: removeTry.ask, destructive: true },
           ]}
         />
-        <p className="text-meta text-fg-faint">Graded</p>
+        <p className="text-meta text-fg-faint">{t.tests.attempt.graded}</p>
         <h1 className="mt-1 flex flex-wrap items-baseline gap-x-4">
-          <span className={cn("text-[2rem] font-semibold leading-tight tabular", toneText[tone])}>{Math.round(percent)}%</span>
+          <span className={cn("text-[2rem] font-semibold leading-tight tabular", toneText[tone])}>{t.tests.percent(Math.round(percent))}</span>
           <span className="text-lg text-fg-muted tabular">
-            {formatPoints(attempt.awardedPoints ?? 0)} of {attempt.totalPoints} points
+            {t.tests.attempt.pointsOfTotal(formatPoints(attempt.awardedPoints ?? 0), attempt.totalPoints)}
           </span>
         </h1>
         <p className="mt-1 text-[0.8125rem] text-fg-faint">
-          {attempt.answeredCount} of {questions.length} answered · {formatDuration(attempt.elapsedSeconds)}
+          {t.tests.answeredOf(attempt.answeredCount, questions.length)} · {formatDuration(attempt.elapsedSeconds)}
         </p>
         {grading.summary && <InlineMarkdown className="mt-6 text-[1rem] leading-relaxed text-fg" content={grading.summary} />}
       </header>
@@ -632,7 +638,7 @@ function Results({ attempt, onRegrade, regradeError }: { attempt: testsApi.TestA
         <div className="mt-8 grid grid-cols-1 gap-6 border-y border-rule py-6 sm:grid-cols-2">
           {grading.strengths.length > 0 && (
             <div>
-              <p className="group-label mb-2">What went well</p>
+              <p className="group-label mb-2">{t.tests.attempt.strengths}</p>
               <ul className="space-y-1 text-[0.875rem] text-fg-muted">
                 {grading.strengths.map((s, i) => (
                   <li key={i}>{s}</li>
@@ -642,7 +648,7 @@ function Results({ attempt, onRegrade, regradeError }: { attempt: testsApi.TestA
           )}
           {grading.toReview.length > 0 && (
             <div>
-              <p className="group-label mb-2">Worth reviewing</p>
+              <p className="group-label mb-2">{t.tests.attempt.toReview}</p>
               <ul className="space-y-1 text-[0.875rem] text-fg-muted">
                 {grading.toReview.map((s, i) => (
                   <li key={i}>{s}</li>
@@ -655,26 +661,26 @@ function Results({ attempt, onRegrade, regradeError }: { attempt: testsApi.TestA
 
       <div className="mt-8 flex flex-wrap gap-2">
         <Button onClick={() => retake.mutate()} disabled={retake.isPending}>
-          {retake.isPending ? "Starting..." : "Take it again"}
+          {retake.isPending ? t.tests.starting : t.tests.takeAgain}
         </Button>
         <Button variant="ghost" asChild>
-          <Link to={`/tests/${attempt.testId}`}>All tries</Link>
+          <Link to={`/tests/${attempt.testId}`}>{t.tests.attempt.allTries}</Link>
         </Button>
       </div>
       {removeTry.dialog}
       <InlineError className="mt-3">
         {retake.error
-          ? getErrorMessage(retake.error, "Couldn't start a new try")
+          ? getErrorMessage(retake.error, t.tests.attempt.newTryError)
           : regradeError
-            ? `${getErrorMessage(regradeError, "Grading again failed")} The earlier grade is kept.`
+            ? t.tests.attempt.regradeError(getErrorMessage(regradeError, t.tests.attempt.regradeFailed))
             : null}
       </InlineError>
       <ConfirmDialog
         open={confirmRegrade}
         onOpenChange={setConfirmRegrade}
-        title="Grade these answers again?"
-        description="Use this if a grade looks wrong. Your answers are graded from scratch and the new grade replaces this one."
-        confirmLabel="Grade again"
+        title={t.tests.attempt.regradeTitle}
+        description={t.tests.attempt.regradeDescription}
+        confirmLabel={t.tests.attempt.gradeAgain}
         destructive={false}
         onConfirm={() => {
           setConfirmRegrade(false);
@@ -683,16 +689,16 @@ function Results({ attempt, onRegrade, regradeError }: { attempt: testsApi.TestA
       />
 
       <div className="mt-12 flex items-center justify-between border-b border-rule pb-3">
-        <h2 className="section-title">Answers</h2>
+        <h2 className="section-title">{t.tests.attempt.answers}</h2>
         {lost.length > 0 && lost.length < questions.length && (
           <Segmented
-            label="Show"
+            label={t.tests.attempt.show}
             size="sm"
             value={filter}
             onChange={setFilter}
             options={[
-              { value: "all", label: "All" },
-              { value: "lost", label: `Lost points (${lost.length})` },
+              { value: "all", label: t.common.all },
+              { value: "lost", label: t.tests.attempt.lostPoints(lost.length) },
             ]}
           />
         )}
@@ -709,6 +715,7 @@ function Results({ attempt, onRegrade, regradeError }: { attempt: testsApi.TestA
 // ---------------------------------------------------------------------------------------------
 
 export function TestAttemptPage() {
+  const t = useT();
   const { attemptId } = useParams<{ attemptId: string }>();
   const queryClient = useQueryClient();
   // Answers in progress live on this page; a refresh could reload the app under them.
@@ -765,7 +772,7 @@ export function TestAttemptPage() {
   if (attempt.status === "submitted") {
     return (
       <GradingScreen
-        error={regrade.error ? getErrorMessage(regrade.error, "Grading failed") : attempt.gradingError || "Grading failed."}
+        error={regrade.error ? getErrorMessage(regrade.error, t.tests.attempt.gradingFailed) : attempt.gradingError || t.tests.attempt.gradingFailedDot}
         onRetry={() => regrade.mutate()}
         retrying={regrade.isPending}
       />

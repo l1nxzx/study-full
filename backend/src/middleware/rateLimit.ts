@@ -1,6 +1,7 @@
 import type { Request } from "express";
 import rateLimit, { ipKeyGenerator } from "express-rate-limit";
 import { verifyToken } from "../utils/jwt";
+import { translateMessage } from "../i18n/errors";
 
 // Many students can share one address (a school's Wi-Fi), so limits are counted per account where
 // there is one, and per address only for requests without a session. AI requests have their own,
@@ -30,7 +31,14 @@ export const apiRateLimiter = rateLimit({
   keyGenerator: accountKey,
   standardHeaders: true,
   legacyHeaders: false,
+  // The library's default text, sent the same way (plain text), in the request's language.
+  message: (req: Request) => translateMessage("Too many requests, please try again later.", req),
 });
+
+// Read per request, so it follows the request's language.
+function authRateLimitedMessage(req: Request) {
+  return { error: { code: "AUTH_RATE_LIMITED", message: translateMessage("Too many attempts, please try again later.", req) } };
+}
 
 // Login/register: slow down password guessing for one email, from any address...
 export const authRateLimiter = rateLimit({
@@ -39,7 +47,7 @@ export const authRateLimiter = rateLimit({
   keyGenerator: (req: Request) => `email:${String(req.body?.email ?? "").trim().toLowerCase()}|${ipKey(req)}`,
   standardHeaders: true,
   legacyHeaders: false,
-  message: { error: { code: "AUTH_RATE_LIMITED", message: "Too many attempts, please try again later." } },
+  message: authRateLimitedMessage,
 });
 
 // ...and from one address overall, loose enough for a classroom signing in together.
@@ -49,5 +57,5 @@ export const authIpRateLimiter = rateLimit({
   keyGenerator: ipKey,
   standardHeaders: true,
   legacyHeaders: false,
-  message: { error: { code: "AUTH_RATE_LIMITED", message: "Too many attempts, please try again later." } },
+  message: authRateLimitedMessage,
 });

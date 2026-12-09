@@ -14,6 +14,7 @@ import { useClasses } from "@/hooks/useClasses";
 import { useScheduleEvents } from "@/hooks/useScheduleEvents";
 import { useSubjects } from "@/hooks/useSubjects";
 import { useTasks } from "@/hooks/useTasks";
+import { useT } from "@/i18n";
 import { addDaysISO, formatDateShort, formatDayShort, mondayOfWeek, todayISO, weekdayOf } from "@/lib/date";
 import { computeDefaultAnchorDate, occurrencesForDate, stepSchoolDay } from "@/lib/scheduleOccurrence";
 import type { ClassEntity } from "@/types";
@@ -27,6 +28,8 @@ const navButton =
   "flex size-9 items-center justify-center rounded-md text-fg-muted transition-colors hover:bg-tint hover:text-fg disabled:opacity-40 sm:size-8";
 
 export function SchedulePage() {
+  const t = useT();
+  const ts = t.planner.schedule;
   const { data: classes, isLoading } = useClasses();
   const { data: subjects } = useSubjects();
   const { data: importedEvents } = useScheduleEvents(FETCH_FROM, FETCH_TO);
@@ -82,11 +85,11 @@ export function SchedulePage() {
   return (
     <Page width="wide">
       <PageHeader
-        title="Schedule"
+        title={ts.title}
         description={<ScheduleSyncStatus />}
         actions={
           <Button variant="outline" onClick={openNew}>
-            <Plus /> Add class
+            <Plus /> {t.planner.actions.addClass}
           </Button>
         }
       />
@@ -104,19 +107,19 @@ export function SchedulePage() {
 
       {!isLoading && !hasAnySchedule && (
         <EmptyState
-          title="No timetable yet"
+          title={ts.emptyTitle}
           description={
             <>
-              Add your weekly classes one by one, or{" "}
+              {ts.emptyBefore}{" "}
               <Link to="/settings" className="text-accent underline-offset-4 hover:underline">
-                connect your EduPage calendar
+                {ts.emptyLink}
               </Link>{" "}
-              to import the whole timetable with substitutions and cancellations.
+              {ts.emptyAfter}
             </>
           }
           action={
             <Button onClick={openNew}>
-              <Plus /> Add a class
+              <Plus /> {ts.addAClass}
             </Button>
           }
         />
@@ -126,25 +129,25 @@ export function SchedulePage() {
         <>
           <div className="mb-8 flex flex-wrap items-center justify-between gap-3 border-b border-rule pb-3">
             <div className="flex items-center gap-1">
-              <button type="button" className={navButton} onClick={() => step(-1)} aria-label={view === "day" ? "Previous school day" : "Previous week"}>
+              <button type="button" className={navButton} onClick={() => step(-1)} aria-label={view === "day" ? ts.previousDay : ts.previousWeek}>
                 <ChevronLeft className="size-4" />
               </button>
-              <button type="button" className={navButton} onClick={() => step(1)} aria-label={view === "day" ? "Next school day" : "Next week"}>
+              <button type="button" className={navButton} onClick={() => step(1)} aria-label={view === "day" ? ts.nextDay : ts.nextWeek}>
                 <ChevronRight className="size-4" />
               </button>
               <p className="ml-2 text-sm font-medium tabular text-fg">{rangeLabel}</p>
               <Button variant="ghost" size="sm" onClick={goToSmartToday} className="ml-2">
-                Today
+                {t.common.today}
               </Button>
             </div>
             <Segmented
-              label="View"
+              label={ts.view}
               size="sm"
               value={view}
               onChange={setView}
               options={[
-                { value: "day", label: "Day" },
-                { value: "week", label: "Week" },
+                { value: "day", label: ts.dayView },
+                { value: "week", label: ts.weekView },
               ]}
             />
           </div>

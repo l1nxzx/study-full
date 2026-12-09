@@ -9,15 +9,18 @@ import { SubjectLabel } from "@/components/shared/SubjectSwatch";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useSubjects } from "@/hooks/useSubjects";
+import { dateLocale, useT } from "@/i18n";
 import { describeSettings, testTitle } from "@/lib/testLabels";
 import { cn } from "@/lib/utils";
 import { FRESHNESS } from "@/lib/freshness";
 
 function ScoreText({ percent }: { percent: number }) {
-  return <span className={cn("tabular", percent >= 85 ? "text-ok" : percent >= 50 ? "text-fg" : "text-bad")}>{Math.round(percent)}%</span>;
+  const t = useT();
+  return <span className={cn("tabular", percent >= 85 ? "text-ok" : percent >= 50 ? "text-fg" : "text-bad")}>{t.tests.percent(Math.round(percent))}</span>;
 }
 
 export function TestsPage() {
+  const t = useT();
   const { data: tests, isLoading, isError } = useQuery({
     queryKey: ["tests"],
     queryFn: testsApi.listTests,
@@ -34,7 +37,7 @@ export function TestsPage() {
   const newTest = (
     <Button asChild>
       <Link to="/tests/new">
-        <Plus /> New test
+        <Plus /> {t.tests.list.newTest}
       </Link>
     </Button>
   );
@@ -42,11 +45,11 @@ export function TestsPage() {
   return (
     <Page>
       <PageHeader
-        title="Tests"
+        title={t.tests.list.title}
         description={
           graded.length > 0 && average !== null
-            ? `${graded.length} ${graded.length === 1 ? "test" : "tests"} graded · ${Math.round(average)}% average on the latest tries`
-            : "Long written tests from your notes, graded by the AI."
+            ? t.tests.list.gradedSummary(graded.length, Math.round(average))
+            : t.tests.list.description
         }
         actions={newTest}
       />
@@ -61,55 +64,55 @@ export function TestsPage() {
           ))}
         </div>
       )}
-      {isError && <InlineError>Couldn't load your tests.</InlineError>}
+      {isError && <InlineError>{t.tests.list.loadError}</InlineError>}
 
       {tests?.length === 0 && (
         <EmptyState
-          title="No tests yet"
-          description="Pick notes, choose how hard and how long the test should be, and answer every question in writing. When you hand it in, the AI grades each answer with points and tells you what to learn."
+          title={t.tests.list.emptyTitle}
+          description={t.tests.list.emptyDescription}
           action={newTest}
         />
       )}
 
       {tests && tests.length > 0 && (
         <ul className="divide-y divide-rule border-t border-rule">
-          {tests.map((t) => {
-            const subject = t.subjectId ? subjectById.get(t.subjectId) : undefined;
+          {tests.map((test) => {
+            const subject = test.subjectId ? subjectById.get(test.subjectId) : undefined;
             return (
-              <li key={t.id}>
-                <Link to={`/tests/${t.id}`} className="group flex gap-6 py-4">
+              <li key={test.id}>
+                <Link to={`/tests/${test.id}`} className="group flex gap-6 py-4">
                   <div className="min-w-0 flex-1">
-                    <p className="truncate font-serif text-[1.0625rem] font-medium text-fg transition-colors group-hover:text-accent">{testTitle(t)}</p>
+                    <p className="truncate font-serif text-[1.0625rem] font-medium text-fg transition-colors group-hover:text-accent">{testTitle(test)}</p>
                     <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-meta text-fg-muted">
                       {subject && <SubjectLabel name={subject.name} color={subject.color} />}
                       {subject && <span aria-hidden>·</span>}
                       <span>
-                        {t.fromClass && "Class test · "}
-                        {t.status === "ready"
-                          ? `${t.questionCount} questions · ${t.totalPoints} points · ~${t.estimatedMinutes} min`
-                          : `${t.plannedQuestionCount} questions · ~${t.estimatedMinutes} min`}
+                        {test.fromClass && t.tests.list.classTest}
+                        {test.status === "ready"
+                          ? t.tests.list.readyMeta(test.questionCount, test.totalPoints, test.estimatedMinutes)
+                          : t.tests.list.plannedMeta(test.plannedQuestionCount, test.estimatedMinutes)}
                       </span>
                     </p>
-                    <p className="mt-0.5 text-meta text-fg-faint">{describeSettings(t.settings)}</p>
+                    <p className="mt-0.5 text-meta text-fg-faint">{describeSettings(test.settings)}</p>
                   </div>
                   <div className="shrink-0 text-right text-[0.8125rem]">
-                    {t.status === "generating" ? (
-                      <span className="text-accent">Being written</span>
-                    ) : t.status === "failed" ? (
-                      <span className="text-bad">Couldn't be written</span>
-                    ) : t.openAttemptId ? (
-                      <span className="text-accent">In progress</span>
-                    ) : t.lastPercent !== null ? (
+                    {test.status === "generating" ? (
+                      <span className="text-accent">{t.tests.list.beingWritten}</span>
+                    ) : test.status === "failed" ? (
+                      <span className="text-bad">{t.tests.list.failed}</span>
+                    ) : test.openAttemptId ? (
+                      <span className="text-accent">{t.common.inProgress}</span>
+                    ) : test.lastPercent !== null ? (
                       <span className="text-fg-muted">
-                        Last <ScoreText percent={t.lastPercent} />
-                        {t.gradedCount > 1 && t.bestPercent !== null && (
-                          <span className="block text-meta text-fg-faint">best {Math.round(t.bestPercent)}%</span>
+                        {t.tests.list.last}<ScoreText percent={test.lastPercent} />
+                        {test.gradedCount > 1 && test.bestPercent !== null && (
+                          <span className="block text-meta text-fg-faint">{t.tests.list.best(Math.round(test.bestPercent))}</span>
                         )}
                       </span>
                     ) : (
-                      <span className="text-fg-faint">Not taken</span>
+                      <span className="text-fg-faint">{t.tests.list.notTaken}</span>
                     )}
-                    <span className="mt-0.5 block text-meta text-fg-faint">{formatDistanceToNow(parseISO(t.lastActivityAt), { addSuffix: true })}</span>
+                    <span className="mt-0.5 block text-meta text-fg-faint">{formatDistanceToNow(parseISO(test.lastActivityAt), { addSuffix: true, locale: dateLocale() })}</span>
                   </div>
                 </Link>
               </li>

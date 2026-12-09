@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { DayCardRow } from "@/components/schedule/DayCardRow";
+import { useT } from "@/i18n";
 import { formatDayShort, weekdayOf } from "@/lib/date";
 import { occurrencesForDate, stepSchoolDay } from "@/lib/scheduleOccurrence";
 import { tasksDueOn } from "@/lib/taskGroups";
@@ -16,6 +17,7 @@ interface ScheduleDayViewProps {
 
 // The selected school day and the one after it in full, then a short look further ahead.
 export function ScheduleDayView({ anchorDate, onAnchorChange, classes, importedEvents, subjectById, tasks }: ScheduleDayViewProps) {
+  const t = useT().planner.day;
   const [now, setNow] = useState(new Date());
 
   useEffect(() => {
@@ -38,7 +40,7 @@ export function ScheduleDayView({ anchorDate, onAnchorChange, classes, importedE
       <DayCardRow date={nextDate} classes={classes} importedEvents={importedEvents} subjectById={subjectById} now={now} tasks={tasks} />
 
       <section>
-        <h3 className="group-label border-b border-rule pb-2">Further ahead</h3>
+        <h3 className="group-label border-b border-rule pb-2">{t.furtherAhead}</h3>
         <div className="divide-y divide-rule">
           {upcomingDates.map((date) => {
             const occurrences = occurrencesForDate(date, weekdayOf(date), importedEvents, classes, subjectById);
@@ -46,8 +48,8 @@ export function ScheduleDayView({ anchorDate, onAnchorChange, classes, importedE
             const changed = occurrences.filter((o) => o.status !== "scheduled").length;
             const due = tasksDueOn(tasks, date);
             const parts = [
-              active.length > 0 ? `${active.length} ${active.length === 1 ? "class" : "classes"}` : "No classes",
-              due.length > 0 ? `${due.length} due` : null,
+              active.length > 0 ? t.classCount(active.length) : t.noClassesShort,
+              due.length > 0 ? t.dueCount(due.length) : null,
             ].filter(Boolean);
             return (
               <button
@@ -59,7 +61,7 @@ export function ScheduleDayView({ anchorDate, onAnchorChange, classes, importedE
                 <span className="text-sm font-medium text-fg transition-colors group-hover:text-accent">{formatDayShort(date)}</span>
                 <span className="text-[0.8125rem] text-fg-muted">
                   {parts.join(" · ")}
-                  {changed > 0 && <span className="text-warn"> · {changed} changed</span>}
+                  {changed > 0 && <span className="text-warn"> · {t.changedCount(changed)}</span>}
                 </span>
               </button>
             );

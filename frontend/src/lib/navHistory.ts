@@ -1,3 +1,4 @@
+import { tr } from "@/i18n";
 import { mainNavItems } from "@/lib/nav";
 
 // The app's own list of the pages visited in this tab, so the back control can name the page the
@@ -55,7 +56,10 @@ export function recordNavigation(location: { key: string; pathname: string }, ac
   save();
 }
 
-/** Where a back step leads, in the app's own words, or null when there is nothing to go back to. */
+/**
+ * Where a back step leads, or null when there is nothing to go back to. `label` is the control's
+ * full name in the current language ("Back to Notes"), named after the page the user came from.
+ */
 export function backTarget(): { label: string } | null {
   if (stack.length < 2) return null;
   const previous = stack[stack.length - 2].pathname;
@@ -65,17 +69,18 @@ export function backTarget(): { label: string } | null {
 
 // Specific pages first, so that e.g. a note is not named after its section.
 function labelFor(pathname: string): string {
-  if (pathname === "/notes/new") return "New note";
-  if (/^\/notes\/[^/]+(\/read)?$/.test(pathname)) return "Note";
-  if (pathname === "/tests/new") return "New test";
-  if (pathname.startsWith("/tests/attempts/")) return "Test try";
-  if (/^\/tests\/[^/]+$/.test(pathname)) return "Test";
-  if (pathname.startsWith("/subjects/")) return "Subject";
-  if (pathname.startsWith("/class-sessions/")) return "Class";
-  if (pathname === "/admin") return "Admin";
+  const t = tr().shell.back;
+  if (pathname === "/notes/new") return t.newNote;
+  if (/^\/notes\/[^/]+(\/read)?$/.test(pathname)) return t.note;
+  if (pathname === "/tests/new") return t.newTest;
+  if (pathname.startsWith("/tests/attempts/")) return t.attempt;
+  if (/^\/tests\/[^/]+$/.test(pathname)) return t.test;
+  if (pathname.startsWith("/subjects/")) return t.subject;
+  if (pathname.startsWith("/class-sessions/")) return t.classSession;
+  if (pathname === "/admin") return t.admin;
   const section = mainNavItems.find((item) => pathname === item.to);
-  if (section) return section.label;
-  if (pathname === "/settings") return "Settings";
-  if (pathname === "/profile") return "Profile";
-  return "Back";
+  if (section) return t.section(section.label);
+  if (pathname === "/settings") return t.settings;
+  if (pathname === "/profile") return t.profile;
+  return t.fallback;
 }

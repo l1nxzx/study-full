@@ -14,9 +14,12 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useSubject } from "@/hooks/useSubjects";
 import { useDeleteTask, useUpdateTask } from "@/hooks/useTasks";
+import { useT } from "@/i18n";
 import { formatDayShort } from "@/lib/date";
 
 export function SubjectPage() {
+  const t = useT();
+  const tp = t.planner.subjectPage;
   const { id } = useParams<{ id: string }>();
   const { data: subject, isLoading } = useSubject(id);
   const updateTask = useUpdateTask();
@@ -53,25 +56,23 @@ export function SubjectPage() {
             {subject.name}
           </h1>
         }
-        description={`${subject.noteCount} ${subject.noteCount === 1 ? "note" : "notes"} · ${subject.upcomingTasks.length} open ${
-          subject.upcomingTasks.length === 1 ? "task" : "tasks"
-        }`}
+        description={tp.summary(subject.noteCount, subject.upcomingTasks.length)}
         actions={
           <>
             <SubjectFormDialog
               editingSubject={subject}
               trigger={
                 <Button variant="ghost" size="sm">
-                  <Pencil /> Edit subject
+                  <Pencil /> {t.planner.actions.editSubject}
                 </Button>
               }
             />
             <Button variant="ghost" size="sm" asChild>
-              <Link to={`/tests/new?subjectId=${subject.id}`}>Make a test</Link>
+              <Link to={`/tests/new?subjectId=${subject.id}`}>{tp.makeTest}</Link>
             </Button>
             <Button asChild>
               <Link to={`/notes/new?subjectId=${subject.id}`}>
-                <Plus /> New note
+                <Plus /> {t.planner.actions.newNote}
               </Link>
             </Button>
           </>
@@ -80,11 +81,11 @@ export function SubjectPage() {
 
       <div className="grid grid-cols-1 gap-x-14 gap-y-12 @4xl:grid-cols-[minmax(0,1fr)_18rem]">
         <div className="min-w-0 space-y-12">
-          <Section title="Notes" description={subject.noteCount > subject.recentNotes.length ? "Most recent" : undefined}>
+          <Section title={tp.notes} description={subject.noteCount > subject.recentNotes.length ? tp.mostRecent : undefined}>
             {subject.recentNotes.length === 0 ? (
               <EmptyState
-                title="No notes for this subject yet"
-                description="Notes you add here can be quizzed, turned into flashcards and asked about with the assistant."
+                title={tp.noNotesTitle}
+                description={tp.noNotesDescription}
               />
             ) : (
               <div className="divide-y divide-rule">
@@ -95,26 +96,26 @@ export function SubjectPage() {
             )}
             {subject.noteCount > subject.recentNotes.length && (
               <Link to="/notes" className="mt-2 inline-block text-[0.8125rem] text-fg-muted hover:text-accent">
-                See all {subject.noteCount} notes
+                {tp.seeAllNotes(subject.noteCount)}
               </Link>
             )}
           </Section>
 
           <Section
-            title="Open tasks"
+            title={tp.openTasks}
             action={
               <TaskFormDialog
                 defaultSubjectId={subject.id}
                 trigger={
                   <Button variant="ghost" size="sm" className="-mr-2.5">
-                    <Plus /> Add task
+                    <Plus /> {t.planner.actions.addTask}
                   </Button>
                 }
               />
             }
           >
             {subject.upcomingTasks.length === 0 ? (
-              <p className="py-4 text-sm text-fg-faint">Nothing open for this subject.</p>
+              <p className="py-4 text-sm text-fg-faint">{tp.nothingOpen}</p>
             ) : (
               <div className="divide-y divide-rule">
                 {subject.upcomingTasks.map((task) => (
@@ -134,9 +135,9 @@ export function SubjectPage() {
           <SubjectStatsSection subjectId={subject.id} />
 
           <section>
-            <h2 className="group-label border-b border-rule pb-2">Weekly classes</h2>
+            <h2 className="group-label border-b border-rule pb-2">{tp.weeklyClasses}</h2>
             {sortedSchedule.length === 0 ? (
-              <p className="py-3 text-sm text-fg-faint">No weekly classes set.</p>
+              <p className="py-3 text-sm text-fg-faint">{tp.noWeeklyClasses}</p>
             ) : (
               <div className="divide-y divide-rule">
                 {sortedSchedule.map((classItem) => (
@@ -148,19 +149,19 @@ export function SubjectPage() {
 
           <section>
             <div className="flex items-end justify-between border-b border-rule pb-1">
-              <h2 className="group-label pb-1">Class sessions</h2>
+              <h2 className="group-label pb-1">{tp.classSessions}</h2>
               <div className="-mr-2.5">
                 <ClassSessionFormDialog subjectId={subject.id} />
               </div>
             </div>
             {subject.recentSessions.length === 0 ? (
-              <p className="py-3 text-sm leading-relaxed text-fg-faint">Log a lesson to attach notes and tasks to a specific date.</p>
+              <p className="py-3 text-sm leading-relaxed text-fg-faint">{tp.noSessions}</p>
             ) : (
               <ul className="divide-y divide-rule">
                 {subject.recentSessions.map((session) => (
                   <li key={session.id}>
                     <Link to={`/class-sessions/${session.id}`} className="group flex items-baseline justify-between gap-3 py-2.5 text-sm">
-                      <span className="truncate text-fg transition-colors group-hover:text-accent">{session.title || "Lesson"}</span>
+                      <span className="truncate text-fg transition-colors group-hover:text-accent">{session.title || tp.lesson}</span>
                       <span className="shrink-0 text-meta text-fg-faint tabular">{formatDayShort(session.date)}</span>
                     </Link>
                   </li>

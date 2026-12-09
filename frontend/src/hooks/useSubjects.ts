@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { getErrorMessage } from "@/api/client";
 import { useToast } from "@/hooks/useToast";
+import { tr } from "@/i18n";
 import * as subjectsApi from "@/api/subjects";
 import type { SubjectInput } from "@/api/subjects";
 import { FRESHNESS } from "@/lib/freshness";
@@ -43,7 +44,7 @@ export function useUpdateSubject() {
     },
     onError: (err, _variables, context) => {
       for (const [key, data] of context?.snapshot ?? []) queryClient.setQueryData(key, data);
-      toast({ title: "Couldn't save the subject", description: getErrorMessage(err), variant: "destructive" });
+      toast({ title: tr().shell.toasts.subjectSaveFailed, description: getErrorMessage(err), variant: "destructive" });
     },
     onSettled: () => queryClient.invalidateQueries({ queryKey: ["subjects"] }),
   });

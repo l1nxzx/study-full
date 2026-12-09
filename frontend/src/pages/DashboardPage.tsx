@@ -13,12 +13,13 @@ import { formatStudyTime } from "@/components/stats/format";
 import { TaskItem } from "@/components/tasks/TaskItem";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useAuth } from "@/hooks/useAuth";
+import { dateLocale, useT } from "@/i18n";
 import { useClasses } from "@/hooks/useClasses";
 import { useNotes } from "@/hooks/useNotes";
 import { useScheduleEvents } from "@/hooks/useScheduleEvents";
 import { useSubjects } from "@/hooks/useSubjects";
 import { useDeleteTask, useTasks, useUpdateTask } from "@/hooks/useTasks";
-import { addDaysISO, formatDateShort, formatDayShort, formatTime, todayISO, weekdayOf } from "@/lib/date";
+import { addDaysISO, capitalize, formatDateShort, formatDateWithWeekday, formatDayShort, formatTime, todayISO, weekdayOf } from "@/lib/date";
 import { computeDefaultAnchorDate, getUpcomingOccurrences, occurrencesForDate } from "@/lib/scheduleOccurrence";
 import { testTitle } from "@/lib/testLabels";
 import { cn } from "@/lib/utils";
@@ -28,13 +29,6 @@ import { overviewWithStudy, useStudyOverlay } from "@/lib/statsOverlay";
 
 const FETCH_FROM = addDaysISO(todayISO(), -3);
 const FETCH_TO = addDaysISO(todayISO(), 30);
-
-function greeting(): string {
-  const hour = new Date().getHours();
-  if (hour < 12) return "Good morning";
-  if (hour < 18) return "Good afternoon";
-  return "Good evening";
-}
 
 /** A quiet one-line state ("nothing here") in a single text style. */
 function Quiet({ children }: { children: ReactNode }) {
@@ -111,6 +105,8 @@ function ContinueRow({ to, title, detail }: { to: string; title: string; detail:
 // of, and how much you've studied lately. Each section waits for its own data and shows a
 // skeleton meanwhile, so nothing flashes an empty state before the real content arrives.
 export function DashboardPage() {
+  const t = useT();
+  const td = t.planner.dashboard;
   const { user } = useAuth();
   const { data: classes, isPending: classesPending } = useClasses();
   const { data: subjects } = useSubjects();
@@ -160,9 +156,9 @@ export function DashboardPage() {
   const writingTest = tests?.find((t) => t.status === "generating");
   const lastNote = stats?.sessions.recent.flatMap((s) => s.notes)[0];
   const continueRows = [
-    openTest && { to: `/tests/attempts/${openTest.openAttemptId}`, title: testTitle(openTest), detail: "Test in progress · continue where you stopped" },
-    writingTest && { to: `/tests/${writingTest.id}`, title: testTitle(writingTest), detail: "Test being written" },
-    lastNote && { to: `/notes/${lastNote.noteId}`, title: lastNote.title, detail: "The note you studied last" },
+    openTest && { to: `/tests/attempts/${openTest.openAttemptId}`, title: testTitle(openTest), detail: td.continueTest },
+    writingTest && { to: `/tests/${writingTest.id}`, title: testTitle(writingTest), detail: td.continueWriting },
+    lastNote && { to: `/notes/${lastNote.noteId}`, title: lastNote.title, detail: td.continueNote },
   ].filter(Boolean) as { to: string; title: string; detail: string }[];
 
   const recentNotes = (notes || []).slice(0, 5);
@@ -172,10 +168,10 @@ export function DashboardPage() {
   const summaryParts: string[] = [];
   if (scheduleReady && !noTimetable) {
     const left = todayOccurrences.length;
-    summaryParts.push(left === 0 ? "No classes today" : `${left} ${left === 1 ? "class" : "classes"} today`);
+    summaryParts.push(left === 0 ? td.summaryNoClasses : td.summaryClasses(left));
   }
-  if (!tasksPending) summaryParts.push(weekCount === 0 ? "nothing due this week" : `${weekCount} due this week`);
-  if (stats && stats.time.todaySeconds > 0) summaryParts.push(`${formatStudyTime(stats.time.todaySeconds)} studied today`);
+  if (!tasksPending) summaryParts.push(weekCount === 0 ? td.summaryNothingDue : td.summaryDue(weekCount));
+  if (stats && stats.time.todaySeconds > 0) summaryParts.push(td.summaryStudied(formatStudyTime(stats.time.todaySeconds)));
   const summaryReady = scheduleReady && !tasksPending && !statsPending;
 
   const displayName = user?.name || user?.email?.split("@")[0] || "";
@@ -185,9 +181,9 @@ export function DashboardPage() {
   return (
     <Page width="wide">
       <header className="mb-10">
-        <p className="text-[0.8125rem] text-fg-muted">{format(now, "EEEE, MMMM d")}</p>
+        <p className="text-[0.8125rem] text-fg-muted">{formatDateWithWeekday(format(now, "yyyy-MM-dd"))}</p>
         <h1 className="page-title mt-0.5">
-          {greeting()}
+          {td.greeting(now.getHours())}
           {displayName ? `, ${displayName}` : ""}
         </h1>
         <div className="mt-1.5 h-5">
@@ -207,11 +203,11 @@ export function DashboardPage() {
               <Skeleton className="h-24 w-full" />
             </div>
           ) : noTimetable ? (
-            <Section title="Today">
+            <Section title={t.common.today}>
               <Quiet>
-                No timetable yet.{" "}
+                {td.noTimetable}{" "}
                 <Link to="/schedule" className="text-accent underline-offset-4 hover:underline">
-                  Add your classes or connect EduPage
+                  {td.noTimetableLink}
                 </Link>
               </Quiet>
             </Section>
@@ -226,35 +222,37 @@ export function DashboardPage() {
               tasks={tasks || []}
             />
           ) : (
-            <Section title="Today" action={<SectionLink to="/schedule">Schedule</SectionLink>}>
+            <Section title={t.common.today} action={<SectionLink to="/schedule">{td.scheduleLink}</SectionLink>}>
               <Quiet>
-                No classes today.
+                {td.noClassesToday}
                 {nextOccurrence && (
                   <>
                     {" "}
-                    Next: <span className="text-fg">{nextOccurrence.title}</span>, {formatDayShort(nextOccurrence.date)} at {formatTime(nextOccurrence.startTime)}.
+                    {td.next} <span className="text-fg">{nextOccurrence.title}</span>
+                    {td.nextClassWhen(formatDayShort(nextOccurrence.date), formatTime(nextOccurrence.startTime))}
                   </>
                 )}
               </Quiet>
             </Section>
           )}
 
-          <Section title="Up next" action={<SectionLink to="/tasks">All tasks</SectionLink>}>
+          <Section title={td.upNext} action={<SectionLink to="/tasks">{td.allTasks}</SectionLink>}>
             {tasksPending ? (
               <SectionSkeleton />
             ) : weekCount === 0 ? (
               <Quiet>
-                Nothing due this week.
+                {td.nothingDueThisWeek}
                 {later ? (
                   <>
                     {" "}
-                    Next: <span className="text-fg">{later.title}</span>, {formatDateShort(later.dueDate!)}.
+                    {td.next} <span className="text-fg">{later.title}</span>
+                    {td.nextTaskWhen(formatDateShort(later.dueDate!))}
                   </>
                 ) : (
                   <>
                     {" "}
                     <Link to="/tasks" className="text-accent underline-offset-4 hover:underline">
-                      Add a task
+                      {td.addTaskLink}
                     </Link>
                   </>
                 )}
@@ -262,23 +260,23 @@ export function DashboardPage() {
             ) : (
               <div>
                 {overdue.length > 0 && (
-                  <TaskGroup label="Overdue" tone="bad" tasks={overdue} subjectById={subjectById} overdue onToggle={handleToggle} onDelete={handleDelete} />
+                  <TaskGroup label={td.overdue} tone="bad" tasks={overdue} subjectById={subjectById} overdue onToggle={handleToggle} onDelete={handleDelete} />
                 )}
                 {dueToday.length > 0 && (
-                  <TaskGroup label="Due today" tasks={dueToday} subjectById={subjectById} hideDate onToggle={handleToggle} onDelete={handleDelete} />
+                  <TaskGroup label={td.dueToday} tasks={dueToday} subjectById={subjectById} hideDate onToggle={handleToggle} onDelete={handleDelete} />
                 )}
                 {dueTomorrow.length > 0 && (
-                  <TaskGroup label="Prepare for tomorrow" tone="accent" tasks={dueTomorrow} subjectById={subjectById} hideDate onToggle={handleToggle} onDelete={handleDelete} />
+                  <TaskGroup label={td.prepareForTomorrow} tone="accent" tasks={dueTomorrow} subjectById={subjectById} hideDate onToggle={handleToggle} onDelete={handleDelete} />
                 )}
                 {thisWeek.length > 0 && (
-                  <TaskGroup label="Later this week" tasks={thisWeek} subjectById={subjectById} onToggle={handleToggle} onDelete={handleDelete} />
+                  <TaskGroup label={td.laterThisWeek} tasks={thisWeek} subjectById={subjectById} onToggle={handleToggle} onDelete={handleDelete} />
                 )}
               </div>
             )}
           </Section>
 
           {continueRows.length > 0 && (
-            <Section title="Continue">
+            <Section title={td.continue}>
               <ul className="divide-y divide-rule">
                 {continueRows.map((row) => (
                   <ContinueRow key={row.to} {...row} />
@@ -287,18 +285,18 @@ export function DashboardPage() {
             </Section>
           )}
 
-          <Section title="Your week" action={<SectionLink to="/profile">Statistics</SectionLink>}>
+          <Section title={td.yourWeek} action={<SectionLink to="/profile">{td.statistics}</SectionLink>}>
             {statsPending ? (
               <SectionSkeleton lines={3} />
             ) : !stats || stats.time.totalSeconds === 0 ? (
-              <Quiet>Study time appears here once you read notes, use the assistant or take quizzes and tests.</Quiet>
+              <Quiet>{td.noStudyTime}</Quiet>
             ) : (
               <div className="grid grid-cols-1 gap-x-10 gap-y-6 pt-4 @2xl:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]">
                 <dl className="grid grid-cols-3 gap-4">
                   {[
-                    ["Today", formatStudyTime(stats.time.todaySeconds)],
-                    ["Last 7 days", formatStudyTime(stats.time.last7Seconds)],
-                    ["Tests", stats.tests.averagePercent === null ? "–" : `${Math.round(stats.tests.averagePercent)}% avg`],
+                    [t.common.today, formatStudyTime(stats.time.todaySeconds)],
+                    [td.last7Days, formatStudyTime(stats.time.last7Seconds)],
+                    [td.tests, stats.tests.averagePercent === null ? "–" : td.testsAverage(Math.round(stats.tests.averagePercent))],
                   ].map(([label, value]) => (
                     <div key={label} className="min-w-0">
                       <dt className="text-meta text-fg-faint">{label}</dt>
@@ -310,8 +308,8 @@ export function DashboardPage() {
                   height={56}
                   data={last7.map((d) => ({
                     key: d.date,
-                    label: format(parseISO(d.date), "EEEEE"),
-                    title: format(parseISO(d.date), "EEEE, MMMM d"),
+                    label: capitalize(format(parseISO(d.date), "EEEEE", { locale: dateLocale() })),
+                    title: formatDateWithWeekday(d.date),
                     value: d.seconds,
                     valueLabel: formatStudyTime(d.seconds),
                     highlight: d.date === today,
@@ -325,16 +323,16 @@ export function DashboardPage() {
         <aside className="space-y-10">
           <section>
             <div className="mb-1 flex items-baseline justify-between">
-              <h2 className="group-label">Recent notes</h2>
-              <SectionLink to="/notes">All notes</SectionLink>
+              <h2 className="group-label">{td.recentNotes}</h2>
+              <SectionLink to="/notes">{td.allNotes}</SectionLink>
             </div>
             {notesPending ? (
               <SectionSkeleton lines={3} />
             ) : recentNotes.length === 0 ? (
               <Quiet>
-                No notes yet.{" "}
+                {td.noNotes}{" "}
                 <Link to="/notes/new" className="text-accent underline-offset-4 hover:underline">
-                  Add your first
+                  {td.addFirstNote}
                 </Link>
               </Quiet>
             ) : (
@@ -364,8 +362,8 @@ export function DashboardPage() {
           {stats && stats.tests.recent.length > 0 && (
             <section>
               <div className="mb-1 flex items-baseline justify-between">
-                <h2 className="group-label">Recent tests</h2>
-                <SectionLink to="/tests">All tests</SectionLink>
+                <h2 className="group-label">{td.recentTests}</h2>
+                <SectionLink to="/tests">{td.allTests}</SectionLink>
               </div>
               <ul className="divide-y divide-rule">
                 {stats.tests.recent.slice(0, 3).map((t) => (
@@ -373,10 +371,10 @@ export function DashboardPage() {
                     <Link to={`/tests/attempts/${t.attemptId}`} className="group flex items-baseline justify-between gap-3 py-2.5">
                       <span className="min-w-0">
                         <span className="block truncate text-sm text-fg group-hover:text-accent">{t.title}</span>
-                        <span className="block text-meta text-fg-faint">{formatDistanceToNow(parseISO(t.gradedAt), { addSuffix: true })}</span>
+                        <span className="block text-meta text-fg-faint">{formatDistanceToNow(parseISO(t.gradedAt), { addSuffix: true, locale: dateLocale() })}</span>
                       </span>
                       <span className={cn("shrink-0 text-sm tabular", t.percent >= 85 ? "text-ok" : t.percent >= 50 ? "text-fg" : "text-bad")}>
-                        {Math.round(t.percent)}%
+                        {td.percent(Math.round(t.percent))}
                       </span>
                     </Link>
                   </li>

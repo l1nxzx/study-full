@@ -1,6 +1,7 @@
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { X } from "lucide-react";
 import { useState, type ComponentProps, type HTMLAttributes } from "react";
+import { useT } from "@/i18n";
 import { useCloseOnBack } from "@/lib/closeOnBack";
 import { cn } from "@/lib/utils";
 
@@ -37,6 +38,7 @@ function DialogContent({
   hideClose,
   ...props
 }: ComponentProps<typeof DialogPrimitive.Content> & { hideClose?: boolean }) {
+  const t = useT();
   return (
     <DialogPrimitive.Portal>
       <DialogOverlay />
@@ -52,7 +54,7 @@ function DialogContent({
         {!hideClose && (
           <DialogPrimitive.Close className="absolute right-3 top-3 flex size-8 items-center justify-center rounded-md text-fg-faint transition-colors hover:bg-tint hover:text-fg sm:right-4 sm:top-4 sm:size-7">
             <X className="size-4" />
-            <span className="sr-only">Close</span>
+            <span className="sr-only">{t.common.close}</span>
           </DialogPrimitive.Close>
         )}
       </DialogPrimitive.Content>

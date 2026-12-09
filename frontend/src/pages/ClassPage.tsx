@@ -1,4 +1,5 @@
 import { format, parseISO } from "date-fns";
+import { dateLocale, useT } from "@/i18n";
 import { Check, ClipboardPen, Copy, Crown, Link2, NotebookText, RefreshCw } from "lucide-react";
 import { useState } from "react";
 import { Link, Navigate, useNavigate, useParams, useSearchParams } from "react-router-dom";
@@ -22,12 +23,13 @@ type Tab = "notes" | "tests" | "people";
 
 function NotesTab({ classId }: { classId: string }) {
   const { data, isLoading } = useClassNotes(classId);
+  const c = useT().account.classPage;
   if (isLoading) return <Skeleton className="h-24 w-full" />;
   if (!data?.length) {
     return (
       <EmptyState
-        title="No notes shared with the class yet"
-        description="Open one of your notes, choose Share, then Share with a class. Everyone in the class can then read it (or edit it, if you allow)."
+        title={c.noNotesTitle}
+        description={c.noNotesDescription}
       />
     );
   }
@@ -39,10 +41,10 @@ function NotesTab({ classId }: { classId: string }) {
             <span className="min-w-0">
               <span className="block truncate font-serif text-[1.0625rem] font-medium text-fg group-hover:text-accent">{n.title}</span>
               <span className="mt-0.5 block truncate text-meta text-fg-muted">
-                {n.mine ? "Yours" : (n.owner.name ?? n.owner.email ?? "A classmate")} · {format(parseISO(n.date), "d MMM yyyy")}
+                {n.mine ? c.yours : (n.owner.name ?? n.owner.email ?? c.aClassmate)} · {format(parseISO(n.date), c.datePattern, { locale: dateLocale() })}
               </span>
             </span>
-            <span className="shrink-0 text-meta text-fg-faint">{n.role === "editor" || n.role === "owner" ? "Can edit" : "View only"}</span>
+            <span className="shrink-0 text-meta text-fg-faint">{n.role === "editor" || n.role === "owner" ? c.canEdit : c.viewOnly}</span>
           </Link>
         </li>
       ))}
@@ -52,16 +54,17 @@ function NotesTab({ classId }: { classId: string }) {
 
 function TestsTab({ classId }: { classId: string }) {
   const { data, isLoading } = useClassTests(classId);
+  const c = useT().account.classPage;
   if (isLoading) return <Skeleton className="h-24 w-full" />;
   if (!data?.length) {
     return (
       <EmptyState
-        title="No class tests yet"
-        description="Make a test from notes and choose to share it with the class, or open one of your tests and share it. Everyone takes it on their own, and only they see their results."
+        title={c.noTestsTitle}
+        description={c.noTestsDescription}
         action={
           <Button variant="outline" asChild>
             <Link to="/tests/new">
-              <ClipboardPen /> Make a test
+              <ClipboardPen /> {c.makeTest}
             </Link>
           </Button>
         }
@@ -70,19 +73,19 @@ function TestsTab({ classId }: { classId: string }) {
   }
   return (
     <>
-      <p className="mb-2 text-meta text-fg-faint">Your results are yours only: nobody else in the class sees them.</p>
+      <p className="mb-2 text-meta text-fg-faint">{c.resultsPrivate}</p>
       <ul className="divide-y divide-rule">
         {data.map((t) => (
           <li key={t.id}>
             <Link to={t.openAttemptId ? `/tests/attempts/${t.openAttemptId}` : `/tests/${t.id}`} className="group flex items-baseline justify-between gap-4 py-3 transition-opacity active:opacity-60">
               <span className="min-w-0">
-                <span className="block truncate text-[0.9375rem] font-medium text-fg group-hover:text-accent">{t.title || "Test"}</span>
+                <span className="block truncate text-[0.9375rem] font-medium text-fg group-hover:text-accent">{t.title || c.testFallback}</span>
                 <span className="mt-0.5 block truncate text-meta text-fg-muted">
-                  {t.mine ? "Yours" : t.authorName} · {t.questionCount} questions · {t.estimatedMinutes} min
+                  {c.testMeta(t.mine ? c.yours : t.authorName, t.questionCount, t.estimatedMinutes)}
                 </span>
               </span>
               <span className="shrink-0 text-meta tabular text-fg-muted">
-                {t.openAttemptId ? "In progress" : t.bestPercent !== null ? `Best ${Math.round(t.bestPercent)}%` : "Not taken"}
+                {t.openAttemptId ? c.inProgress : t.bestPercent !== null ? c.best(Math.round(t.bestPercent)) : c.notTaken}
               </span>
             </Link>
           </li>
@@ -95,6 +98,8 @@ function TestsTab({ classId }: { classId: string }) {
 function PeopleTab({ cls, isAdmin }: { cls: ClassDetail; isAdmin: boolean }) {
   const { user } = useAuth();
   const { toast } = useToast();
+  const t = useT();
+  const c = t.account.classPage;
   const [copied, setCopied] = useState(false);
   const [confirm, setConfirm] = useState<{ kind: "remove" | "admin"; member: ClassMember } | null>(null);
   const update = useClassAction(cls.id, (input: { inviteEnabled?: boolean; resetInvite?: boolean }) => api.updateClass(cls.id, input));
@@ -108,7 +113,7 @@ function PeopleTab({ cls, isAdmin }: { cls: ClassDetail; isAdmin: boolean }) {
       setCopied(true);
       window.setTimeout(() => setCopied(false), 2000);
     } catch {
-      toast({ title: "Copy this link", description: api.inviteUrl(cls.invite.code) });
+      toast({ title: c.copyThisLink, description: api.inviteUrl(cls.invite.code) });
     }
   }
 
@@ -117,10 +122,10 @@ function PeopleTab({ cls, isAdmin }: { cls: ClassDetail; isAdmin: boolean }) {
     const action = confirm.kind === "remove" ? remove : makeAdmin;
     action.mutate(confirm.member.userId, {
       onSuccess: () => {
-        toast({ title: confirm.kind === "remove" ? `${confirm.member.email} was removed` : `${confirm.member.email} is the class admin now` });
+        toast({ title: confirm.kind === "remove" ? c.removed(confirm.member.email) : c.nowAdmin(confirm.member.email) });
         setConfirm(null);
       },
-      onError: (err) => toast({ title: "That didn't work", description: getErrorMessage(err), variant: "destructive" }),
+      onError: (err) => toast({ title: c.didNotWork, description: getErrorMessage(err), variant: "destructive" }),
     });
   }
 
@@ -130,33 +135,32 @@ function PeopleTab({ cls, isAdmin }: { cls: ClassDetail; isAdmin: boolean }) {
     <div className="space-y-8">
       {isAdmin && cls.invite && (
         <section>
-          <h2 className="section-title">Invite link</h2>
+          <h2 className="section-title">{c.inviteLink}</h2>
           <p className="mt-1 text-[0.8125rem] text-fg-muted">
-            Send it to your classmates. They join with their account, or create one through the link ({cls.invite.signupsLeft} new accounts left).
-            Share it only with your class.
+            {c.inviteDescription(cls.invite.signupsLeft)}
           </p>
           <div className="mt-3 flex flex-wrap items-center gap-2">
-            <Input readOnly value={cls.invite.enabled ? api.inviteUrl(cls.invite.code) : "The link is off"} className="min-w-0 flex-1 basis-60 text-[0.8125rem]" aria-label="Invite link" onFocus={(e) => e.target.select()} />
+            <Input readOnly value={cls.invite.enabled ? api.inviteUrl(cls.invite.code) : c.linkOff} className="min-w-0 flex-1 basis-60 text-[0.8125rem]" aria-label={c.inviteLink} onFocus={(e) => e.target.select()} />
             <Button variant="outline" onClick={() => void copy()} disabled={!cls.invite.enabled}>
-              {copied ? <Check /> : <Copy />} {copied ? "Copied" : "Copy"}
+              {copied ? <Check /> : <Copy />} {copied ? t.common.copied : t.common.copy}
             </Button>
           </div>
           <div className="mt-2 flex flex-wrap items-center gap-x-5 gap-y-2">
             <label className="flex cursor-pointer items-center gap-2 text-[0.8125rem] text-fg">
               <Checkbox checked={cls.invite.enabled} onCheckedChange={(v) => update.mutate({ inviteEnabled: v === true })} disabled={update.isPending} />
-              Link is on
+              {c.linkOn}
             </label>
-            <Button variant="link" size="sm" className="text-[0.8125rem]" onClick={() => update.mutate({ resetInvite: true }, { onSuccess: () => toast({ title: "New link made", description: "The old one doesn't work anymore." }) })} disabled={update.isPending}>
-              <RefreshCw className="!size-3.5" /> Make a new link
+            <Button variant="link" size="sm" className="text-[0.8125rem]" onClick={() => update.mutate({ resetInvite: true }, { onSuccess: () => toast({ title: c.newLinkMade, description: c.oldLinkDead }) })} disabled={update.isPending}>
+              <RefreshCw className="!size-3.5" /> {c.makeNewLink}
             </Button>
           </div>
-          {full && <p className="mt-2 text-meta text-warn">The class is full ({cls.maxMembers} people): nobody else can join.</p>}
+          {full && <p className="mt-2 text-meta text-warn">{c.full(cls.maxMembers)}</p>}
         </section>
       )}
 
       <section>
         <h2 className="section-title">
-          People <span className="font-normal text-fg-faint">{cls.memberCount} of {cls.maxMembers}</span>
+          {c.people} <span className="font-normal text-fg-faint">{c.peopleCount(cls.memberCount, cls.maxMembers)}</span>
         </h2>
         <ul className="mt-2 divide-y divide-rule border-y border-rule">
           {cls.members.map((m) => (
@@ -167,40 +171,40 @@ function PeopleTab({ cls, isAdmin }: { cls: ClassDetail; isAdmin: boolean }) {
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-sm text-fg">
                   {m.name ?? m.email}
-                  {m.userId === user?.id && <span className="text-fg-faint"> (you)</span>}
+                  {m.userId === user?.id && <span className="text-fg-faint">{c.youSuffix}</span>}
                 </span>
                 {m.name && <span className="block truncate text-meta text-fg-faint">{m.email}</span>}
               </span>
               {m.role === "admin" && (
                 <span className="flex shrink-0 items-center gap-1 text-meta text-fg-muted">
-                  <Crown className="size-3.5" /> Admin
+                  <Crown className="size-3.5" /> {c.admin}
                 </span>
               )}
               {isAdmin && m.role !== "admin" && (
                 <MoreMenu
-                  label={`Actions for ${m.email}`}
+                  label={c.actionsFor(m.email)}
                   items={[
-                    { label: "Make class admin", onSelect: () => setConfirm({ kind: "admin", member: m }) },
-                    { label: "Remove from class", onSelect: () => setConfirm({ kind: "remove", member: m }), destructive: true },
+                    { label: c.makeClassAdmin, onSelect: () => setConfirm({ kind: "admin", member: m }) },
+                    { label: c.removeFromClass, onSelect: () => setConfirm({ kind: "remove", member: m }), destructive: true },
                   ]}
                 />
               )}
             </li>
           ))}
         </ul>
-        <p className="mt-2 text-meta text-fg-faint">Everyone sees who is in the class. Nobody sees anyone else's notes, study time or results.</p>
+        <p className="mt-2 text-meta text-fg-faint">{c.everyoneSees}</p>
       </section>
 
       <ConfirmDialog
         open={confirm !== null}
         onOpenChange={(o) => !o && setConfirm(null)}
-        title={confirm?.kind === "remove" ? `Remove ${confirm.member.email}?` : `Make ${confirm?.member.email} the class admin?`}
+        title={confirm?.kind === "remove" ? c.removeTitle(confirm.member.email) : c.makeAdminTitle(confirm?.member.email ?? "")}
         description={
           confirm?.kind === "remove"
-            ? "They lose access to the class's notes and tests at once. Their own notes and results stay theirs. They can join again only with the invite link."
-            : "They get the invite link and can remove people. You stay in the class as a member."
+            ? c.removeDescription
+            : c.makeAdminDescription
         }
-        confirmLabel={confirm?.kind === "remove" ? "Remove" : "Make admin"}
+        confirmLabel={confirm?.kind === "remove" ? c.remove : c.makeAdmin}
         destructive={confirm?.kind === "remove"}
         isLoading={remove.isPending || makeAdmin.isPending}
         onConfirm={confirmed}
@@ -215,6 +219,8 @@ export function ClassPage() {
   const [params, setParams] = useSearchParams();
   const navigate = useNavigate();
   const { toast } = useToast();
+  const t = useT();
+  const c = t.account.classPage;
   const { data: cls, isLoading, error } = useClass(id);
   const [renaming, setRenaming] = useState<string | null>(null);
   const [confirm, setConfirm] = useState<"leave" | "delete" | null>(null);
@@ -239,10 +245,10 @@ export function ClassPage() {
     const action = confirm === "leave" ? leave : del;
     action.mutate(undefined, {
       onSuccess: () => {
-        toast({ title: confirm === "leave" ? `You left ${cls!.name}` : `${cls!.name} was deleted` });
+        toast({ title: confirm === "leave" ? c.left(cls!.name) : c.deleted(cls!.name) });
         navigate("/my-classes", { replace: true });
       },
-      onError: (err) => toast({ title: "That didn't work", description: getErrorMessage(err), variant: "destructive" }),
+      onError: (err) => toast({ title: c.didNotWork, description: getErrorMessage(err), variant: "destructive" }),
     });
   }
 
@@ -258,25 +264,25 @@ export function ClassPage() {
               }}
               className="flex max-w-md gap-2"
             >
-              <Input value={renaming} onChange={(e) => setRenaming(e.target.value)} maxLength={60} autoFocus aria-label="Class name" />
+              <Input value={renaming} onChange={(e) => setRenaming(e.target.value)} maxLength={60} autoFocus aria-label={c.nameLabel} />
               <Button type="submit" disabled={rename.isPending}>
-                Save
+                {t.common.save}
               </Button>
               <Button type="button" variant="ghost" onClick={() => setRenaming(null)}>
-                Cancel
+                {t.common.cancel}
               </Button>
             </form>
           ) : (
             <h1 className="page-title">{cls.name}</h1>
           )
         }
-        description={`${cls.memberCount} ${cls.memberCount === 1 ? "person" : "people"}${isAdmin ? " · you're the admin" : ""}`}
+        description={`${c.memberCount(cls.memberCount)}${isAdmin ? c.youAdmin : ""}`}
         menu={
           <MoreMenu
             items={[
-              isAdmin && { label: "Rename", onSelect: () => setRenaming(cls.name) },
-              !isAdmin && { label: "Leave class", onSelect: () => setConfirm("leave"), destructive: true },
-              isAdmin && { label: "Delete class", onSelect: () => setConfirm("delete"), destructive: true },
+              isAdmin && { label: t.common.rename, onSelect: () => setRenaming(cls.name) },
+              !isAdmin && { label: c.leaveClass, onSelect: () => setConfirm("leave"), destructive: true },
+              isAdmin && { label: c.deleteClass, onSelect: () => setConfirm("delete"), destructive: true },
             ]}
           />
         }
@@ -284,21 +290,20 @@ export function ClassPage() {
 
       {cls.suspended && (
         <p className="mb-6 border-l-2 border-bad pl-3 text-[0.8125rem] text-fg-muted">
-          This class is suspended by the site's admin{cls.suspendedReason ? `: ${cls.suspendedReason}` : ""}. Its notes and tests can't be opened and
-          nobody can join until it is lifted.
+          {c.suspended(cls.suspendedReason ?? null)}
         </p>
       )}
 
       <Tabs value={tab} onValueChange={(v) => setParams({ tab: v }, { replace: true })}>
         <TabsList>
           <TabsTrigger value="notes">
-            <NotebookText className="mr-1.5 inline size-4" /> Notes
+            <NotebookText className="mr-1.5 inline size-4" /> {c.notes}
           </TabsTrigger>
           <TabsTrigger value="tests">
-            <ClipboardPen className="mr-1.5 inline size-4" /> Tests
+            <ClipboardPen className="mr-1.5 inline size-4" /> {c.tests}
           </TabsTrigger>
           <TabsTrigger value="people">
-            <Link2 className="mr-1.5 inline size-4" /> People
+            <Link2 className="mr-1.5 inline size-4" /> {c.people}
           </TabsTrigger>
         </TabsList>
         <TabsContent value="notes">{!cls.suspended && <NotesTab classId={cls.id} />}</TabsContent>
@@ -308,18 +313,18 @@ export function ClassPage() {
         </TabsContent>
       </Tabs>
 
-      <InlineError className="mt-4">{rename.error ? getErrorMessage(rename.error, "Couldn't rename the class") : null}</InlineError>
+      <InlineError className="mt-4">{rename.error ? getErrorMessage(rename.error, c.couldNotRename) : null}</InlineError>
 
       <ConfirmDialog
         open={confirm !== null}
         onOpenChange={(o) => !o && setConfirm(null)}
-        title={confirm === "leave" ? `Leave ${cls.name}?` : `Delete ${cls.name}?`}
+        title={confirm === "leave" ? c.leaveTitle(cls.name) : c.deleteTitle(cls.name)}
         description={
           confirm === "leave"
-            ? "You lose access to the class's notes and tests. Your own notes and results stay. You can join again with the invite link."
-            : "Everyone leaves the class and loses access to what was shared with it. Everyone's own notes, tests and results stay theirs."
+            ? c.leaveDescription
+            : c.deleteDescription
         }
-        confirmLabel={confirm === "leave" ? "Leave class" : "Delete class"}
+        confirmLabel={confirm === "leave" ? c.leaveClass : c.deleteClass}
         isLoading={leave.isPending || del.isPending}
         onConfirm={confirmed}
       />

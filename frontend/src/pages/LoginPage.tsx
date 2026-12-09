@@ -8,11 +8,13 @@ import { StartupScreen } from "@/components/shared/StartupScreen";
 import { AuthLayout } from "./AuthLayout";
 import { getErrorMessage } from "@/api/client";
 import { useAuth } from "@/hooks/useAuth";
+import { useT } from "@/i18n";
 import { nextPath, withNext } from "@/lib/nextPath";
 
 export function LoginPage() {
   const { login, isAuthenticated, isLoading, connectionError } = useAuth();
   const navigate = useNavigate();
+  const t = useT();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -35,7 +37,7 @@ export function LoginPage() {
       await login(email, password);
       navigate(next);
     } catch (err) {
-      setError(getErrorMessage(err, "Could not log in"));
+      setError(getErrorMessage(err, t.shell.login.failed));
     } finally {
       setIsSubmitting(false);
     }
@@ -43,22 +45,22 @@ export function LoginPage() {
 
   return (
     <AuthLayout
-      title="Welcome back"
-      description="Log in to your study space."
+      title={t.shell.login.title}
+      description={t.shell.login.description}
       footer={
         <>
-          Don't have an account?{" "}
+          {t.shell.login.noAccount}{" "}
           <Link to={withNext("/register", params)} className="font-medium text-accent underline-offset-4 hover:underline">
-            Create one
+            {t.shell.login.createOne}
           </Link>
         </>
       }
     >
       <form onSubmit={handleSubmit} className="space-y-5">
         {params.get("reason") === "disabled" && !error && (
-          <InlineError>This account has been disabled. Ask whoever set up your Study for help.</InlineError>
+          <InlineError>{t.shell.login.disabled}</InlineError>
         )}
-        <Field label="Email" htmlFor="email">
+        <Field label={t.shell.auth.email} htmlFor="email">
           <Input
             id="email"
             type="email"
@@ -68,7 +70,7 @@ export function LoginPage() {
             onChange={(e) => setEmail(e.target.value)}
           />
         </Field>
-        <Field label="Password" htmlFor="password">
+        <Field label={t.shell.auth.password} htmlFor="password">
           <Input
             id="password"
             type="password"
@@ -80,7 +82,7 @@ export function LoginPage() {
         </Field>
         <InlineError>{error}</InlineError>
         <Button type="submit" className="w-full" size="lg" disabled={isSubmitting}>
-          {isSubmitting ? "Logging in..." : "Log in"}
+          {isSubmitting ? t.shell.login.submitting : t.shell.login.submit}
         </Button>
       </form>
     </AuthLayout>

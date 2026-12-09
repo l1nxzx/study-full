@@ -1,5 +1,5 @@
 import { Extension, Mark, mergeAttributes } from "@tiptap/core";
-import { NO_TEST_TITLE } from "@/lib/aiMarkup";
+import { noTestTitle } from "@/lib/aiMarkup";
 
 // Blocks that can't carry marks (their content isn't formatted text) are flagged with an
 // attribute instead, so a selection that covers them leaves them out of tests as well.
@@ -26,7 +26,7 @@ export const NoTestMark = Mark.create({
   },
 
   renderHTML({ HTMLAttributes }) {
-    return ["span", mergeAttributes(HTMLAttributes, { "data-no-test": "", title: NO_TEST_TITLE, class: "study-untested" }), 0];
+    return ["span", mergeAttributes(HTMLAttributes, { "data-no-test": "", title: noTestTitle(), class: "study-untested" }), 0];
   },
 
   addCommands() {
@@ -75,7 +75,7 @@ export const NoTestBlockAttribute = Extension.create({
           noTest: {
             default: false,
             parseHTML: (element) => element.hasAttribute("data-no-test"),
-            renderHTML: (attributes) => (attributes.noTest ? { "data-no-test": "", title: NO_TEST_TITLE } : {}),
+            renderHTML: (attributes) => (attributes.noTest ? { "data-no-test": "", title: noTestTitle() } : {}),
           },
         },
       },

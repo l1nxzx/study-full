@@ -52,6 +52,7 @@ Run typecheck in both apps after any change, and the frontend lint. Run builds b
 - **Never ship an unsolicited design change.** Keep the quiet graphite and lilac identity, Instrument Sans plus Literata, small radii, no gamification, no card walls. Use tokens, never raw colours. Details in `docs/DESIGN_SYSTEM.md`.
 - Use the `@/` alias for frontend imports. Frontend `tsconfig` has `erasableSyntaxOnly` and `verbatimModuleSyntax`: use `import type` for types, and no enums or parameter properties.
 - Anything that covers the page (dialog, menu, overlay) must close on the system Back button via `useCloseOnBack`.
+- **Every user-visible string goes through i18n** (`frontend/src/i18n`): English in `en/<namespace>.ts`, Slovak with the same keys in `sk/<namespace>.ts`, read with `useT()` (or `tr()` outside components, never at module scope). Dates through `lib/date.ts` or `dateLocale()`. Write Slovak as natural Slovak, following the glossary and style guide in `docs/I18N.md`. Server messages are translated in `backend/src/i18n/errors.ts`.
 - No emojis in code, comments or docs.
 
 ## How to work in this repo
@@ -70,3 +71,4 @@ Run typecheck in both apps after any change, and the frontend lint. Run builds b
 - `docs/DESIGN_SYSTEM.md`: tokens, type, layout frame, components, and UI behaviour specs (assistant, tests, notebook reader, statistics).
 - `docs/DEVELOPMENT.md`: setup, env vars, verification, deploy, known issues.
 - `docs/DECISIONS.md`: decisions and constraints to preserve.
+- `docs/I18N.md`: English and Slovak: how strings, language choice and server messages work; Slovak glossary and style.

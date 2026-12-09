@@ -2,17 +2,19 @@ import { addMonths, eachDayOfInterval, endOfMonth, endOfWeek, format, isSameMont
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useState } from "react";
 import { taskTypeColor } from "@/components/tasks/TaskTypeIcon";
-import { todayISO } from "@/lib/date";
+import { dateLocale, getLocale, useT } from "@/i18n";
+import { capitalize, todayISO } from "@/lib/date";
 import { cn } from "@/lib/utils";
 import type { Task } from "@/types";
 
-const WEEKDAY_HEADERS = ["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"];
+// Monday first, as getDay() numbers. Names come from the date locale ("Mo" / "Po") at render time.
+const WEEKDAYS = [1, 2, 3, 4, 5, 6, 0] as const;
 
 const LEGEND = [
-  { label: "Homework", task: { type: "homework", examKind: null } },
-  { label: "Unit test", task: { type: "exam", examKind: "quiz" } },
-  { label: "Big exam", task: { type: "exam", examKind: "major" } },
-  { label: "Oral", task: { type: "exam", examKind: "oral" } },
+  { key: "homework", task: { type: "homework", examKind: null } },
+  { key: "quiz", task: { type: "exam", examKind: "quiz" } },
+  { key: "major", task: { type: "exam", examKind: "major" } },
+  { key: "oral", task: { type: "exam", examKind: "oral" } },
 ] as const;
 
 interface TaskCalendarProps {
@@ -23,6 +25,7 @@ interface TaskCalendarProps {
 // Each day shows up to three small dots colored by task/exam type, so density of
 // upcoming work is visible at a glance without opening the list.
 export function TaskCalendar({ tasks }: TaskCalendarProps) {
+  const t = useT().planner.calendar;
   const [month, setMonth] = useState(() => startOfMonth(new Date()));
   const today = todayISO();
 
@@ -41,13 +44,13 @@ export function TaskCalendar({ tasks }: TaskCalendarProps) {
   return (
     <div>
       <div className="flex min-h-9 items-end justify-between border-b border-rule pb-2">
-        <p className="section-title">{format(month, "MMMM yyyy")}</p>
+        <p className="section-title">{getLocale() === "sk" ? capitalize(format(month, "LLLL yyyy", { locale: dateLocale() })) : format(month, "MMMM yyyy", { locale: dateLocale() })}</p>
         <div className="-mr-1.5 flex">
           <button
             type="button"
             onClick={() => setMonth((m) => subMonths(m, 1))}
             className="flex size-7 items-center justify-center rounded-sm text-fg-faint transition-colors hover:bg-tint hover:text-fg"
-            aria-label="Previous month"
+            aria-label={t.previousMonth}
           >
             <ChevronLeft className="size-4" />
           </button>
@@ -55,7 +58,7 @@ export function TaskCalendar({ tasks }: TaskCalendarProps) {
             type="button"
             onClick={() => setMonth((m) => addMonths(m, 1))}
             className="flex size-7 items-center justify-center rounded-sm text-fg-faint transition-colors hover:bg-tint hover:text-fg"
-            aria-label="Next month"
+            aria-label={t.nextMonth}
           >
             <ChevronRight className="size-4" />
           </button>
@@ -63,9 +66,9 @@ export function TaskCalendar({ tasks }: TaskCalendarProps) {
       </div>
 
       <div className="mt-3 grid grid-cols-7 gap-y-1 text-center">
-        {WEEKDAY_HEADERS.map((d) => (
+        {WEEKDAYS.map((d) => (
           <span key={d} className="pb-1 text-meta text-fg-faint">
-            {d}
+            {capitalize(dateLocale().localize.day(d, { width: "short" }))}
           </span>
         ))}
         {days.map((day) => {
@@ -99,9 +102,9 @@ export function TaskCalendar({ tasks }: TaskCalendarProps) {
 
       <div className="mt-4 flex flex-wrap gap-x-4 gap-y-1.5 border-t border-rule pt-3 text-meta text-fg-muted">
         {LEGEND.map((item) => (
-          <span key={item.label} className="inline-flex items-center gap-1.5">
+          <span key={item.key} className="inline-flex items-center gap-1.5">
             <span className="size-1.5 rounded-xs" style={{ backgroundColor: taskTypeColor(item.task) }} />
-            {item.label}
+            {t.legend[item.key]}
           </span>
         ))}
       </div>

@@ -4,9 +4,11 @@ import { getErrorMessage } from "@/api/client";
 import { Page } from "@/components/layout/PageHeader";
 import { NoteEditor, type NoteEditorValues } from "@/components/notes/NoteEditor";
 import { useCreateNote } from "@/hooks/useNotes";
+import { useT } from "@/i18n";
 import { todayISO } from "@/lib/date";
 
 export function NoteNewPage() {
+  const t = useT();
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
   const createNote = useCreateNote();
@@ -26,19 +28,19 @@ export function NoteNewPage() {
       const note = await createNote.mutateAsync(values);
       navigate(`/notes/${note.id}`);
     } catch (err) {
-      setError(getErrorMessage(err, "Could not create note"));
+      setError(getErrorMessage(err, t.notes.newNote.createFailed));
     }
   }
 
   return (
     <Page width="wide">
       <NoteEditor
-        heading="New note"
+        heading={t.notes.newNote.heading}
         initialValues={initialValues}
         onSubmit={handleSubmit}
         onCancel={() => navigate(-1)}
         isSubmitting={createNote.isPending}
-        submitLabel="Create note"
+        submitLabel={t.notes.newNote.submit}
         error={error}
       />
     </Page>

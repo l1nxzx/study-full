@@ -8,7 +8,8 @@ import { InlineError } from "@/components/shared/EmptyState";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useCreateClass, useDeleteClass, useUpdateClass } from "@/hooks/useClasses";
 import { useSubjects } from "@/hooks/useSubjects";
-import { WEEKDAY_LABELS_FULL } from "@/lib/nav";
+import { tr, useT } from "@/i18n";
+import { weekdayLabelFull } from "@/lib/nav";
 import type { ClassEntity, Weekday } from "@/types";
 
 const WEEKDAY_OPTIONS: Weekday[] = [1, 2, 3, 4, 5, 0, 6];
@@ -21,6 +22,8 @@ interface ClassFormDialogProps {
 }
 
 export function ClassFormDialog({ open, onOpenChange, editingClass, defaultSubjectId }: ClassFormDialogProps) {
+  const t = useT();
+  const tc = t.planner.classForm;
   const { data: subjects } = useSubjects();
   const createClass = useCreateClass();
   const updateClass = useUpdateClass();
@@ -67,7 +70,7 @@ export function ClassFormDialog({ open, onOpenChange, editingClass, defaultSubje
       }
       onOpenChange(false);
     } catch (err) {
-      setError(getErrorMessage(err, "Could not save this class"));
+      setError(getErrorMessage(err, tr().planner.classForm.saveError));
     }
   }
 
@@ -83,13 +86,13 @@ export function ClassFormDialog({ open, onOpenChange, editingClass, defaultSubje
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>{editingClass ? "Edit class" : "Add class"}</DialogTitle>
+          <DialogTitle>{editingClass ? tc.editTitle : t.planner.actions.addClass}</DialogTitle>
         </DialogHeader>
         <form onSubmit={handleSubmit} className="space-y-5">
-          <Field label="Subject">
+          <Field label={t.planner.fields.subject}>
             <Select value={subjectId} onValueChange={setSubjectId}>
-              <SelectTrigger aria-label="Subject">
-                <SelectValue placeholder="Choose a subject" />
+              <SelectTrigger aria-label={t.planner.fields.subject}>
+                <SelectValue placeholder={tc.chooseSubject} />
               </SelectTrigger>
               <SelectContent>
                 {subjects?.map((subject) => (
@@ -101,15 +104,15 @@ export function ClassFormDialog({ open, onOpenChange, editingClass, defaultSubje
             </Select>
           </Field>
 
-          <Field label="Day">
+          <Field label={t.planner.fields.day}>
             <Select value={String(weekday)} onValueChange={(v) => setWeekday(Number(v) as Weekday)}>
-              <SelectTrigger aria-label="Day">
+              <SelectTrigger aria-label={t.planner.fields.day}>
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
                 {WEEKDAY_OPTIONS.map((day) => (
                   <SelectItem key={day} value={String(day)}>
-                    {WEEKDAY_LABELS_FULL[day]}
+                    {weekdayLabelFull(day)}
                   </SelectItem>
                 ))}
               </SelectContent>
@@ -117,19 +120,19 @@ export function ClassFormDialog({ open, onOpenChange, editingClass, defaultSubje
           </Field>
 
           <div className="grid grid-cols-2 gap-4">
-            <Field label="Starts" htmlFor="class-start">
+            <Field label={tc.starts} htmlFor="class-start">
               <Input id="class-start" type="time" value={startTime} onChange={(e) => setStartTime(e.target.value)} required />
             </Field>
-            <Field label="Ends" htmlFor="class-end">
+            <Field label={tc.ends} htmlFor="class-end">
               <Input id="class-end" type="time" value={endTime} onChange={(e) => setEndTime(e.target.value)} required />
             </Field>
           </div>
 
           <div className="grid grid-cols-2 gap-4">
-            <Field label="Room (optional)" htmlFor="class-room">
+            <Field label={tc.room} htmlFor="class-room">
               <Input id="class-room" value={room} onChange={(e) => setRoom(e.target.value)} />
             </Field>
-            <Field label="Teacher (optional)" htmlFor="class-teacher">
+            <Field label={tc.teacher} htmlFor="class-teacher">
               <Input id="class-teacher" value={teacher} onChange={(e) => setTeacher(e.target.value)} />
             </Field>
           </div>
@@ -139,13 +142,13 @@ export function ClassFormDialog({ open, onOpenChange, editingClass, defaultSubje
           <DialogFooter className="sm:justify-between">
             {editingClass ? (
               <Button type="button" variant="ghost" className="text-bad hover:bg-bad/10 hover:text-bad" onClick={handleDelete} disabled={deleteClass.isPending}>
-                Delete class
+                {tc.deleteClass}
               </Button>
             ) : (
               <span className="hidden sm:block" />
             )}
             <Button type="submit" disabled={!subjectId || isSubmitting}>
-              {isSubmitting ? "Saving..." : editingClass ? "Save changes" : "Add class"}
+              {isSubmitting ? t.common.saving : editingClass ? t.planner.actions.saveChanges : t.planner.actions.addClass}
             </Button>
           </DialogFooter>
         </form>

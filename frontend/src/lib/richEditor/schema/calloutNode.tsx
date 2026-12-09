@@ -1,5 +1,6 @@
 import { mergeAttributes, Node } from "@tiptap/core";
 import { NodeViewContent, NodeViewWrapper, ReactNodeViewRenderer, type ReactNodeViewProps } from "@tiptap/react";
+import { useT } from "@/i18n";
 import { CALLOUT_BASE_CLASSES, CALLOUT_VARIANT_CONFIG, resolveCalloutVariant, type CalloutVariant } from "@/lib/calloutVariants";
 import { cn } from "@/lib/utils";
 
@@ -16,6 +17,7 @@ declare module "@tiptap/core" {
 }
 
 function CalloutNodeView({ node, updateAttributes }: ReactNodeViewProps) {
+  const t = useT();
   const variant = resolveCalloutVariant(node.attrs.variant);
   const config = CALLOUT_VARIANT_CONFIG[variant];
 
@@ -30,7 +32,7 @@ function CalloutNodeView({ node, updateAttributes }: ReactNodeViewProps) {
           contentEditable={false}
           value={variant}
           onChange={(e) => updateAttributes({ variant: e.target.value })}
-          aria-label="Callout type"
+          aria-label={t.editor.callout.type}
           className="rounded-sm border border-rule bg-canvas px-1.5 py-0.5 font-sans text-meta text-fg-muted"
         >
           {Object.entries(CALLOUT_VARIANT_CONFIG).map(([key, cfg]) => (

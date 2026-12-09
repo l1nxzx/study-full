@@ -7,6 +7,7 @@ import { Segmented } from "@/components/ui/segmented";
 import { useNote } from "@/hooks/useNotes";
 import { usePreferences } from "@/hooks/usePreferences";
 import { useSubject } from "@/hooks/useSubjects";
+import { useT } from "@/i18n";
 import { formatDateLong } from "@/lib/date";
 import { useCloseOnBack } from "@/lib/closeOnBack";
 import { useBarColor } from "@/lib/themeColor";
@@ -122,6 +123,8 @@ function writePosition(noteId: string, anchor: number, page: number) {
 
 export function NotebookPage() {
   const { id } = useParams<{ id: string }>();
+  const t = useT();
+  const tn = t.editor.notebook;
   const navigate = useNavigate();
   const { data: note, isLoading, isError } = useNote(id);
   const { data: subject } = useSubject(note?.subjectId ?? undefined);
@@ -523,7 +526,7 @@ export function NotebookPage() {
   const sheets = layout ? Math.max(pageCount, Math.ceil(pageCount / perView) * perView) : 0;
   const viewW = layout ? perView * layout.pageW + (perView - 1) * layout.gap : 0;
   const pageLabel =
-    perView === 2 && page + 1 < pageCount ? `Pages ${page + 1}–${page + 2} of ${pageCount}` : `Page ${page + 1} of ${pageCount}`;
+    perView === 2 && page + 1 < pageCount ? tn.pages(page + 1, page + 2, pageCount) : tn.page(page + 1, pageCount);
   const edgeToEdge = fullscreen && layout && !layout.spread && area !== null && area.w < 640;
 
   const flowStyle = layout
@@ -550,13 +553,13 @@ export function NotebookPage() {
     <div ref={rootRef} className={cn("flex h-dvh flex-col overflow-hidden bg-[var(--nb-desk)] text-[var(--nb-desk-fg)]", `notebook-paper-${paper}`)}>
       {!fullscreen && (
         <header className="flex h-[calc(3rem+env(safe-area-inset-top))] shrink-0 items-center gap-1 px-2 pt-[env(safe-area-inset-top)] sm:h-[calc(3.5rem+env(safe-area-inset-top))] sm:gap-2 sm:px-4">
-          <button type="button" onClick={close} className={cn(turnButton, "size-10")} aria-label="Close notebook view" title="Close (Esc)">
+          <button type="button" onClick={close} className={cn(turnButton, "size-10")} aria-label={tn.close} title={tn.closeTitle}>
             <X className="size-5" />
           </button>
           <p className="min-w-0 flex-1 truncate text-sm font-medium">{note?.title}</p>
           <div className="shrink-0">
             <Segmented
-              label="Text size"
+              label={tn.textSize}
               size="sm"
               value={textSize}
               onChange={(v) => updatePreferences({ notebookTextSize: v })}
@@ -572,12 +575,12 @@ export function NotebookPage() {
             type="button"
             onClick={() => updatePreferences({ notebookPaper: paper === "light" ? "dark" : "light" })}
             className={cn(turnButton, "size-10")}
-            aria-label={paper === "light" ? "Use dark paper" : "Use white paper"}
-            title={paper === "light" ? "Dark paper" : "White paper"}
+            aria-label={paper === "light" ? tn.useDarkPaper : tn.useWhitePaper}
+            title={paper === "light" ? tn.darkPaper : tn.whitePaper}
           >
             {paper === "light" ? <Moon className="size-[1.125rem]" /> : <Sun className="size-[1.125rem]" />}
           </button>
-          <button type="button" onClick={() => setFullscreen(true)} className={cn(turnButton, "size-10")} aria-label="Full screen" title="Full screen">
+          <button type="button" onClick={() => setFullscreen(true)} className={cn(turnButton, "size-10")} aria-label={tn.fullScreen} title={tn.fullScreen}>
             <Maximize2 className="size-[1.125rem]" />
           </button>
         </header>
@@ -595,18 +598,18 @@ export function NotebookPage() {
           onPointerCancel={onPointerCancel}
         >
           {layout && area && area.w >= 640 && (
-            <button type="button" onClick={prev} disabled={page === 0} className={cn(turnButton, "absolute left-2 top-1/2 z-10 -translate-y-1/2 lg:left-6")} aria-label="Previous page">
+            <button type="button" onClick={prev} disabled={page === 0} className={cn(turnButton, "absolute left-2 top-1/2 z-10 -translate-y-1/2 lg:left-6")} aria-label={tn.previousPage}>
               <ChevronLeft className="size-6" />
             </button>
           )}
 
-          {(isLoading || !note) && <p className="text-sm text-[var(--nb-desk-fg-faint)]">Opening the notebook...</p>}
+          {(isLoading || !note) && <p className="text-sm text-[var(--nb-desk-fg-faint)]">{tn.opening}</p>}
 
           {note && layout && (
             <div
               className="relative overflow-hidden"
               style={{ width: viewW, height: layout.pageH, opacity: measured ? 1 : 0, transition: measured ? "opacity 160ms" : "none" }}
-              aria-roledescription="notebook"
+              aria-roledescription={tn.roleDescription}
               aria-label={`${note.title}, ${pageLabel}`}
             >
               <div ref={trackRef} className="absolute left-0 top-0 h-full will-change-transform" style={{ width: sheets * stride }}>
@@ -670,7 +673,7 @@ export function NotebookPage() {
               onClick={next}
               disabled={page >= lastStart}
               className={cn(turnButton, "absolute right-2 top-1/2 z-10 -translate-y-1/2 lg:right-6")}
-              aria-label="Next page"
+              aria-label={tn.nextPage}
             >
               <ChevronRight className="size-6" />
             </button>
@@ -681,8 +684,8 @@ export function NotebookPage() {
               type="button"
               onClick={close}
               className="absolute left-2 top-[max(0.5rem,env(safe-area-inset-top))] z-20 flex size-9 items-center justify-center rounded-full bg-[color-mix(in_oklch,var(--nb-desk)_70%,transparent)] text-[var(--nb-desk-fg-faint)] backdrop-blur-sm transition-colors hover:text-[var(--nb-desk-fg)]"
-              aria-label="Close notebook view"
-              title="Close (Esc)"
+              aria-label={tn.close}
+              title={tn.closeTitle}
             >
               <X className="size-4" />
             </button>
@@ -693,8 +696,8 @@ export function NotebookPage() {
               type="button"
               onClick={() => setFullscreen(false)}
               className="absolute right-2 top-[max(0.5rem,env(safe-area-inset-top))] z-20 flex size-9 items-center justify-center rounded-full bg-[color-mix(in_oklch,var(--nb-desk)_70%,transparent)] text-[var(--nb-desk-fg-faint)] backdrop-blur-sm transition-colors hover:text-[var(--nb-desk-fg)]"
-              aria-label="Leave full screen"
-              title="Leave full screen (Esc)"
+              aria-label={tn.leaveFullScreen}
+              title={tn.leaveFullScreenTitle}
             >
               <Minimize2 className="size-4" />
             </button>
@@ -705,8 +708,8 @@ export function NotebookPage() {
               type="button"
               onClick={() => updatePreferences({ notebookPaper: paper === "light" ? "dark" : "light" })}
               className="absolute right-2 top-[calc(max(0.5rem,env(safe-area-inset-top))+2.75rem)] z-20 flex size-9 items-center justify-center rounded-full bg-[color-mix(in_oklch,var(--nb-desk)_70%,transparent)] text-[var(--nb-desk-fg-faint)] backdrop-blur-sm transition-colors hover:text-[var(--nb-desk-fg)]"
-              aria-label={paper === "light" ? "Use dark paper" : "Use white paper"}
-              title={paper === "light" ? "Dark paper" : "White paper"}
+              aria-label={paper === "light" ? tn.useDarkPaper : tn.useWhitePaper}
+              title={paper === "light" ? tn.darkPaper : tn.whitePaper}
             >
               {paper === "light" ? <Moon className="size-4" /> : <Sun className="size-4" />}
             </button>
@@ -715,7 +718,7 @@ export function NotebookPage() {
           {showHint && (
             <div className="pointer-events-auto absolute inset-x-0 bottom-4 z-20 flex justify-center px-6">
               <div className="flex items-center gap-3 rounded-full bg-[var(--fg)] py-2 pl-4 pr-2 text-[0.8125rem] text-[var(--nb-paper)] shadow-md">
-                <span>Swipe left or right to turn the page</span>
+                <span>{tn.swipeHint}</span>
                 <button
                   type="button"
                   onClick={() => {
@@ -723,7 +726,7 @@ export function NotebookPage() {
                     dismissTip(SWIPE_HINT_TIP);
                   }}
                   className="flex size-7 items-center justify-center rounded-full hover:bg-white/10"
-                  aria-label="Got it"
+                  aria-label={tn.gotIt}
                 >
                   <X className="size-3.5" />
                 </button>
@@ -735,7 +738,7 @@ export function NotebookPage() {
 
       {!fullscreen && (
         <footer className="flex shrink-0 items-center gap-3 px-3 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-1 sm:px-6 sm:pb-3">
-          <button type="button" onClick={prev} disabled={page === 0} className={cn(turnButton, "size-10 sm:hidden")} aria-label="Previous page">
+          <button type="button" onClick={prev} disabled={page === 0} className={cn(turnButton, "size-10 sm:hidden")} aria-label={tn.previousPage}>
             <ChevronLeft className="size-5" />
           </button>
           <input
@@ -744,7 +747,7 @@ export function NotebookPage() {
             max={Math.max(0, Math.ceil(pageCount / perView) - 1)}
             value={Math.floor(page / perView)}
             onChange={(e) => goTo(Number(e.target.value) * perView)}
-            aria-label="Go to page"
+            aria-label={tn.goToPage}
             aria-valuetext={pageLabel}
             className="h-1 min-w-0 flex-1 cursor-pointer accent-[var(--accent)]"
             disabled={pageCount <= perView}
@@ -752,7 +755,7 @@ export function NotebookPage() {
           <p className="w-36 shrink-0 text-right text-meta text-[var(--nb-desk-fg-faint)] tabular" aria-live="polite">
             {pageLabel}
           </p>
-          <button type="button" onClick={next} disabled={page >= lastStart} className={cn(turnButton, "size-10 sm:hidden")} aria-label="Next page">
+          <button type="button" onClick={next} disabled={page >= lastStart} className={cn(turnButton, "size-10 sm:hidden")} aria-label={tn.nextPage}>
             <ChevronRight className="size-5" />
           </button>
         </footer>

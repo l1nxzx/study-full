@@ -10,11 +10,13 @@ import { StartupScreen } from "@/components/shared/StartupScreen";
 import { AuthLayout } from "./AuthLayout";
 import { getErrorMessage } from "@/api/client";
 import { useAuth } from "@/hooks/useAuth";
+import { useT } from "@/i18n";
 import { nextPath, withNext } from "@/lib/nextPath";
 
 export function RegisterPage() {
   const { register, isAuthenticated, isLoading, connectionError } = useAuth();
   const navigate = useNavigate();
+  const t = useT();
   const [params] = useSearchParams();
   const next = nextPath(params);
   // Signing up through a class's invite link: no referral code; the account joins the class.
@@ -43,7 +45,7 @@ export function RegisterPage() {
       await register(email, password, invite ? { classInvite: invite } : { referralCode });
       navigate(target);
     } catch (err) {
-      setError(getErrorMessage(err, "Could not create account"));
+      setError(getErrorMessage(err, t.shell.register.failed));
     } finally {
       setIsSubmitting(false);
     }
@@ -51,23 +53,19 @@ export function RegisterPage() {
 
   return (
     <AuthLayout
-      title={invite ? "First, create your account" : "Create your account"}
-      description={
-        invite
-          ? `You need an account to join ${inviteInfo?.className ?? "the class"}. It takes a minute: an email and a password, no referral code. You'll be in the class right after.`
-          : "Set up your personal study space."
-      }
+      title={invite ? t.shell.register.titleInvite : t.shell.register.title}
+      description={invite ? t.shell.register.descriptionInvite(inviteInfo?.className) : t.shell.register.description}
       footer={
         <>
-          Already have an account?{" "}
+          {t.shell.auth.haveAccount}{" "}
           <Link to={invite ? `/login?next=${encodeURIComponent(`/join/${invite}`)}` : withNext("/login", params)} className="font-medium text-accent underline-offset-4 hover:underline">
-            Log in
+            {t.shell.register.logIn}
           </Link>
         </>
       }
     >
       <form onSubmit={handleSubmit} className="space-y-5">
-        <Field label="Email" htmlFor="email">
+        <Field label={t.shell.auth.email} htmlFor="email">
           <Input
             id="email"
             type="email"
@@ -78,7 +76,7 @@ export function RegisterPage() {
           />
         </Field>
         {invite ? null : (
-          <Field label="Referral code" htmlFor="referral" hint="The code you were given. Dashes and capitals don't matter.">
+          <Field label={t.shell.register.referralCode} htmlFor="referral" hint={t.shell.register.referralHint}>
             <Input
               id="referral"
               autoComplete="off"
@@ -91,7 +89,7 @@ export function RegisterPage() {
             />
           </Field>
         )}
-        <Field label="Password" htmlFor="password" hint="At least 8 characters.">
+        <Field label={t.shell.auth.password} htmlFor="password" hint={t.shell.register.passwordHint}>
           <Input
             id="password"
             type="password"
@@ -104,7 +102,7 @@ export function RegisterPage() {
         </Field>
         <InlineError>{error}</InlineError>
         <Button type="submit" className="w-full" size="lg" disabled={isSubmitting}>
-          {isSubmitting ? "Creating account..." : "Create account"}
+          {isSubmitting ? t.shell.register.submitting : t.shell.register.submit}
         </Button>
       </form>
     </AuthLayout>

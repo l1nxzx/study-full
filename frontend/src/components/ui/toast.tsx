@@ -1,13 +1,16 @@
 import * as ToastPrimitive from "@radix-ui/react-toast";
 import { X } from "lucide-react";
 import type { ComponentProps } from "react";
+import { useT } from "@/i18n";
 import { cn } from "@/lib/utils";
 
 const ToastProvider = ToastPrimitive.Provider;
 
 function ToastViewport({ className, ...props }: ComponentProps<typeof ToastPrimitive.Viewport>) {
+  const t = useT();
   return (
     <ToastPrimitive.Viewport
+      label={t.shell.notifications}
       className={cn(
         "fixed inset-x-0 bottom-[calc(4.25rem+env(safe-area-inset-bottom))] z-[100] mx-auto flex w-full max-w-sm flex-col gap-2 p-4 outline-none lg:inset-x-auto lg:bottom-0 lg:right-0",
         className

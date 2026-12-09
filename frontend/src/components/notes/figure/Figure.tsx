@@ -1,9 +1,10 @@
 import { createElement, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent, type ReactNode } from "react";
 import { useNoteAssets } from "@/components/notes/figure/noteAssetsContext";
+import { useT } from "@/i18n";
 import { colorToCss } from "@/lib/figure/colors";
 import { DEFAULT_ARROW_SIZE, DEFAULT_TEXT_SIZE, type FigureAnchor, type FigureLabel, type FigureSpec, type LabelSide } from "@/lib/figure/spec";
 import { parseDrawing, type Drawing, type SvgNode } from "@/lib/figure/svg";
-import { NO_TEST_TITLE } from "@/lib/aiMarkup";
+import { noTestTitle } from "@/lib/aiMarkup";
 import { cn } from "@/lib/utils";
 
 /*
@@ -103,6 +104,7 @@ interface FigureContentProps {
 
 // The picture or drawing, its labels and its caption - without the element that positions it.
 export function FigureContent({ spec, onPlace, activeLabel }: FigureContentProps) {
+  const t = useT();
   const uid = useId().replace(/[^A-Za-z0-9]/g, "");
   const assets = useNoteAssets();
   const drawing = useMemo(() => (spec.svg ? parseDrawing(spec.svg, `f${uid}-`) : null), [spec.svg, uid]);
@@ -342,13 +344,13 @@ export function FigureContent({ spec, onPlace, activeLabel }: FigureContentProps
     onPlace(Math.min(1, Math.max(0, (e.clientX - a.left) / a.width)), Math.min(1, Math.max(0, (e.clientY - a.top) / a.height)));
   }
 
-  const label = spec.alt || spec.caption || "Figure";
+  const label = spec.alt || spec.caption || t.editor.figure.fallbackLabel;
   let art: ReactNode;
   if (spec.image) {
     if (!image || imageFailed) {
       art = (
         <div className="study-figure-missing" style={{ aspectRatio: "4 / 3" }}>
-          {image ? "The picture could not be loaded" : "The picture is not available"}
+          {image ? t.editor.figure.pictureLoadFailed : t.editor.figure.pictureUnavailable}
         </div>
       );
     } else {
@@ -370,7 +372,7 @@ export function FigureContent({ spec, onPlace, activeLabel }: FigureContentProps
   } else {
     art = (
       <div className="study-figure-missing" style={{ aspectRatio: "4 / 3" }}>
-        This drawing could not be shown
+        {t.editor.figure.drawingFailed}
       </div>
     );
   }
@@ -464,7 +466,7 @@ export function FigureView({ spec }: { spec: FigureSpec }) {
       data-align={spec.align}
       data-labeled={spec.labels.length > 0 ? "" : undefined}
       data-no-test={spec.noTest ? "" : undefined}
-      title={spec.noTest ? NO_TEST_TITLE : undefined}
+      title={spec.noTest ? noTestTitle() : undefined}
       style={{ "--fig-w": `${spec.width}%` } as CSSProperties}
     >
       <FigureContent spec={spec} />

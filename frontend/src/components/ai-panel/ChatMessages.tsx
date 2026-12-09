@@ -2,6 +2,7 @@ import { AlertCircle, Check, Copy, RefreshCw } from "lucide-react";
 import { useState } from "react";
 import { MarkdownRenderer } from "@/components/notes/MarkdownRenderer";
 import type { AiChatMessage } from "@/hooks/useAiPanel";
+import { useT } from "@/i18n";
 import { cn } from "@/lib/utils";
 
 const actionButton =
@@ -9,6 +10,7 @@ const actionButton =
 const iconButton = "flex size-7 items-center justify-center rounded-sm text-fg-faint transition-colors hover:bg-tint hover:text-fg";
 
 function MessageActions({ message, onRegenerate }: { message: AiChatMessage; onRegenerate?: (id: string) => void }) {
+  const t = useT();
   const [copied, setCopied] = useState(false);
 
   async function handleCopy() {
@@ -23,11 +25,11 @@ function MessageActions({ message, onRegenerate }: { message: AiChatMessage; onR
 
   return (
     <div className="-ml-1.5 flex items-center gap-0.5">
-      <button type="button" onClick={handleCopy} className={iconButton} aria-label={copied ? "Copied" : "Copy"} title={copied ? "Copied" : "Copy"}>
+      <button type="button" onClick={handleCopy} className={iconButton} aria-label={copied ? t.common.copied : t.common.copy} title={copied ? t.common.copied : t.common.copy}>
         {copied ? <Check className="size-3.5 text-ok" /> : <Copy className="size-3.5" />}
       </button>
       {onRegenerate && (
-        <button type="button" onClick={() => onRegenerate(message.id)} className={iconButton} aria-label="Regenerate" title="Regenerate">
+        <button type="button" onClick={() => onRegenerate(message.id)} className={iconButton} aria-label={t.assistant.messages.regenerate} title={t.assistant.messages.regenerate}>
           <RefreshCw className="size-3.5" />
         </button>
       )}
@@ -37,8 +39,9 @@ function MessageActions({ message, onRegenerate }: { message: AiChatMessage; onR
 
 // Answers come from the note by default; only one that goes beyond it says so, quietly.
 function BeyondNote({ message, sourceTitle }: { message: AiChatMessage; sourceTitle?: string }) {
+  const t = useT();
   if (message.groundedInNote !== false || !sourceTitle) return null;
-  return <p className="text-meta italic text-fg-faint">Goes a little beyond your note.</p>;
+  return <p className="text-meta italic text-fg-faint">{t.assistant.messages.beyondNote}</p>;
 }
 
 // Three soft dots while an answer is being written.
@@ -53,11 +56,12 @@ function Typing({ label }: { label: string }) {
 }
 
 function UserMessage({ message }: { message: AiChatMessage }) {
+  const t = useT();
   // Quick actions (Summary / Explain) read as a short instruction rather than a typed question.
   if (message.label === "Explain") {
     return (
       <div className="ml-auto max-w-[88%] space-y-1.5 text-right">
-        <p className="text-meta text-fg-faint">Explain this passage</p>
+        <p className="text-meta text-fg-faint">{t.assistant.messages.explainPassage}</p>
         <blockquote className="border-r-2 border-rule-strong pr-3 text-left font-serif text-[0.9375rem] leading-relaxed text-fg-muted">
           {message.content.replace(/^"|"$/g, "")}
         </blockquote>
@@ -80,8 +84,9 @@ function AssistantMessage({
   sourceTitle?: string;
   onRegenerate?: (id: string) => void;
 }) {
+  const t = useT();
   if (message.isRegenerating) {
-    return <Typing label="Writing a new answer" />;
+    return <Typing label={t.assistant.messages.writingNew} />;
   }
 
   if (message.isError) {
@@ -94,7 +99,7 @@ function AssistantMessage({
         {onRegenerate && (
           <button type="button" onClick={() => onRegenerate(message.id)} className={cn(actionButton, "-ml-1.5 text-fg-muted")}>
             <RefreshCw className="size-3.5" />
-            Try again
+            {t.common.retry}
           </button>
         )}
       </div>
@@ -103,8 +108,8 @@ function AssistantMessage({
 
   return (
     <div className="group/answer space-y-2">
-      {message.label && <p className="text-meta font-medium text-fg-faint">{message.label}</p>}
-      <MarkdownRenderer content={message.content} variant="compact" emptyLabel="(No answer)" />
+      {message.label && <p className="text-meta font-medium text-fg-faint">{t.assistant.messages.labels[message.label] ?? message.label}</p>}
+      <MarkdownRenderer content={message.content} variant="compact" emptyLabel={t.assistant.messages.noAnswer} />
       <BeyondNote message={message} sourceTitle={sourceTitle} />
       <MessageActions message={message} onRegenerate={onRegenerate} />
     </div>
@@ -122,6 +127,7 @@ export function ChatMessages({
   sourceTitle?: string;
   onRegenerate?: (id: string) => void;
 }) {
+  const t = useT();
   return (
     <div className="space-y-8">
       {messages.map((m) =>
@@ -131,7 +137,7 @@ export function ChatMessages({
           <AssistantMessage key={m.id} message={m} sourceTitle={sourceTitle} onRegenerate={onRegenerate} />
         )
       )}
-      {isPending && <Typing label="Writing an answer" />}
+      {isPending && <Typing label={t.assistant.messages.writing} />}
     </div>
   );
 }

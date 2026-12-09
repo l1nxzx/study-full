@@ -15,12 +15,17 @@ import { useAuth } from "@/hooks/useAuth";
 import { useMyClasses } from "@/hooks/useClassGroups";
 import { useBlockPerson, useNoteSharing, usePublishVersion, useUpdateSharing } from "@/hooks/useSharing";
 import { useToast } from "@/hooks/useToast";
+import { dateLocale, tr, useT } from "@/i18n";
 import { cn } from "@/lib/utils";
 import type { LinkAccess, LinkVersion, NoteSharing, ShareRole } from "@/types";
 
 const EMAIL = /^[^\s@,;]+@[^\s@,;]+\.[^\s@,;]+$/;
 
-const ROLE_LABELS: Record<ShareRole, string> = { viewer: "Viewer", editor: "Editor" };
+// Getters, so they are read in the current language each time.
+const ROLE_LABELS: Record<ShareRole, string> = {
+  get viewer() { return tr().notes.share.roles.viewer; },
+  get editor() { return tr().notes.share.roles.editor; },
+};
 
 // A quiet select that reads as text until it is opened.
 const inlineSelect = "h-8 w-auto gap-1 border-transparent bg-transparent px-2 text-[0.8125rem] hover:bg-tint sm:h-8";
@@ -48,6 +53,7 @@ async function copyText(text: string) {
 export function ShareDialog({ open, onOpenChange, noteId, noteTitle }: { open: boolean; onOpenChange: (open: boolean) => void; noteId: string; noteTitle: string }) {
   const { user } = useAuth();
   const { toast } = useToast();
+  const t = useT().notes.share;
   const { data: sharing, isLoading, error: loadError } = useNoteSharing(noteId, open);
   const update = useUpdateSharing(noteId);
   const publish = usePublishVersion(noteId);
@@ -97,16 +103,16 @@ export function ShareDialog({ open, onOpenChange, noteId, noteTitle }: { open: b
     if (emails.length === 0) return;
     const invalid = emails.filter((email) => !EMAIL.test(email));
     if (invalid.length) {
-      setInputError(`${invalid.join(", ")} ${invalid.length === 1 ? "isn't" : "aren't"} a valid email address.`);
+      setInputError(t.invalidEmails(invalid.join(", "), invalid.length));
       return;
     }
     if (emails.includes(ownEmail)) {
-      setInputError("That's you. You already own this note.");
+      setInputError(t.thatsYou);
       return;
     }
     const blocked = emails.filter((email) => current.blocked.includes(email));
     if (blocked.length) {
-      setInputError(`${blocked.join(", ")} ${blocked.length === 1 ? "is" : "are"} blocked from this note. Unblock under More settings first.`);
+      setInputError(t.blockedEmails(blocked.join(", "), blocked.length));
       setMoreOpen(true);
       return;
     }
@@ -114,7 +120,7 @@ export function ShareDialog({ open, onOpenChange, noteId, noteTitle }: { open: b
     const people = [...current.people.filter((p) => !emails.includes(p.email)), ...emails.map((email) => ({ email, role: newRole }))];
     void save({ people }).then(
       () => setDraft(""),
-      (err) => setInputError(getErrorMessage(err, "Could not share the note"))
+      (err) => setInputError(getErrorMessage(err, t.failed.share))
     );
   }
 
@@ -125,7 +131,7 @@ export function ShareDialog({ open, onOpenChange, noteId, noteTitle }: { open: b
     }
     const people =
       value === "remove" ? current.people.filter((p) => p.email !== email) : current.people.map((p) => (p.email === email ? { ...p, role: value as ShareRole } : p));
-    void save({ people }).catch(failed("Couldn't change access"));
+    void save({ people }).catch(failed(t.failed.changeAccess));
   }
 
   // Classes you're in that the note isn't shared with yet.
@@ -134,12 +140,12 @@ export function ShareDialog({ open, onOpenChange, noteId, noteTitle }: { open: b
   const unsharedClasses = activeClasses.filter((c) => !current.classes.some((x) => x.classId === c.id));
   function addClass(classId: string) {
     const name = activeClasses.find((c) => c.id === classId)?.name ?? "";
-    void save({ classes: [...current.classes, { classId, role: "viewer", name }] }).catch(failed("Couldn't share with the class"));
+    void save({ classes: [...current.classes, { classId, role: "viewer", name }] }).catch(failed(t.failed.shareClass));
   }
   function changeClassRole(classId: string, value: string) {
     const classes =
       value === "remove" ? current.classes.filter((c) => c.classId !== classId) : current.classes.map((c) => (c.classId === classId ? { ...c, role: value as ShareRole } : c));
-    void save({ classes }).catch(failed("Couldn't change the class's access"));
+    void save({ classes }).catch(failed(t.failed.changeClassAccess));
   }
 
   function blockConfirmed() {
@@ -148,20 +154,20 @@ export function ShareDialog({ open, onOpenChange, noteId, noteTitle }: { open: b
     block.mutate(email, {
       onSuccess: () => {
         setConfirmBlock(null);
-        toast({ title: `${email} is blocked`, description: "They can no longer open this note." });
+        toast({ title: t.blocked(email), description: t.blockedDescription });
       },
-      onError: failed("Couldn't block them"),
+      onError: failed(t.failed.block),
     });
   }
 
   function unblock(email: string) {
-    void save({ blocked: current.blocked.filter((e) => e !== email) }).catch(failed("Couldn't unblock them"));
+    void save({ blocked: current.blocked.filter((e) => e !== email) }).catch(failed(t.failed.unblock));
   }
 
   function publishCurrent() {
     publish.mutate(undefined, {
-      onSuccess: (data) => toast({ title: data.published ? `Version ${data.published.version} is now at the link` : "The link shows your note as it is now" }),
-      onError: failed("Couldn't update the shared version"),
+      onSuccess: (data) => toast({ title: data.published ? t.publishedAtLink(data.published.version) : t.linkShowsNow }),
+      onError: failed(t.failed.publish),
     });
   }
 
@@ -172,7 +178,7 @@ export function ShareDialog({ open, onOpenChange, noteId, noteTitle }: { open: b
       try {
         token = (await save({})).token;
       } catch (err) {
-        failed("Couldn't create the link")(err);
+        failed(t.failed.createLink)(err);
         return;
       }
     }
@@ -182,7 +188,7 @@ export function ShareDialog({ open, onOpenChange, noteId, noteTitle }: { open: b
       setCopied(true);
       window.setTimeout(() => setCopied(false), 2000);
     } else {
-      toast({ title: "Copy this link", description: url });
+      toast({ title: t.copyThisLink, description: url });
     }
   }
 
@@ -191,9 +197,9 @@ export function ShareDialog({ open, onOpenChange, noteId, noteTitle }: { open: b
   const unpublished = publishedMode && current.published?.hasChanges;
   // What "More settings" holds, readable while it is closed.
   const summary = [
-    publishedMode ? (current.published ? `Version ${current.published.version}` : "Published version") : "Latest version",
-    current.allowCopy ? null : "No copying",
-    current.blocked.length ? `${current.blocked.length} blocked` : null,
+    publishedMode ? (current.published ? t.summaryVersion(current.published.version) : t.summaryPublished) : t.summaryLatest,
+    current.allowCopy ? null : t.summaryNoCopying,
+    current.blocked.length ? t.summaryBlocked(current.blocked.length) : null,
   ]
     .filter(Boolean)
     .join(" · ");
@@ -202,8 +208,8 @@ export function ShareDialog({ open, onOpenChange, noteId, noteTitle }: { open: b
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="gap-4 sm:max-w-lg">
         <DialogHeader>
-          <DialogTitle className="truncate">Share "{noteTitle}"</DialogTitle>
-          <DialogDescription className="text-[0.8125rem]">Nobody gets an email: send people the link.</DialogDescription>
+          <DialogTitle className="truncate">{t.title(noteTitle)}</DialogTitle>
+          <DialogDescription className="text-[0.8125rem]">{t.description}</DialogDescription>
         </DialogHeader>
 
         <form onSubmit={addPeople} className="space-y-2">
@@ -217,25 +223,25 @@ export function ShareDialog({ open, onOpenChange, noteId, noteTitle }: { open: b
               type="text"
               inputMode="email"
               autoComplete="off"
-              placeholder="Add people by email"
-              aria-label="Add people by email"
+              placeholder={t.addPeople}
+              aria-label={t.addPeople}
               className="min-w-0 flex-1"
             />
             <Select value={newRole} onValueChange={(v) => setNewRole(v as ShareRole)}>
-              <SelectTrigger className="w-28" aria-label="Role for the people you add">
+              <SelectTrigger className="w-28" aria-label={t.newRoleLabel}>
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="viewer">Viewer</SelectItem>
-                <SelectItem value="editor">Editor</SelectItem>
+                <SelectItem value="viewer">{t.roles.viewer}</SelectItem>
+                <SelectItem value="editor">{t.roles.editor}</SelectItem>
               </SelectContent>
             </Select>
           </div>
           {draft.trim() && (
             <div className="flex items-center justify-between gap-3">
-              <p className="text-meta text-fg-faint">Separate several addresses with commas.</p>
+              <p className="text-meta text-fg-faint">{t.separateHint}</p>
               <Button type="submit" size="sm" disabled={update.isPending}>
-                Share
+                {t.share}
               </Button>
             </div>
           )}
@@ -243,7 +249,7 @@ export function ShareDialog({ open, onOpenChange, noteId, noteTitle }: { open: b
         </form>
 
         <section>
-          <h3 className="mb-1 text-[0.8125rem] font-medium text-fg">People with access</h3>
+          <h3 className="mb-1 text-[0.8125rem] font-medium text-fg">{t.peopleWithAccess}</h3>
           {isLoading ? (
             <div className="space-y-2 py-1">
               <Skeleton className="h-7 w-2/3" />
@@ -254,24 +260,24 @@ export function ShareDialog({ open, onOpenChange, noteId, noteTitle }: { open: b
               <li className="flex items-center gap-3 py-1.5">
                 <Initial text={user?.name || ownEmail} />
                 <p className="min-w-0 flex-1 truncate text-sm text-fg">
-                  {ownEmail} <span className="text-fg-faint">(you)</span>
+                  {ownEmail} <span className="text-fg-faint">{t.you}</span>
                 </p>
-                <span className="px-2 text-[0.8125rem] text-fg-faint">Owner</span>
+                <span className="px-2 text-[0.8125rem] text-fg-faint">{t.owner}</span>
               </li>
               {current.people.map((person) => (
                 <li key={person.email} className="flex items-center gap-3 py-1">
                   <Initial text={person.email} />
                   <p className="min-w-0 flex-1 truncate text-sm text-fg">{person.email}</p>
                   <Select value={person.role} onValueChange={(v) => changeRole(person.email, v)}>
-                    <SelectTrigger className={inlineSelect} aria-label={`Access for ${person.email}`}>
+                    <SelectTrigger className={inlineSelect} aria-label={t.accessFor(person.email)}>
                       <SelectValue>{ROLE_LABELS[person.role]}</SelectValue>
                     </SelectTrigger>
                     <SelectContent align="end" className="w-44">
-                      <SelectItem value="viewer">Viewer</SelectItem>
-                      <SelectItem value="editor">Editor</SelectItem>
-                      <SelectItem value="remove">Remove access</SelectItem>
+                      <SelectItem value="viewer">{t.roles.viewer}</SelectItem>
+                      <SelectItem value="editor">{t.roles.editor}</SelectItem>
+                      <SelectItem value="remove">{t.removeAccess}</SelectItem>
                       <SelectItem value="block" className="text-bad">
-                        Block
+                        {t.block}
                       </SelectItem>
                     </SelectContent>
                   </Select>
@@ -283,16 +289,16 @@ export function ShareDialog({ open, onOpenChange, noteId, noteTitle }: { open: b
                     <Users className="size-3.5" />
                   </span>
                   <p className="min-w-0 flex-1 truncate text-sm text-fg">
-                    {c.name} <span className="text-fg-faint">(class)</span>
+                    {c.name} <span className="text-fg-faint">{t.classSuffix}</span>
                   </p>
                   <Select value={c.role} onValueChange={(v) => changeClassRole(c.classId, v)}>
-                    <SelectTrigger className={inlineSelect} aria-label={`Access for the class ${c.name}`}>
+                    <SelectTrigger className={inlineSelect} aria-label={t.accessForClass(c.name)}>
                       <SelectValue>{ROLE_LABELS[c.role]}</SelectValue>
                     </SelectTrigger>
                     <SelectContent align="end" className="w-44">
-                      <SelectItem value="viewer">Viewer</SelectItem>
-                      <SelectItem value="editor">Editor</SelectItem>
-                      <SelectItem value="remove">Stop sharing</SelectItem>
+                      <SelectItem value="viewer">{t.roles.viewer}</SelectItem>
+                      <SelectItem value="editor">{t.roles.editor}</SelectItem>
+                      <SelectItem value="remove">{t.stopSharing}</SelectItem>
                     </SelectContent>
                   </Select>
                 </li>
@@ -301,9 +307,9 @@ export function ShareDialog({ open, onOpenChange, noteId, noteTitle }: { open: b
           )}
           {unsharedClasses.length > 0 && !isLoading && (
             <Select value="" onValueChange={addClass}>
-              <SelectTrigger className={cn(inlineSelect, "-ml-2 mt-1 text-accent [&>svg]:hidden")} aria-label="Share with a class">
+              <SelectTrigger className={cn(inlineSelect, "-ml-2 mt-1 text-accent [&>svg]:hidden")} aria-label={t.shareWithClass}>
                 <span className="flex items-center gap-1.5">
-                  <Users className="size-3.5" /> Share with a class
+                  <Users className="size-3.5" /> {t.shareWithClass}
                 </span>
               </SelectTrigger>
               <SelectContent align="start" className="w-60">
@@ -325,17 +331,17 @@ export function ShareDialog({ open, onOpenChange, noteId, noteTitle }: { open: b
             {anyone ? <Globe className="size-3.5" /> : <Lock className="size-3.5" />}
           </span>
           <div className="min-w-0 flex-1">
-            <Select value={current.linkAccess} onValueChange={(v) => void save({ linkAccess: v as LinkAccess }).catch(failed("Couldn't change who can open the link"))} disabled={isLoading}>
-              <SelectTrigger className={cn(inlineSelect, "-ml-2 font-medium")} aria-label="Who can open the link">
+            <Select value={current.linkAccess} onValueChange={(v) => void save({ linkAccess: v as LinkAccess }).catch(failed(t.failed.linkAccess))} disabled={isLoading}>
+              <SelectTrigger className={cn(inlineSelect, "-ml-2 font-medium")} aria-label={t.whoCanOpen}>
                 <SelectValue />
               </SelectTrigger>
               <SelectContent className="w-64" align="start">
-                <SelectItem value="restricted">Restricted</SelectItem>
-                <SelectItem value="anyone">Anyone with the link</SelectItem>
+                <SelectItem value="restricted">{t.restricted}</SelectItem>
+                <SelectItem value="anyone">{t.anyone}</SelectItem>
               </SelectContent>
             </Select>
             <p className="text-meta text-fg-muted">
-              {anyone ? "Anyone with the link can view, no account needed." : "Only the people above, signed in."}
+              {anyone ? t.anyoneHint : t.restrictedHint}
             </p>
           </div>
         </section>
@@ -348,10 +354,10 @@ export function ShareDialog({ open, onOpenChange, noteId, noteTitle }: { open: b
             className="flex w-full items-center gap-2 rounded-md px-1 py-1.5 text-left text-[0.8125rem] transition-colors hover:bg-tint/60"
           >
             <ChevronDown className={cn("size-4 shrink-0 text-fg-faint transition-transform", !moreOpen && "-rotate-90")} />
-            <span className="font-medium text-fg">More settings</span>
+            <span className="font-medium text-fg">{t.moreSettings}</span>
             {!moreOpen && (
               <span className={cn("ml-auto truncate text-meta", unpublished ? "text-warn" : "text-fg-faint")}>
-                {unpublished ? "Changes not published" : summary}
+                {unpublished ? t.notPublished : summary}
               </span>
             )}
           </button>
@@ -360,35 +366,35 @@ export function ShareDialog({ open, onOpenChange, noteId, noteTitle }: { open: b
             <div className="mt-2 space-y-4 px-1 pl-7">
               <div>
                 <div className="flex items-center justify-between gap-3">
-                  <span className="text-[0.8125rem] text-fg">Link shows</span>
-                  <Select value={current.linkVersion} onValueChange={(v) => void save({ linkVersion: v as LinkVersion }).catch(failed("Couldn't change what the link shows"))} disabled={isLoading}>
-                    <SelectTrigger className={cn(inlineSelect, "-mr-2")} aria-label="Which version the link shows">
+                  <span className="text-[0.8125rem] text-fg">{t.linkShows}</span>
+                  <Select value={current.linkVersion} onValueChange={(v) => void save({ linkVersion: v as LinkVersion }).catch(failed(t.failed.linkVersion))} disabled={isLoading}>
+                    <SelectTrigger className={cn(inlineSelect, "-mr-2")} aria-label={t.whichVersion}>
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent className="w-56" align="end">
-                      <SelectItem value="live">Latest version</SelectItem>
-                      <SelectItem value="published">A published version</SelectItem>
+                      <SelectItem value="live">{t.latestVersion}</SelectItem>
+                      <SelectItem value="published">{t.aPublishedVersion}</SelectItem>
                     </SelectContent>
                   </Select>
                 </div>
                 <p className="text-meta text-fg-muted">
                   {!publishedMode
-                    ? "Every change appears at the link straight away."
+                    ? t.liveHint
                     : !current.published
-                      ? "Publishing version 1..."
-                      : `Viewers see version ${current.published.version}, published ${formatDistanceToNow(parseISO(current.published.publishedAt), { addSuffix: true })}. Editors work on the latest.`}
+                      ? t.publishingFirst
+                      : t.publishedHint(current.published.version, formatDistanceToNow(parseISO(current.published.publishedAt), { addSuffix: true, locale: dateLocale() }))}
                 </p>
                 {publishedMode && current.published && (
                   current.published.hasChanges ? (
                     <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1">
                       <Button size="sm" variant="outline" onClick={publishCurrent} disabled={publish.isPending}>
-                        {publish.isPending ? "Updating..." : "Update to current version"}
+                        {publish.isPending ? t.updating : t.updateToCurrent}
                       </Button>
-                      <span className="text-meta text-warn">Changed since version {current.published.version}</span>
+                      <span className="text-meta text-warn">{t.changedSince(current.published.version)}</span>
                     </div>
                   ) : (
                     <p className="mt-0.5 flex items-center gap-1 text-meta text-fg-faint">
-                      <Check className="size-3.5" /> Same as your note now
+                      <Check className="size-3.5" /> {t.sameAsNow}
                     </p>
                   )
                 )}
@@ -399,27 +405,27 @@ export function ShareDialog({ open, onOpenChange, noteId, noteTitle }: { open: b
                   className="mt-0.5"
                   checked={current.allowCopy}
                   disabled={isLoading}
-                  onCheckedChange={(checked) => void save({ allowCopy: checked === true }).catch(failed("Couldn't change copying"))}
+                  onCheckedChange={(checked) => void save({ allowCopy: checked === true }).catch(failed(t.failed.copying))}
                 />
                 <span className="min-w-0">
-                  <span className="block text-[0.8125rem] text-fg">Viewers can copy the text</span>
-                  <span className="block text-meta text-fg-muted">When off: no selecting, copying or printing. Can't stop a screenshot.</span>
+                  <span className="block text-[0.8125rem] text-fg">{t.allowCopy}</span>
+                  <span className="block text-meta text-fg-muted">{t.allowCopyHint}</span>
                 </span>
               </label>
 
               <div>
-                <p className="text-[0.8125rem] text-fg">Blocked</p>
+                <p className="text-[0.8125rem] text-fg">{t.blockedHeading}</p>
                 {current.blocked.length === 0 ? (
-                  <p className="text-meta text-fg-muted">Nobody. Block someone from their access menu above, or from the version history.</p>
+                  <p className="text-meta text-fg-muted">{t.nobodyBlocked}</p>
                 ) : (
                   <>
-                    <p className="text-meta text-fg-muted">They can't open the note, even with the link, and can't be added.</p>
+                    <p className="text-meta text-fg-muted">{t.blockedHint}</p>
                     <ul className="mt-1 divide-y divide-rule">
                       {current.blocked.map((email) => (
                         <li key={email} className="flex items-center justify-between gap-3 py-1">
                           <span className="min-w-0 truncate text-[0.8125rem] text-fg-muted">{email}</span>
                           <Button variant="ghost" size="sm" onClick={() => unblock(email)} disabled={update.isPending}>
-                            Unblock
+                            {t.unblock}
                           </Button>
                         </li>
                       ))}
@@ -431,22 +437,22 @@ export function ShareDialog({ open, onOpenChange, noteId, noteTitle }: { open: b
           )}
         </section>
 
-        <InlineError>{loadError ? getErrorMessage(loadError, "Could not load who this note is shared with") : null}</InlineError>
+        <InlineError>{loadError ? getErrorMessage(loadError, t.failed.load) : null}</InlineError>
 
         <DialogFooter className="sm:justify-between">
           <Button variant="outline" onClick={() => void copyLink()} disabled={isLoading || Boolean(loadError)}>
-            {copied ? <Check /> : <Link2 />} {copied ? "Link copied" : "Copy link"}
+            {copied ? <Check /> : <Link2 />} {copied ? t.linkCopied : t.copyLink}
           </Button>
-          <Button onClick={() => onOpenChange(false)}>Done</Button>
+          <Button onClick={() => onOpenChange(false)}>{t.done}</Button>
         </DialogFooter>
       </DialogContent>
 
       <ConfirmDialog
         open={confirmBlock !== null}
         onOpenChange={(o) => !o && setConfirmBlock(null)}
-        title={`Block ${confirmBlock ?? ""}?`}
-        description="They lose access to this note at once, also through the link, and can't be added again until you unblock them. Changes they made stay; you can undo them in the version history."
-        confirmLabel="Block"
+        title={t.blockQuestion(confirmBlock ?? "")}
+        description={t.blockDescription}
+        confirmLabel={t.block}
         destructive
         isLoading={block.isPending}
         onConfirm={blockConfirmed}

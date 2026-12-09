@@ -25,6 +25,7 @@ import {
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { CALLOUT_VARIANT_CONFIG, CALLOUT_VARIANTS } from "@/lib/calloutVariants";
 import { HIGHLIGHT_COLOR_CLASSES, HIGHLIGHT_COLORS } from "@/lib/highlightColors";
+import { useT } from "@/i18n";
 import { cn } from "@/lib/utils";
 
 interface EditorToolbarProps {
@@ -93,33 +94,35 @@ function NotInTestsIcon() {
 }
 
 export function EditorToolbar({ editor, onInsertImage, onInsertDrawing, imageBusy }: EditorToolbarProps) {
+  const t = useT();
+  const tt = t.editor.toolbar;
   return (
     <div
       role="toolbar"
-      aria-label="Formatting"
+      aria-label={tt.formatting}
       className="flex items-center gap-0.5 overflow-x-auto px-4 pb-2 pt-1 sm:px-7 lg:px-11 [scrollbar-width:none]"
     >
-      <ToolbarButton title="Bold" active={editor.isActive("bold")} onClick={() => editor.chain().focus().toggleBold().run()}>
+      <ToolbarButton title={tt.bold} active={editor.isActive("bold")} onClick={() => editor.chain().focus().toggleBold().run()}>
         <Bold className="size-4" />
       </ToolbarButton>
-      <ToolbarButton title="Italic" active={editor.isActive("italic")} onClick={() => editor.chain().focus().toggleItalic().run()}>
+      <ToolbarButton title={tt.italic} active={editor.isActive("italic")} onClick={() => editor.chain().focus().toggleItalic().run()}>
         <Italic className="size-4" />
       </ToolbarButton>
-      <ToolbarButton title="Inline code" active={editor.isActive("code")} onClick={() => editor.chain().focus().toggleCode().run()}>
+      <ToolbarButton title={tt.inlineCode} active={editor.isActive("code")} onClick={() => editor.chain().focus().toggleCode().run()}>
         <Code className="size-4" />
       </ToolbarButton>
 
       <Divider />
 
       <ToolbarButton
-        title="Heading 2"
+        title={tt.heading2}
         active={editor.isActive("heading", { level: 2 })}
         onClick={() => editor.chain().focus().toggleHeading({ level: 2 }).run()}
       >
         <Heading2 className="size-4" />
       </ToolbarButton>
       <ToolbarButton
-        title="Heading 3"
+        title={tt.heading3}
         active={editor.isActive("heading", { level: 3 })}
         onClick={() => editor.chain().focus().toggleHeading({ level: 3 }).run()}
       >
@@ -129,34 +132,34 @@ export function EditorToolbar({ editor, onInsertImage, onInsertDrawing, imageBus
       <Divider />
 
       <ToolbarButton
-        title="Bullet list"
+        title={tt.bulletList}
         active={editor.isActive("bulletList")}
         onClick={() => editor.chain().focus().toggleBulletList().run()}
       >
         <List className="size-4" />
       </ToolbarButton>
       <ToolbarButton
-        title="Numbered list"
+        title={tt.numberedList}
         active={editor.isActive("orderedList")}
         onClick={() => editor.chain().focus().toggleOrderedList().run()}
       >
         <ListOrdered className="size-4" />
       </ToolbarButton>
       <ToolbarButton
-        title="Quote"
+        title={tt.quote}
         active={editor.isActive("blockquote")}
         onClick={() => editor.chain().focus().toggleBlockquote().run()}
       >
         <Quote className="size-4" />
       </ToolbarButton>
       <ToolbarButton
-        title="Code block"
+        title={tt.codeBlock}
         active={editor.isActive("codeBlock")}
         onClick={() => editor.chain().focus().toggleCodeBlock().run()}
       >
         <Code2 className="size-4" />
       </ToolbarButton>
-      <ToolbarButton title="Horizontal rule" onClick={() => editor.chain().focus().setHorizontalRule().run()}>
+      <ToolbarButton title={tt.horizontalRule} onClick={() => editor.chain().focus().setHorizontalRule().run()}>
         <Minus className="size-4" />
       </ToolbarButton>
 
@@ -166,9 +169,9 @@ export function EditorToolbar({ editor, onInsertImage, onInsertDrawing, imageBus
         <DropdownMenuTrigger asChild>
           <button
             type="button"
-            title="Callout"
+            title={tt.callout}
             onMouseDown={(e) => e.preventDefault()}
-            aria-label="Callout"
+            aria-label={tt.callout}
             className={toolbarButtonClasses(editor.isActive("callout"))}
           >
             <Megaphone className="size-4" />
@@ -191,9 +194,9 @@ export function EditorToolbar({ editor, onInsertImage, onInsertDrawing, imageBus
         <DropdownMenuTrigger asChild>
           <button
             type="button"
-            title="Highlight"
+            title={tt.highlight}
             onMouseDown={(e) => e.preventDefault()}
-            aria-label="Highlight"
+            aria-label={tt.highlight}
             className={toolbarButtonClasses(editor.isActive("highlight"))}
           >
             <Highlighter className="size-4" />
@@ -203,8 +206,8 @@ export function EditorToolbar({ editor, onInsertImage, onInsertDrawing, imageBus
           {HIGHLIGHT_COLORS.map((color) => (
             <DropdownMenuItem
               key={color}
-              title={color}
-              aria-label={`Highlight ${color}`}
+              title={tt.highlightColors[color]}
+              aria-label={tt.highlightWith[color]}
               onMouseDown={(e) => e.preventDefault()}
               onSelect={() => editor.chain().focus().setHighlight(color).run()}
               className={cn(
@@ -215,8 +218,8 @@ export function EditorToolbar({ editor, onInsertImage, onInsertDrawing, imageBus
             />
           ))}
           <DropdownMenuItem
-            title="Remove highlight"
-            aria-label="Remove highlight"
+            title={tt.removeHighlight}
+            aria-label={tt.removeHighlight}
             onMouseDown={(e) => e.preventDefault()}
             onSelect={() => editor.chain().focus().unsetHighlight().run()}
             className="size-7 min-h-0 justify-center rounded-sm border border-rule-strong p-0 sm:min-h-0"
@@ -227,7 +230,7 @@ export function EditorToolbar({ editor, onInsertImage, onInsertDrawing, imageBus
       </DropdownMenu>
 
       <ToolbarButton
-        title="Leave out of quizzes and tests (select text first)"
+        title={tt.noTest}
         active={editor.isActive("noTest")}
         onClick={() => editor.chain().focus().toggleNoTest().run()}
       >
@@ -236,14 +239,14 @@ export function EditorToolbar({ editor, onInsertImage, onInsertDrawing, imageBus
 
       <Divider />
 
-      <ToolbarButton title="Insert inline math" onClick={() => editor.chain().focus().insertMathInline().run()}>
+      <ToolbarButton title={tt.insertInlineMath} onClick={() => editor.chain().focus().insertMathInline().run()}>
         <Sigma className="size-4" />
       </ToolbarButton>
-      <ToolbarButton title="Insert equation block" onClick={() => editor.chain().focus().insertMathBlock().run()}>
+      <ToolbarButton title={tt.insertEquationBlock} onClick={() => editor.chain().focus().insertMathBlock().run()}>
         <SquareSigma className="size-4" />
       </ToolbarButton>
       <ToolbarButton
-        title="Insert table"
+        title={tt.insertTable}
         onClick={() => editor.chain().focus().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run()}
       >
         <TableIcon className="size-4" />
@@ -254,9 +257,9 @@ export function EditorToolbar({ editor, onInsertImage, onInsertDrawing, imageBus
           <DropdownMenuTrigger asChild>
             <button
               type="button"
-              title="Insert a picture or drawing"
+              title={tt.insertPictureOrDrawing}
               onMouseDown={(e) => e.preventDefault()}
-              aria-label="Insert a picture or drawing"
+              aria-label={tt.insertPictureOrDrawing}
               className={toolbarButtonClasses(editor.isActive("figure") || imageBusy)}
             >
               <ImagePlus className="size-4" />
@@ -265,12 +268,12 @@ export function EditorToolbar({ editor, onInsertImage, onInsertDrawing, imageBus
           <DropdownMenuContent>
             {onInsertImage && (
               <DropdownMenuItem onSelect={onInsertImage} disabled={imageBusy}>
-                <ImagePlus /> {imageBusy ? "Uploading..." : "Upload a picture"}
+                <ImagePlus /> {imageBusy ? tt.uploading : tt.uploadPicture}
               </DropdownMenuItem>
             )}
             {onInsertDrawing && (
               <DropdownMenuItem onSelect={onInsertDrawing}>
-                <PenTool /> Drawing from SVG code
+                <PenTool /> {tt.drawingFromSvg}
               </DropdownMenuItem>
             )}
           </DropdownMenuContent>
@@ -279,10 +282,10 @@ export function EditorToolbar({ editor, onInsertImage, onInsertDrawing, imageBus
 
       <Divider />
 
-      <ToolbarButton title="Undo" onClick={() => editor.chain().focus().undo().run()}>
+      <ToolbarButton title={tt.undo} onClick={() => editor.chain().focus().undo().run()}>
         <Undo2 className="size-4" />
       </ToolbarButton>
-      <ToolbarButton title="Redo" onClick={() => editor.chain().focus().redo().run()}>
+      <ToolbarButton title={tt.redo} onClick={() => editor.chain().focus().redo().run()}>
         <Redo2 className="size-4" />
       </ToolbarButton>
     </div>

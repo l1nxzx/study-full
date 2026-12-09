@@ -14,6 +14,7 @@ import { Field } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useSubjects } from "@/hooks/useSubjects";
 import { useToast } from "@/hooks/useToast";
+import { useT } from "@/i18n";
 
 const NONE = "none";
 
@@ -47,6 +48,7 @@ function TemplateDialog({
   error: unknown;
   title: string;
 }) {
+  const t = useT();
   const { data: subjects } = useSubjects();
   const [name, setName] = useState(initial.name);
   const [subjectId, setSubjectId] = useState(initial.subjectId ?? NONE);
@@ -69,19 +71,19 @@ function TemplateDialog({
       <DialogContent>
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
-          <DialogDescription>It keeps the settings and the notes for the AI as they are on this page.</DialogDescription>
+          <DialogDescription>{t.tests.templates.dialogDescription}</DialogDescription>
         </DialogHeader>
         <form onSubmit={submit} className="space-y-4">
-          <Field label="Name" htmlFor="template-name" hint="For example the subject and the teacher.">
-            <Input id="template-name" value={name} onChange={(e) => setName(e.target.value)} maxLength={80} autoFocus placeholder="Geography - Mr. Novák" />
+          <Field label={t.tests.templates.name} htmlFor="template-name" hint={t.tests.templates.nameHint}>
+            <Input id="template-name" value={name} onChange={(e) => setName(e.target.value)} maxLength={80} autoFocus placeholder={t.tests.templates.namePlaceholder} />
           </Field>
-          <Field label="For subject" hint="Picked automatically when you make a test from this subject's notes.">
+          <Field label={t.tests.templates.forSubject} hint={t.tests.templates.forSubjectHint}>
             <Select value={subjectId} onValueChange={setSubjectId}>
-              <SelectTrigger aria-label="For subject">
+              <SelectTrigger aria-label={t.tests.templates.forSubject}>
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value={NONE}>Any subject</SelectItem>
+                <SelectItem value={NONE}>{t.tests.templates.anySubject}</SelectItem>
                 {subjects?.map((s) => (
                   <SelectItem key={s.id} value={s.id}>
                     {s.name}
@@ -90,13 +92,13 @@ function TemplateDialog({
               </SelectContent>
             </Select>
           </Field>
-          <InlineError>{error ? getErrorMessage(error, "Couldn't save the template") : null}</InlineError>
+          <InlineError>{error ? getErrorMessage(error, t.tests.templates.saveError) : null}</InlineError>
           <DialogFooter>
             <Button type="button" variant="ghost" onClick={() => onOpenChange(false)}>
-              Cancel
+              {t.common.cancel}
             </Button>
             <Button type="submit" disabled={!name.trim() || saving}>
-              {saving ? "Saving..." : "Save template"}
+              {saving ? t.common.saving : t.tests.templates.save}
             </Button>
           </DialogFooter>
         </form>
@@ -123,6 +125,7 @@ export function TestTemplatePicker({
   /** Nothing changed by hand yet: a template may be picked automatically. */
   untouched: boolean;
 }) {
+  const t = useT();
   const queryClient = useQueryClient();
   const { toast } = useToast();
   const { data: templates } = useQuery({ queryKey: ["testTemplates"], queryFn: templatesApi.listTemplates });
@@ -168,9 +171,9 @@ export function TestTemplatePicker({
     mutationFn: () => templatesApi.updateTemplate(selected!.id, { settings }),
     onSuccess: (template) => {
       queryClient.invalidateQueries({ queryKey: ["testTemplates"] });
-      toast({ title: `"${template.name}" updated` });
+      toast({ title: t.tests.templates.updated(template.name) });
     },
-    onError: (err) => toast({ title: "Couldn't update the template", description: getErrorMessage(err), variant: "destructive" }),
+    onError: (err) => toast({ title: t.tests.templates.updateError, description: getErrorMessage(err), variant: "destructive" }),
   });
 
   const remove = useMutation({
@@ -188,23 +191,23 @@ export function TestTemplatePicker({
     <div>
       {templates && templates.length === 0 ? (
         <Button variant="outline" size="sm" onClick={() => setDialog("new")}>
-          Save these settings as a template
+          {t.tests.templates.saveSettings}
         </Button>
       ) : (
         <div className="flex items-center gap-2">
           <Select value={selectedId ?? NONE} onValueChange={(v) => pick(v === NONE ? null : (templates?.find((t) => t.id === v) ?? null))}>
-            <SelectTrigger className="min-w-0 flex-1 sm:max-w-80" aria-label="Template">
-              <SelectValue placeholder="No template" />
+            <SelectTrigger className="min-w-0 flex-1 sm:max-w-80" aria-label={t.tests.templates.template}>
+              <SelectValue placeholder={t.tests.templates.noTemplate} />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value={NONE}>No template</SelectItem>
-              {sorted.map((t) => {
-                const subject = subjects?.find((s) => s.id === t.subjectId);
+              <SelectItem value={NONE}>{t.tests.templates.noTemplate}</SelectItem>
+              {sorted.map((tpl) => {
+                const subject = subjects?.find((s) => s.id === tpl.subjectId);
                 return (
-                  <SelectItem key={t.id} value={t.id}>
+                  <SelectItem key={tpl.id} value={tpl.id}>
                     <span className="flex items-center gap-2">
                       {subject && <SubjectSwatch color={subject.color} />}
-                      {t.name}
+                      {tpl.name}
                     </span>
                   </SelectItem>
                 );
@@ -212,12 +215,12 @@ export function TestTemplatePicker({
             </SelectContent>
           </Select>
           <MoreMenu
-            label="Template actions"
+            label={t.tests.templates.actions}
             items={[
-              selected && changed && { label: `Update "${selected.name}" with these settings`, onSelect: () => update.mutate() },
-              { label: "Save as a new template", onSelect: () => setDialog("new") },
-              selected && { label: "Rename or change subject", onSelect: () => setDialog("edit") },
-              selected && { label: `Delete "${selected.name}"`, onSelect: () => setConfirmDelete(true), destructive: true },
+              selected && changed && { label: t.tests.templates.updateWith(selected.name), onSelect: () => update.mutate() },
+              { label: t.tests.templates.saveAsNew, onSelect: () => setDialog("new") },
+              selected && { label: t.tests.templates.renameOrSubject, onSelect: () => setDialog("edit") },
+              selected && { label: t.tests.templates.deleteName(selected.name), onSelect: () => setConfirmDelete(true), destructive: true },
             ]}
           />
         </div>
@@ -226,20 +229,20 @@ export function TestTemplatePicker({
         {selected ? (
           changed ? (
             <>
-              Changed from "{selected.name}".{" "}
+              {t.tests.templates.changedFrom(selected.name)}{" "}
               <button type="button" onClick={() => update.mutate()} disabled={update.isPending} className="text-accent underline-offset-4 hover:underline">
-                Update the template
+                {t.tests.templates.updateTemplate}
               </button>
             </>
           ) : autoPicked.current && selected.subjectId === subjectId ? (
-            `Picked for ${subjectName(subjectId) ?? "this subject"}. Change anything below for this test.`
+            t.tests.templates.pickedFor(subjectName(subjectId))
           ) : (
-            "Change anything below for this test."
+            t.tests.templates.changeBelow
           )
         ) : templates && templates.length > 0 ? (
-          "Your saved set-ups, for example one per teacher."
+          t.tests.templates.savedSetups
         ) : (
-          "Keep a set-up per teacher - their kind of questions and how they grade - and reuse it."
+          t.tests.templates.keepSetup
         )}
       </p>
 
@@ -250,14 +253,14 @@ export function TestTemplatePicker({
         onSave={(value) => save.mutate(value)}
         saving={save.isPending}
         error={save.error}
-        title={dialog === "edit" ? "Rename template" : "Save as a template"}
+        title={dialog === "edit" ? t.tests.templates.renameTitle : t.tests.templates.saveAsTitle}
       />
       <ConfirmDialog
         open={confirmDelete}
         onOpenChange={setConfirmDelete}
-        title={`Delete "${selected?.name ?? ""}"?`}
-        description="Tests made with it are not affected."
-        confirmLabel="Delete template"
+        title={t.tests.templates.deleteTitle(selected?.name ?? "")}
+        description={t.tests.templates.deleteDescription}
+        confirmLabel={t.tests.templates.deleteConfirm}
         onConfirm={() => remove.mutate()}
         isLoading={remove.isPending}
       />

@@ -1,10 +1,10 @@
 import { useQuery } from "@tanstack/react-query";
-import { format, parseISO } from "date-fns";
 import { Link } from "react-router-dom";
 import * as statsApi from "@/api/stats";
 import { Section } from "@/components/layout/PageHeader";
 import { Skeleton } from "@/components/ui/skeleton";
-import { todayISO } from "@/lib/date";
+import { formatDateShort, formatDateWithWeekday, formatMonthDay, todayISO } from "@/lib/date";
+import { tr, useT } from "@/i18n";
 import { BarChart, Figure } from "./Charts";
 import { formatShort, formatStudyTime } from "./format";
 import { FRESHNESS } from "@/lib/freshness";
@@ -15,7 +15,7 @@ function last30(days: statsApi.DaySeconds[]) {
   return days.map((d) => ({
     key: d.date,
     label: "",
-    title: format(parseISO(d.date), "EEEE, MMMM d"),
+    title: formatDateWithWeekday(d.date),
     value: d.seconds,
     valueLabel: formatStudyTime(d.seconds),
     highlight: d.date === today,
@@ -23,7 +23,7 @@ function last30(days: statsApi.DaySeconds[]) {
 }
 
 function pct(n: number | null) {
-  return n === null ? "–" : `${Math.round(n)}%`;
+  return n === null ? "–" : tr().account.stats.percent(Math.round(n));
 }
 
 /** "Your study of this note": time, sessions, quiz accuracy, tests and questions asked. */
@@ -31,9 +31,10 @@ export function NoteStatsSection({ noteId }: { noteId: string }) {
   const { data: fetched, isLoading } = useQuery({ queryKey: ["stats", "note", noteId], queryFn: () => statsApi.getNoteStats(noteId), staleTime: FRESHNESS.stats, refetchInterval: FRESHNESS.stats });
   const overlay = useStudyOverlay(fetched?.asOf);
   const data = fetched && overlay ? noteWithStudy(fetched, noteId, overlay) : fetched;
+  const s = useT().account.stats;
 
   return (
-    <Section title="Your study of this note">
+    <Section title={s.noteSection}>
       {isLoading || !data ? (
         <div className="grid grid-cols-2 gap-6 py-5 sm:grid-cols-4">
           {[...Array(4)].map((_, i) => (
@@ -44,30 +45,30 @@ export function NoteStatsSection({ noteId }: { noteId: string }) {
         <>
           <div className="grid grid-cols-2 gap-x-6 gap-y-5 py-5 sm:grid-cols-4">
             <Figure
-              label="Time spent"
+              label={s.timeSpent}
               value={formatStudyTime(data.time.totalSeconds)}
-              detail={data.time.lastStudied ? `last ${format(parseISO(data.time.lastStudied), "MMM d")}` : undefined}
+              detail={data.time.lastStudied ? s.lastStudied(formatDateShort(data.time.lastStudied)) : undefined}
             />
-            <Figure label="Sessions" value={data.sessions} />
+            <Figure label={s.sessions} value={data.sessions} />
             <Figure
-              label="Quizzes right"
+              label={s.quizzesRight}
               value={pct(data.quizzes.accuracy)}
-              detail={data.quizzes.completed ? `${data.quizzes.correct} of ${data.quizzes.answered} · ${data.quizzes.completed} quizzes` : "no quizzes yet"}
+              detail={data.quizzes.completed ? s.quizDetail(data.quizzes.correct, data.quizzes.answered, data.quizzes.completed) : s.noQuizzes}
             />
             <Figure
-              label="Tests"
+              label={s.tests}
               value={data.tests.graded ? pct(data.tests.averagePercent) : "–"}
-              detail={data.tests.count ? `${data.tests.graded} graded of ${data.tests.count}` : "none yet"}
+              detail={data.tests.count ? s.testsGradedOf(data.tests.graded, data.tests.count) : s.noneYet}
             />
           </div>
           {data.time.totalSeconds > 0 && <BarChart data={last30(data.time.days)} height={56} emptyLabel="" />}
           <p className="mt-3 text-meta text-fg-faint">
-            {data.assistant.questionsAsked} {data.assistant.questionsAsked === 1 ? "question" : "questions"} asked about this note
-            {data.time.firstStudied ? ` · first studied ${format(parseISO(data.time.firstStudied), "MMMM d")}` : ""}
+            {s.questionsAsked(data.assistant.questionsAsked)}
+            {data.time.firstStudied ? s.firstStudied(formatMonthDay(data.time.firstStudied)) : ""}
           </p>
           {data.quizzes.missed.length > 0 && (
             <div className="mt-6">
-              <p className="group-label border-b border-rule pb-2">Quiz questions you got wrong</p>
+              <p className="group-label border-b border-rule pb-2">{s.missedQuestions}</p>
               <ul className="divide-y divide-rule">
                 {data.quizzes.missed.slice(0, 5).map((m, i) => (
                   <li key={`${m.attemptId}-${i}`} className="py-2.5 font-serif text-[0.9375rem] text-fg-muted">
@@ -79,13 +80,13 @@ export function NoteStatsSection({ noteId }: { noteId: string }) {
           )}
           {data.tests.recent.length > 0 && (
             <div className="mt-6">
-              <p className="group-label border-b border-rule pb-2">Tests with this note</p>
+              <p className="group-label border-b border-rule pb-2">{s.testsWithNote}</p>
               <ul className="divide-y divide-rule">
                 {data.tests.recent.slice(0, 5).map((t) => (
                   <li key={t.attemptId}>
                     <Link to={`/tests/attempts/${t.attemptId}`} className="group flex justify-between gap-3 py-2.5 text-sm">
                       <span className="truncate text-fg group-hover:text-accent">{t.title}</span>
-                      <span className="shrink-0 text-fg-muted tabular">{Math.round(t.percent)}%</span>
+                      <span className="shrink-0 text-fg-muted tabular">{s.percent(Math.round(t.percent))}</span>
                     </Link>
                   </li>
                 ))}
@@ -109,10 +110,11 @@ export function SubjectStatsSection({ subjectId }: { subjectId: string }) {
   });
   const overlay = useStudyOverlay(fetched?.asOf);
   const data = fetched && overlay ? subjectWithStudy(fetched, subjectId, overlay) : fetched;
+  const s = useT().account.stats;
 
   return (
     <section>
-      <h2 className="group-label border-b border-rule pb-2">Your study</h2>
+      <h2 className="group-label border-b border-rule pb-2">{s.yourStudy}</h2>
       {isLoading || !data ? (
         <div className="space-y-3 py-4">
           <Skeleton className="h-6 w-28" />
@@ -121,15 +123,15 @@ export function SubjectStatsSection({ subjectId }: { subjectId: string }) {
       ) : (
         <>
           <div className="grid grid-cols-2 gap-x-4 gap-y-4 py-4">
-            <Figure label="Time spent" value={formatShort(data.time.totalSeconds)} detail={`${formatShort(data.time.last7Seconds)} this week`} />
-            <Figure label="Sessions" value={data.sessions} />
-            <Figure label="Quizzes right" value={pct(data.quizzes.accuracy)} detail={`${data.quizzes.completed} quizzes`} />
-            <Figure label="Test average" value={pct(data.tests.averagePercent)} detail={`${data.tests.graded} graded`} />
+            <Figure label={s.timeSpent} value={formatShort(data.time.totalSeconds)} detail={s.thisWeek(formatShort(data.time.last7Seconds))} />
+            <Figure label={s.sessions} value={data.sessions} />
+            <Figure label={s.quizzesRight} value={pct(data.quizzes.accuracy)} detail={s.quizzesCount(data.quizzes.completed)} />
+            <Figure label={s.testAverage} value={pct(data.tests.averagePercent)} detail={s.gradedCount(data.tests.graded)} />
           </div>
           {data.time.totalSeconds > 0 && <BarChart data={last30(data.time.days)} height={48} emptyLabel="" />}
           {data.time.topNotes.length > 0 && (
             <>
-              <p className="mt-4 text-meta text-fg-faint">Most time on</p>
+              <p className="mt-4 text-meta text-fg-faint">{s.mostTimeOn}</p>
               <ul className="mt-1 space-y-1">
                 {data.time.topNotes.slice(0, 4).map((n) => (
                   <li key={n.noteId} className="flex justify-between gap-3 text-[0.8125rem]">
@@ -144,7 +146,7 @@ export function SubjectStatsSection({ subjectId }: { subjectId: string }) {
           )}
           {data.tests.toReview.length > 0 && (
             <p className="mt-4 text-meta leading-relaxed text-fg-faint">
-              To review: <span className="text-fg-muted">{data.tests.toReview.map((t) => t.topic).join(", ")}</span>
+              {s.toReview}<span className="text-fg-muted">{data.tests.toReview.map((t) => t.topic).join(", ")}</span>
             </p>
           )}
         </>

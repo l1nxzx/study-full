@@ -4,12 +4,14 @@ import { getErrorMessage } from "@/api/client";
 import * as testsApi from "@/api/tests";
 import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
 import { useToast } from "@/hooks/useToast";
+import { useT } from "@/i18n";
 import { clearBackup } from "@/lib/testAttemptBackup";
 
 // Cancels a try that's still open (started by accident, say) or deletes a finished one, after
 // asking. Either way the try is gone: its answers, its grade, and its place in the statistics.
 // Returns the menu label, a function to ask, and the dialog to render.
 export function useRemoveAttempt(attempt: Pick<testsApi.TestAttemptSummary, "id" | "status"> | undefined, onRemoved?: () => void) {
+  const t = useT();
   const queryClient = useQueryClient();
   const { toast } = useToast();
   const [confirm, setConfirm] = useState(false);
@@ -33,27 +35,27 @@ export function useRemoveAttempt(attempt: Pick<testsApi.TestAttemptSummary, "id"
       })
       .catch((err) => {
         setConfirm(false);
-        toast({ title: open ? "Couldn't cancel the try" : "Couldn't delete the try", description: getErrorMessage(err, "Please try again."), variant: "destructive" });
+        toast({ title: open ? t.tests.removeTry.cancelError : t.tests.removeTry.deleteError, description: getErrorMessage(err, t.tests.removeTry.tryAgain), variant: "destructive" });
       });
   }
 
   return {
     // A try that's being graded right now can't be removed until grading finishes.
     available: Boolean(attempt) && attempt?.status !== "grading",
-    label: open ? "Cancel this try" : "Delete this try",
+    label: open ? t.tests.removeTry.cancelLabel : t.tests.removeTry.deleteLabel,
     ask: () => setConfirm(true),
     dialog: (
       <ConfirmDialog
         open={confirm}
         onOpenChange={setConfirm}
-        title={open ? "Cancel this try?" : "Delete this try?"}
+        title={open ? t.tests.removeTry.cancelTitle : t.tests.removeTry.deleteTitle}
         description={
           open
-            ? "Your answers so far are deleted. You can start the test again any time."
-            : "Its answers and grade are deleted and it no longer counts in your statistics. This can't be undone."
+            ? t.tests.removeTry.cancelDescription
+            : t.tests.removeTry.deleteDescription
         }
-        confirmLabel={open ? "Discard try" : "Delete try"}
-        cancelLabel={open ? "Keep it" : "Cancel"}
+        confirmLabel={open ? t.tests.removeTry.discard : t.tests.removeTry.deleteConfirm}
+        cancelLabel={open ? t.tests.removeTry.keep : t.common.cancel}
         onConfirm={confirmRemove}
         isLoading={remove.isPending}
       />

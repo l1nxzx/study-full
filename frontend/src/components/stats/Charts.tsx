@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from "react";
 import { SubjectSwatch } from "@/components/shared/SubjectSwatch";
+import { useT } from "@/i18n";
 import { cn } from "@/lib/utils";
 
 export interface BarDatum {
@@ -26,7 +27,7 @@ export function BarChart({
   data,
   height = 112,
   labelEvery = 1,
-  emptyLabel = "Nothing recorded yet.",
+  emptyLabel,
   className,
 }: {
   data: BarDatum[];
@@ -35,8 +36,10 @@ export function BarChart({
   emptyLabel?: string;
   className?: string;
 }) {
+  const t = useT();
   const [hover, setHover] = useState<number | null>(null);
   const max = Math.max(...data.map((d) => d.value), 0);
+  const empty = emptyLabel ?? t.account.stats.nothingRecorded;
   const active = hover !== null ? data[hover] : null;
 
   return (
@@ -47,7 +50,7 @@ export function BarChart({
             <span className="text-fg">{active.valueLabel}</span> · {active.title}
           </span>
         ) : max === 0 ? (
-          <span className="text-fg-faint">{emptyLabel}</span>
+          <span className="text-fg-faint">{empty}</span>
         ) : null}
       </div>
       <div
@@ -104,9 +107,10 @@ export interface RankDatum {
 }
 
 /** Ranked horizontal bars with the label and value as text - for "time by subject" etc. */
-export function RankBars({ data, emptyLabel = "Nothing recorded yet." }: { data: RankDatum[]; emptyLabel?: string }) {
+export function RankBars({ data, emptyLabel }: { data: RankDatum[]; emptyLabel?: string }) {
+  const t = useT();
   const max = Math.max(...data.map((d) => d.value), 0);
-  if (data.length === 0 || max === 0) return <p className="py-3 text-sm text-fg-faint">{emptyLabel}</p>;
+  if (data.length === 0 || max === 0) return <p className="py-3 text-sm text-fg-faint">{emptyLabel ?? t.account.stats.nothingRecorded}</p>;
   return (
     <ul className="space-y-3 pt-3">
       {data.map((d) => (

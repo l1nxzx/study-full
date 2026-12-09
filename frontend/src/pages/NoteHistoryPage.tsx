@@ -15,6 +15,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { useNote, useNoteVersion, useNoteVersions, useRestoreVersion, useUndoChanges } from "@/hooks/useNotes";
 import { useBlockPerson, useNoteSharing } from "@/hooks/useSharing";
 import { useToast } from "@/hooks/useToast";
+import { dateLocale, getLocale, tr, useT } from "@/i18n";
 import { diffNotes, diffStats, undoChangesIn, type DiffGap, type DiffLine, type UndoResult } from "@/lib/textDiff";
 import { toDate } from "@/lib/date";
 import { cn } from "@/lib/utils";
@@ -22,16 +23,20 @@ import type { NoteDetail, NoteVersionSummary } from "@/types";
 
 function when(value: string | null): string {
   const d = value ? parseISO(value) : null;
-  if (!d || Number.isNaN(d.getTime())) return "Unknown time";
-  if (isToday(d)) return `Today, ${format(d, "HH:mm")}`;
-  if (isYesterday(d)) return `Yesterday, ${format(d, "HH:mm")}`;
-  return format(d, "d MMM yyyy, HH:mm");
+  const t = tr().notes.history;
+  const sk = getLocale() === "sk";
+  if (!d || Number.isNaN(d.getTime())) return t.unknownTime;
+  const time = format(d, sk ? "H:mm" : "HH:mm", { locale: dateLocale() });
+  if (isToday(d)) return t.today(time);
+  if (isYesterday(d)) return t.yesterday(time);
+  return format(d, sk ? "d. M. yyyy, H:mm" : "d MMM yyyy, HH:mm", { locale: dateLocale() });
 }
 
+// Getters, so they are read in the current language each time.
 const KIND_LABEL: Record<NoteVersionSummary["kind"], string | null> = {
-  "before-sharing": "When first shared",
-  "before-restore": "Before a restore",
-  "before-undo": "Before an undo",
+  get "before-sharing"() { return tr().notes.history.kinds.beforeSharing; },
+  get "before-restore"() { return tr().notes.history.kinds.beforeRestore; },
+  get "before-undo"() { return tr().notes.history.kinds.beforeUndo; },
   edit: null,
 };
 
@@ -47,15 +52,16 @@ interface Entry {
 // The changes one version made, as lines: added, removed, and edited lines with the words that
 // changed. Unchanged stretches are folded.
 function ChangesView({ diff }: { diff: (DiffLine | DiffGap)[] }) {
+  const t = useT();
   if (!diff.some((l) => l.kind !== "gap" && l.kind !== "same")) {
-    return <p className="text-[0.8125rem] text-fg-muted">No changes to the text.</p>;
+    return <p className="text-[0.8125rem] text-fg-muted">{t.notes.history.noTextChanges}</p>;
   }
   return (
     <div className="space-y-px whitespace-pre-wrap break-words text-sm leading-relaxed">
       {diff.map((line, k) =>
         line.kind === "gap" ? (
           <p key={k} className="py-1 text-meta text-fg-faint">
-            {line.count} unchanged {line.count === 1 ? "line" : "lines"}
+            {t.notes.history.unchangedLines(line.count)}
           </p>
         ) : (
           <p
@@ -106,6 +112,8 @@ export function NoteHistoryPage() {
 }
 
 function VersionHistory({ note }: { note: NoteDetail }) {
+  const t = useT();
+  const th = t.notes.history;
   const { user } = useAuth();
   const { toast } = useToast();
   const navigate = useNavigate();
@@ -145,7 +153,9 @@ function VersionHistory({ note }: { note: NoteDetail }) {
   const stats = diff ? diffStats(diff) : null;
 
   const isMe = (e: Editor) => !e || e.userId === user?.id;
-  const who = (e: Editor) => (isMe(e) ? "You" : (e?.email ?? "Someone"));
+  const who = (e: Editor) => (isMe(e) ? th.you : (e?.email ?? th.someone));
+  // For sentences: null is you, undefined someone whose email is unknown.
+  const whoName = (e: Editor) => (isMe(e) ? null : (e?.email ?? undefined));
   const author = entry.editedBy && !isMe(entry.editedBy) ? entry.editedBy.email : null;
   const authorBlocked = author ? (sharing?.blocked ?? []).includes(author.toLowerCase()) : false;
 
@@ -154,7 +164,7 @@ function VersionHistory({ note }: { note: NoteDetail }) {
     if (!v) return;
     restore.mutate(v.id, {
       onSuccess: () => {
-        toast({ title: `Restored the version from ${when(v.at)}`, description: "The text it replaced is kept in the history." });
+        toast({ title: th.restored(when(v.at)), description: th.restoredDescription });
         navigate(`/notes/${note.id}`);
       },
     });
@@ -166,9 +176,9 @@ function VersionHistory({ note }: { note: NoteDetail }) {
     block.mutate(email, {
       onSuccess: () => {
         setConfirmBlock(null);
-        toast({ title: `${email} is blocked`, description: "They can no longer open this note. Use Undo these changes to take back what they changed." });
+        toast({ title: th.blocked(email), description: th.blockedDescription });
       },
-      onError: (err) => toast({ title: "Couldn't block them", description: getErrorMessage(err), variant: "destructive" }),
+      onError: (err) => toast({ title: th.blockFailed, description: getErrorMessage(err), variant: "destructive" }),
     });
   }
 
@@ -187,12 +197,12 @@ function VersionHistory({ note }: { note: NoteDetail }) {
 
   function confirmUndo() {
     if (!undoPreview) return;
-    const whose = who(entry.editedBy) === "You" ? "Your changes" : `${who(entry.editedBy)}'s changes`;
+    const whose = whoName(entry.editedBy);
     undo.mutate(
       { title: undoPreview.title, contentMarkdown: undoPreview.contentMarkdown },
       {
         onSuccess: () => {
-          toast({ title: `${whose} were undone`, description: "The text as it was is kept in the history." });
+          toast({ title: th.undone(whose), description: th.undoneDescription });
           setUndoPreview(null);
           setSelected(null);
         },
@@ -205,15 +215,14 @@ function VersionHistory({ note }: { note: NoteDetail }) {
   return (
     <Page width="wide">
       <PageHeader
-        title="Version history"
+        title={th.title}
         description={
           <>
             <Link to={`/notes/${note.id}`} className="font-medium text-fg transition-colors hover:text-accent">
               {note.title}
             </Link>
             <span className="mt-1 block max-w-2xl text-[0.8125rem]">
-              Kept once a note is shared: as it was when you first shared it, and before each person's editing session. Pick one to see what that person
-              changed. Restoring keeps the current text too, so nothing is lost.
+              {th.intro}
             </span>
           </>
         }
@@ -243,7 +252,7 @@ function VersionHistory({ note }: { note: NoteDetail }) {
                         aria-pressed={active}
                         className={cn("w-full rounded-md px-3 py-2 text-left transition-colors", active ? "bg-tint" : "hover:bg-tint/60")}
                       >
-                        <span className="block text-[0.8125rem] font-medium tabular text-fg">{e.id ? when(e.at) : "Current version"}</span>
+                        <span className="block text-[0.8125rem] font-medium tabular text-fg">{e.id ? when(e.at) : th.currentVersion}</span>
                         <span className="block truncate text-meta text-fg-muted">
                           {who(e.editedBy)}
                           {!e.id && ` · ${when(e.at)}`}
@@ -256,30 +265,30 @@ function VersionHistory({ note }: { note: NoteDetail }) {
               </ul>
             )}
             {versions && versions.length === 0 && (
-              <p className="mt-3 px-3 text-meta text-fg-faint">No earlier versions yet. They appear once the note is shared and changed.</p>
+              <p className="mt-3 px-3 text-meta text-fg-faint">{th.noVersions}</p>
             )}
-            <InlineError className="mt-2">{error ? getErrorMessage(error, "Couldn't load the history") : null}</InlineError>
+            <InlineError className="mt-2">{error ? getErrorMessage(error, th.loadFailed) : null}</InlineError>
           </div>
 
           <div ref={panelRef} className="flex min-w-0 scroll-mt-4 flex-col rounded-md border border-rule">
             <div className="flex flex-wrap items-center gap-2 border-b border-rule px-3 py-2">
               <Segmented
-                label="Show"
+                label={th.show}
                 size="sm"
                 value={view}
                 onChange={setView}
                 options={[
-                  { value: "changes", label: "Changes" },
-                  { value: "read", label: "Read" },
+                  { value: "changes", label: th.changes },
+                  { value: "read", label: th.read },
                 ]}
               />
               <div className="ml-auto flex flex-wrap items-center gap-1">
                 {author &&
                   (authorBlocked ? (
-                    <span className="px-2 text-meta text-fg-faint">{author} is blocked</span>
+                    <span className="px-2 text-meta text-fg-faint">{th.blocked(author)}</span>
                   ) : (
-                    <Button size="sm" variant="ghost" className="text-bad hover:text-bad" onClick={() => setConfirmBlock(author)} title={`Block ${author} from this note`}>
-                      <Ban /> Block {author.split("@")[0]}
+                    <Button size="sm" variant="ghost" className="text-bad hover:text-bad" onClick={() => setConfirmBlock(author)} title={th.blockTitle(author)}>
+                      <Ban /> {th.block(author.split("@")[0])}
                     </Button>
                   ))}
                 {previous && hasChanges && !undoPreview && (
@@ -288,46 +297,44 @@ function VersionHistory({ note }: { note: NoteDetail }) {
                     variant="outline"
                     onClick={startUndo}
                     disabled={!before || (Boolean(selected) && !version)}
-                    title="Take back only these changes, keeping everything changed since"
+                    title={th.undoTitle}
                   >
-                    <Undo2 /> Undo these changes
+                    <Undo2 /> {th.undoTheseChanges}
                   </Button>
                 )}
                 {selected && !undoPreview && (
                   <Button size="sm" onClick={handleRestore} disabled={restore.isPending || !version}>
-                    <RotateCcw /> {restore.isPending ? "Restoring..." : "Restore"}
+                    <RotateCcw /> {restore.isPending ? th.restoring : th.restore}
                   </Button>
                 )}
               </div>
             </div>
             {view === "changes" && stats && previous && !undoPreview && (
               <p className="border-b border-rule px-4 py-1.5 text-meta text-fg-muted">
-                {who(entry.editedBy) === "You" ? "Your changes" : `Changes by ${who(entry.editedBy)}`} since {previous.id ? when(previous.at) : "then"}:{" "}
-                <span className="text-ok">{stats.added} added</span>, <span className="text-bad">{stats.removed} removed</span>,{" "}
-                <span className="text-warn">{stats.changed} edited</span> {stats.added + stats.removed + stats.changed === 1 ? "line" : "lines"}
+                {th.statsSince(whoName(entry.editedBy), previous.id ? when(previous.at) : null)}{" "}
+                <span className="text-ok">{th.statsAdded(stats.added)}</span>, <span className="text-bad">{th.statsRemoved(stats.removed)}</span>,{" "}
+                <span className="text-warn">{th.statsEdited(stats.changed)}</span> {th.statsLines(stats.added + stats.removed + stats.changed, stats.changed)}
               </p>
             )}
             {undoPreview && (
               <div className="border-b border-rule bg-tint/40 px-4 py-3">
                 <p className="text-sm font-medium text-fg">
-                  Undo {who(entry.editedBy) === "You" ? "your" : `${who(entry.editedBy)}'s`} changes{entry.id ? ` from ${when(entry.at)}` : ""}?
+                  {th.undoQuestion(whoName(entry.editedBy), entry.id ? when(entry.at) : null)}
                 </p>
                 <p className="mt-0.5 text-[0.8125rem] text-fg-muted">
                   {undoPreview.undone === 0
-                    ? "None of these changes can be undone: all of them were changed again since. Restore an earlier version instead."
-                    : `This is how the note would read. ${undoPreview.undone} ${undoPreview.undone === 1 ? "change is" : "changes are"} taken back${
-                        undoPreview.skipped ? `; ${undoPreview.skipped} ${undoPreview.skipped === 1 ? "was" : "were"} changed again since and ${undoPreview.skipped === 1 ? "stays" : "stay"} as ${undoPreview.skipped === 1 ? "it is" : "they are"}` : ""
-                      }. Everything else, including later changes by others, stays.`}
+                    ? th.nothingToUndo
+                    : th.undoPreview(undoPreview.undone, undoPreview.skipped)}
                 </p>
                 <div className="mt-2.5 flex flex-wrap gap-2">
                   <Button size="sm" onClick={confirmUndo} disabled={undo.isPending || undoPreview.undone === 0}>
-                    {undo.isPending ? "Undoing..." : "Undo changes"}
+                    {undo.isPending ? th.undoing : th.undoChanges}
                   </Button>
                   <Button size="sm" variant="ghost" onClick={() => setUndoPreview(null)} disabled={undo.isPending}>
-                    Cancel
+                    {t.common.cancel}
                   </Button>
                 </div>
-                <InlineError className="mt-2">{undo.error ? getErrorMessage(undo.error, "Couldn't undo the changes") : null}</InlineError>
+                <InlineError className="mt-2">{undo.error ? getErrorMessage(undo.error, th.undoFailed) : null}</InlineError>
               </div>
             )}
             <div className="px-4 py-5 sm:px-6">
@@ -337,7 +344,7 @@ function VersionHistory({ note }: { note: NoteDetail }) {
                 <SkeletonLines lines={6} />
               ) : view === "changes" ? (
                 !previous ? (
-                  <p className="text-[0.8125rem] text-fg-muted">This is the oldest kept version, so there is nothing earlier to compare it with. Choose Read to see it.</p>
+                  <p className="text-[0.8125rem] text-fg-muted">{th.oldest}</p>
                 ) : diff ? (
                   <ChangesView diff={diff} />
                 ) : null
@@ -348,16 +355,16 @@ function VersionHistory({ note }: { note: NoteDetail }) {
                 </NoteAssetsProvider>
               ) : null}
             </div>
-            <InlineError className="px-4 pb-3">{restore.error ? getErrorMessage(restore.error, "Couldn't restore this version") : null}</InlineError>
+            <InlineError className="px-4 pb-3">{restore.error ? getErrorMessage(restore.error, th.restoreFailed) : null}</InlineError>
           </div>
         </div>
 
       <ConfirmDialog
         open={confirmBlock !== null}
         onOpenChange={(o) => !o && setConfirmBlock(null)}
-        title={`Block ${confirmBlock ?? ""}?`}
-        description="They lose access to this note at once, also through the link, and can't be added again until you unblock them in Share. Their changes stay until you undo them here."
-        confirmLabel="Block"
+        title={th.blockQuestion(confirmBlock ?? "")}
+        description={th.blockDescription}
+        confirmLabel={th.blockConfirm}
         isLoading={block.isPending}
         onConfirm={handleBlock}
       />

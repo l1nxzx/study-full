@@ -1,5 +1,6 @@
 import { useLocation } from "react-router-dom";
 import { useClasses } from "@/hooks/useClasses";
+import { tr } from "@/i18n";
 import { useNotes } from "@/hooks/useNotes";
 import { useScheduleEvents } from "@/hooks/useScheduleEvents";
 import { useSubjects } from "@/hooks/useSubjects";
@@ -17,12 +18,13 @@ const MAX_NOTES = 15;
 // A short, page-appropriate suggestion shown as the chat's empty-state hint (and
 // nowhere else) - purely cosmetic, no data fetching involved.
 export function chatHintFor(pathname: string): string {
+  const t = tr().shell.chatHints;
   if (pathname.startsWith("/schedule") || pathname === "/dashboard") {
-    return "Ask about your next classes, substitutions, or cancellations.";
+    return t.schedule;
   }
-  if (pathname.startsWith("/tasks")) return "Ask what's due, or what to prioritize.";
-  if (pathname.startsWith("/subjects/")) return "Ask about this subject's notes or tasks.";
-  return "Ask me anything about your studies.";
+  if (pathname.startsWith("/tasks")) return t.tasks;
+  if (pathname.startsWith("/subjects/")) return t.subject;
+  return t.general;
 }
 
 function pageLabelFor(pathname: string): string {

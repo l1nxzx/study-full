@@ -1,4 +1,5 @@
 import { Mark, mergeAttributes } from "@tiptap/core";
+import { tr } from "@/i18n";
 
 // Text the AI added during transcription (<aiadd>...</aiadd>). It stays marked while you
 // format the note, so it survives a visual edit and is still distinguishable from your own
@@ -17,7 +18,7 @@ export const AiAddMark = Mark.create({
       "span",
       mergeAttributes(HTMLAttributes, {
         "data-ai-add": "",
-        title: "Added by the AI, not in the original notes",
+        title: tr().editor.aiAdd.title,
         class: "underline decoration-accent/60 decoration-dashed underline-offset-4",
       }),
       0,

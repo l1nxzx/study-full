@@ -56,6 +56,7 @@ Secrets (`JWT_SECRET`, the service account key, `OPENAI_API_KEY`) live only in `
 - **Local:** the backend reads the service account key from disk and talks to your real Firebase project (no emulator setup exists), so local runs read and write real data.
 - **Production:** Render injects env vars (`render.yaml`: `JWT_SECRET`, `CORS_ORIGIN`, `FIREBASE_STORAGE_BUCKET`, `OPENAI_API_KEY` are set in the dashboard, `sync: false`); the key is a Secret File at `/etc/secrets/serviceAccountKey.json`.
 - The backend keeps in-memory caches (accounts, subjects, tests, statistics, AI results) and runs the schedule sync in-process. It assumes **a single instance**; scaling out would need these moved out of process.
+- `/_geo` exists only on Netlify. Under `npm run dev` the request falls through to the SPA page, so the starting language comes from the browser's languages instead (see `docs/I18N.md`). To test Slovak locally, pick it on the sign-in page or in Settings.
 - Render's free tier sleeps and wakes; the schedule sync waits until 23 h since the last sync so a wake-up does not resync.
 
 ## Verification
@@ -70,7 +71,7 @@ There are no automated tests and no CI. After a change:
 ## Deploy
 
 - **Render** (`render.yaml`): service `study-backend`, `rootDir: backend`, build `npm ci --include=dev && npm run build`, start `npm start`, `NODE_ENV=production`. `/api/health` and `/health` return `{ status, aiEnabled }`.
-- **Netlify** (`netlify.toml`): base `frontend`, build `npm run build`, publish `dist`, SPA fallback, builds skipped when nothing under `frontend/` changed. Set `VITE_API_URL` in the Netlify environment, and set the backend's `CORS_ORIGIN` to the Netlify site origin.
+- **Netlify** (`netlify.toml`): base `frontend`, build `npm run build`, publish `dist`, SPA fallback, builds skipped when nothing under `frontend/` changed. Set `VITE_API_URL` in the Netlify environment, and set the backend's `CORS_ORIGIN` to the Netlify site origin. The edge function `frontend/netlify/edge-functions/geo.ts` (path `/_geo`, declared in the file, not in `netlify.toml`) reports the visitor's country for the starting language; Netlify deploys it from that folder automatically.
 
 ## Keeping docs accurate
 

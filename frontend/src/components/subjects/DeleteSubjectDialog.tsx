@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useNotes } from "@/hooks/useNotes";
 import { useDeleteSubject } from "@/hooks/useSubjects";
+import { useT } from "@/i18n";
 import { cn } from "@/lib/utils";
 import type { Subject } from "@/types";
 
@@ -44,11 +45,12 @@ export function DeleteSubjectDialog({
   onOpenChange: (open: boolean) => void;
   onDeleted: () => void;
 }) {
+  const t = useT();
+  const td = t.planner.deleteSubject;
   const { data: notes, isPending: notesPending } = useNotes({ subjectId: subject.id }, { enabled: open });
   const [deleteNotes, setDeleteNotes] = useState(false);
   const remove = useDeleteSubject();
   const count = notes?.length ?? 0;
-  const noteWord = count === 1 ? "note" : "notes";
 
   function confirm() {
     remove
@@ -64,39 +66,39 @@ export function DeleteSubjectDialog({
     <Dialog open={open} onOpenChange={(next) => !remove.isPending && onOpenChange(next)}>
       <DialogContent className="sm:max-w-md" hideClose>
         <DialogHeader className="pr-0">
-          <DialogTitle>Delete "{subject.name}"?</DialogTitle>
-          <DialogDescription>Its classes are removed from the timetable. Its tasks and tests stay, without a subject.</DialogDescription>
+          <DialogTitle>{td.title(subject.name)}</DialogTitle>
+          <DialogDescription>{td.description}</DialogDescription>
         </DialogHeader>
 
         {notesPending ? (
-          <p className="text-sm text-fg-faint">Counting its notes...</p>
+          <p className="text-sm text-fg-faint">{td.counting}</p>
         ) : count > 0 ? (
-          <div role="radiogroup" aria-label="Its notes" className="space-y-2">
+          <div role="radiogroup" aria-label={td.itsNotes} className="space-y-2">
             <Choice
               selected={!deleteNotes}
               onSelect={() => setDeleteNotes(false)}
-              title={`Keep its ${count} ${noteWord}`}
-              detail="They stay in Notes, without a subject. You can give them another subject any time."
+              title={td.keep(count)}
+              detail={td.keepDetail}
             />
             <Choice
               selected={deleteNotes}
               onSelect={() => setDeleteNotes(true)}
-              title={`Delete its ${count} ${noteWord} too`}
-              detail="Deleted for good, with their attachments."
+              title={td.deleteToo(count)}
+              detail={td.deleteTooDetail}
             />
           </div>
         ) : (
-          <p className="text-sm text-fg-muted">It has no notes.</p>
+          <p className="text-sm text-fg-muted">{td.noNotes}</p>
         )}
 
-        <InlineError>{remove.error ? getErrorMessage(remove.error, "Couldn't delete the subject") : null}</InlineError>
+        <InlineError>{remove.error ? getErrorMessage(remove.error, td.error) : null}</InlineError>
 
         <DialogFooter>
           <Button variant="ghost" onClick={() => onOpenChange(false)} disabled={remove.isPending}>
-            Cancel
+            {t.common.cancel}
           </Button>
           <Button variant="destructive" onClick={confirm} disabled={remove.isPending || notesPending}>
-            {remove.isPending ? "Deleting..." : count > 0 && deleteNotes ? "Delete subject and notes" : "Delete subject"}
+            {remove.isPending ? t.common.deleting : count > 0 && deleteNotes ? td.deleteWithNotes : t.planner.actions.deleteSubject}
           </Button>
         </DialogFooter>
       </DialogContent>

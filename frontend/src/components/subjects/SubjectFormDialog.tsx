@@ -9,6 +9,7 @@ import { Field } from "@/components/ui/label";
 import { InlineError } from "@/components/shared/EmptyState";
 import { useCreateSubject, useSubjects, useUpdateSubject } from "@/hooks/useSubjects";
 import { DeleteSubjectDialog } from "./DeleteSubjectDialog";
+import { tr, useT } from "@/i18n";
 import { SWATCH_TONE } from "@/components/shared/SubjectSwatch";
 import { firstUnusedColor, SUBJECT_PALETTE, subjectColor } from "@/lib/scheduleColors";
 import { cn } from "@/lib/utils";
@@ -22,6 +23,8 @@ interface SubjectFormDialogProps {
 }
 
 export function SubjectFormDialog({ editingSubject, open: openProp, onOpenChange: onOpenChangeProp, trigger }: SubjectFormDialogProps) {
+  const t = useT();
+  const tf = t.planner.subjectForm;
   const [internalOpen, setInternalOpen] = useState(false);
   const open = openProp ?? internalOpen;
   const onOpenChange = onOpenChangeProp ?? setInternalOpen;
@@ -63,7 +66,7 @@ export function SubjectFormDialog({ editingSubject, open: openProp, onOpenChange
       }
       onOpenChange(false);
     } catch (err) {
-      setError(getErrorMessage(err, "Could not save this subject"));
+      setError(getErrorMessage(err, tr().planner.subjectForm.saveError));
     }
   }
 
@@ -77,22 +80,22 @@ export function SubjectFormDialog({ editingSubject, open: openProp, onOpenChange
       ) : openProp === undefined ? (
         <DialogTrigger asChild>
           <Button size="sm" variant="ghost">
-            <Plus /> New subject
+            <Plus /> {tf.newSubject}
           </Button>
         </DialogTrigger>
       ) : null}
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>{editingSubject ? "Edit subject" : "New subject"}</DialogTitle>
+          <DialogTitle>{editingSubject ? t.planner.actions.editSubject : tf.newSubject}</DialogTitle>
         </DialogHeader>
         <form onSubmit={handleSubmit} className="space-y-5">
-          <Field label="Name" htmlFor="subject-name">
-            <Input id="subject-name" value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Mathematics" required autoFocus />
+          <Field label={tf.name} htmlFor="subject-name">
+            <Input id="subject-name" value={name} onChange={(e) => setName(e.target.value)} placeholder={tf.namePlaceholder} required autoFocus />
           </Field>
 
           <div className="space-y-2">
-            <p className="text-[0.8125rem] font-medium text-fg-muted">Colour</p>
-            <div role="radiogroup" aria-label="Colour" className="flex flex-wrap gap-1.5">
+            <p className="text-[0.8125rem] font-medium text-fg-muted">{tf.colour}</p>
+            <div role="radiogroup" aria-label={tf.colour} className="flex flex-wrap gap-1.5">
               {SUBJECT_PALETTE.map((c) => {
                 const isUsed = usedColors.some((used) => used.toLowerCase() === c.toLowerCase());
                 const selected = color === c;
@@ -103,7 +106,7 @@ export function SubjectFormDialog({ editingSubject, open: openProp, onOpenChange
                     role="radio"
                     aria-checked={selected}
                     onClick={() => setColor(c)}
-                    title={isUsed ? "Already used by another subject" : undefined}
+                    title={isUsed ? tf.colourUsed : undefined}
                     aria-label={c}
                     className={cn(
                       "flex size-8 items-center justify-center rounded-sm border transition-colors",
@@ -117,12 +120,12 @@ export function SubjectFormDialog({ editingSubject, open: openProp, onOpenChange
             </div>
             <p className="text-meta text-fg-faint">
               {usedColors.some((used) => used.toLowerCase() === color.toLowerCase())
-                ? "This colour is already used by another subject."
-                : "Shown as a small square next to the subject everywhere."}
+                ? tf.colourUsedHint
+                : tf.colourHint}
             </p>
           </div>
 
-          <Field label="Icon (optional)" htmlFor="subject-icon" hint="A single emoji, shown on the subject's page.">
+          <Field label={tf.icon} htmlFor="subject-icon" hint={tf.iconHint}>
             <Input id="subject-icon" value={icon} onChange={(e) => setIcon(e.target.value)} maxLength={4} className="w-20" />
           </Field>
 
@@ -131,13 +134,13 @@ export function SubjectFormDialog({ editingSubject, open: openProp, onOpenChange
           <DialogFooter className="sm:justify-between">
             {editingSubject ? (
               <Button type="button" variant="ghost" className="text-bad hover:bg-bad/10 hover:text-bad" onClick={() => setConfirmDelete(true)}>
-                Delete subject
+                {t.planner.actions.deleteSubject}
               </Button>
             ) : (
               <span className="hidden sm:block" />
             )}
             <Button type="submit" disabled={!name.trim() || isSubmitting}>
-              {isSubmitting ? "Saving..." : editingSubject ? "Save changes" : "Create subject"}
+              {isSubmitting ? t.common.saving : editingSubject ? t.planner.actions.saveChanges : tf.create}
             </Button>
           </DialogFooter>
         </form>
