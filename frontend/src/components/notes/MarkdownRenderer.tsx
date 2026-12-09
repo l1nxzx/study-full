@@ -21,6 +21,7 @@ import { remarkFigures } from "@/lib/remarkFigures";
 import { remarkHighlightMark } from "@/lib/remarkHighlightMark";
 import { remarkNoTest } from "@/lib/remarkNoTest";
 import { cn } from "@/lib/utils";
+import { useT } from "@/i18n";
 
 interface MarkdownRendererProps {
   content: string;
@@ -42,12 +43,13 @@ export function MarkdownRenderer({
   content,
   className,
   variant = "note",
-  emptyLabel = "This note is empty.",
+  emptyLabel,
   onResolveAlteration,
   onRemoveAddition,
 }: MarkdownRendererProps) {
+  const t = useT();
   if (!content.trim()) {
-    return <p className="text-sm text-fg-faint">{emptyLabel}</p>;
+    return <p className="text-sm text-fg-faint">{emptyLabel ?? t.notes.renderer.empty}</p>;
   }
 
   const alterations = findAlterations(content);

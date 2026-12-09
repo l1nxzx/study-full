@@ -6,18 +6,20 @@ import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
 import { InlineError } from "@/components/shared/EmptyState";
 import { Button } from "@/components/ui/button";
 import { useDeleteAttachment, useUploadAttachment } from "@/hooks/useNotes";
+import { formatNumber, useT } from "@/i18n";
 import type { Attachment } from "@/types";
 
 function formatFileSize(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(0)} KB`;
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+  if (bytes < 1024 * 1024) return `${formatNumber(bytes / 1024, { maximumFractionDigits: 0, useGrouping: false })} KB`;
+  return `${formatNumber(bytes / (1024 * 1024), { minimumFractionDigits: 1, maximumFractionDigits: 1, useGrouping: false })} MB`;
 }
 
 // The original photos or PDFs a note was transcribed from - kept next to it for reference.
 export function AttachmentList({ noteId, attachments: all }: { noteId: string; attachments: Attachment[] }) {
   // Pictures placed in the note's text are managed in the editor, not listed here.
   const attachments = all.filter((a) => a.purpose !== "figure");
+  const t = useT().notes.attachments;
   const fileInputRef = useRef<HTMLInputElement>(null);
   const uploadAttachment = useUploadAttachment();
   const deleteAttachment = useDeleteAttachment();
@@ -31,7 +33,7 @@ export function AttachmentList({ noteId, attachments: all }: { noteId: string; a
     try {
       await uploadAttachment.mutateAsync({ noteId, file });
     } catch (err) {
-      setError(getErrorMessage(err, "Could not upload the file"));
+      setError(getErrorMessage(err, t.uploadFailed));
     } finally {
       e.target.value = "";
     }
@@ -39,11 +41,11 @@ export function AttachmentList({ noteId, attachments: all }: { noteId: string; a
 
   return (
     <Section
-      title="Source files"
-      description="The original photos or PDFs this note was made from."
+      title={t.title}
+      description={t.description}
       action={
         <Button variant="ghost" size="sm" onClick={() => fileInputRef.current?.click()} disabled={uploadAttachment.isPending} className="-mr-2.5">
-          <Upload /> {uploadAttachment.isPending ? "Uploading..." : "Upload"}
+          <Upload /> {uploadAttachment.isPending ? t.uploading : t.upload}
         </Button>
       }
     >
@@ -58,7 +60,7 @@ export function AttachmentList({ noteId, attachments: all }: { noteId: string; a
       <InlineError className="pt-3">{error}</InlineError>
 
       {attachments.length === 0 ? (
-        <p className="py-4 text-sm text-fg-faint">No files yet.</p>
+        <p className="py-4 text-sm text-fg-faint">{t.empty}</p>
       ) : (
         <ul className="divide-y divide-rule">
           {attachments.map((attachment) => {
@@ -79,8 +81,8 @@ export function AttachmentList({ noteId, attachments: all }: { noteId: string; a
                 <button
                   type="button"
                   onClick={() => setPendingDeleteId(attachment.id)}
-                  aria-label={`Delete ${attachment.fileName}`}
-                  title="Delete file"
+                  aria-label={t.deleteLabel(attachment.fileName)}
+                  title={t.deleteFile}
                   className="flex size-8 shrink-0 items-center justify-center rounded-md text-fg-faint transition-colors hover:bg-bad/10 hover:text-bad lg:opacity-0 lg:focus-visible:opacity-100 lg:group-hover:opacity-100"
                 >
                   <Trash2 className="size-4" strokeWidth={1.75} />
@@ -94,9 +96,9 @@ export function AttachmentList({ noteId, attachments: all }: { noteId: string; a
       <ConfirmDialog
         open={Boolean(pendingDeleteId)}
         onOpenChange={(open) => !open && setPendingDeleteId(null)}
-        title="Delete this file?"
-        description="The file will be permanently removed. The note itself is not affected."
-        confirmLabel="Delete file"
+        title={t.deleteTitle}
+        description={t.deleteDescription}
+        confirmLabel={t.deleteFile}
         isLoading={deleteAttachment.isPending}
         onConfirm={async () => {
           if (!pendingDeleteId) return;

@@ -12,6 +12,7 @@ import { useClassSessions } from "@/hooks/useClassSessions";
 import { useAutosave } from "@/hooks/useAutosave";
 import { usePauseRefresh } from "@/hooks/usePauseRefresh";
 import { useSubjects } from "@/hooks/useSubjects";
+import { useT } from "@/i18n";
 import { useCloseOnBack } from "@/lib/closeOnBack";
 import { formatDateLong } from "@/lib/date";
 import { serializeFigure, emptyFigure } from "@/lib/figure/spec";
@@ -51,7 +52,8 @@ type ViewMode = "write" | "split" | "preview";
 // PDFs of handwritten notes, then checking it. So: a large title, the few details that file
 // the note, and a big Markdown field with a live preview beside it on wide screens. The save
 // bar stays pinned to the top while scrolling a long note.
-export function NoteEditor({ heading, initialValues, onSubmit, onCancel, onAutosave, onDone, isSubmitting, submitLabel = "Save", error, closeOnBack, onUploadImage }: NoteEditorProps) {
+export function NoteEditor({ heading, initialValues, onSubmit, onCancel, onAutosave, onDone, isSubmitting, submitLabel, error, closeOnBack, onUploadImage }: NoteEditorProps) {
+  const { common: tc, notes: { editor: t } } = useT();
   const live = Boolean(onAutosave);
   const [values, setValues] = useState<NoteEditorValues>(initialValues);
   usePauseRefresh();
@@ -143,14 +145,14 @@ export function NoteEditor({ heading, initialValues, onSubmit, onCancel, onAutos
         return { ...v, contentMarkdown: `${before}${lead}${block}${trail}${after}` };
       });
     } catch (err) {
-      setImageError(getErrorMessage(err, "Could not upload the picture"));
+      setImageError(getErrorMessage(err, t.pictureFailed));
     } finally {
       setImageBusy(false);
     }
   }
 
   const canSubmit = values.title.trim().length > 0 && values.subjectId && values.date;
-  const missing = !values.title.trim() ? "Add a title to save." : !values.subjectId ? "Choose a subject to save." : !values.date ? "Choose a date to save." : null;
+  const missing = !values.title.trim() ? t.missingTitle : !values.subjectId ? t.missingSubject : !values.date ? t.missingDate : null;
 
   return (
     <form
@@ -166,7 +168,7 @@ export function NoteEditor({ heading, initialValues, onSubmit, onCancel, onAutos
           <>
             <SaveStatus status={autosave.status} blockedHint={missing ?? undefined} onRetry={() => void autosave.flush()} className="shrink-0" />
             <Button type="submit" size="sm" disabled={closing}>
-              {closing ? "Saving..." : "Done"}
+              {closing ? t.saving : t.done}
             </Button>
           </>
         ) : (
@@ -180,11 +182,11 @@ export function NoteEditor({ heading, initialValues, onSubmit, onCancel, onAutos
             )}
             {onCancel && (
               <Button type="button" variant="ghost" size="sm" onClick={onCancel} disabled={isSubmitting}>
-                Cancel
+                {tc.cancel}
               </Button>
             )}
             <Button type="submit" size="sm" disabled={!canSubmit || isSubmitting}>
-              {isSubmitting ? "Saving..." : submitLabel}
+              {isSubmitting ? t.saving : (submitLabel ?? tc.save)}
             </Button>
           </>
         )}
@@ -197,12 +199,12 @@ export function NoteEditor({ heading, initialValues, onSubmit, onCancel, onAutos
 
       <div className="max-w-[46rem]">
         <label htmlFor="note-title" className="sr-only">
-          Title
+          {t.titleLabel}
         </label>
         <textarea
           id="note-title"
           rows={1}
-          placeholder="Untitled note"
+          placeholder={t.titlePlaceholder}
           value={values.title}
           ref={titleRef}
           onChange={(e) => change((v) => ({ ...v, title: e.target.value.replace(/\n/g, " ") }))}
@@ -211,10 +213,10 @@ export function NoteEditor({ heading, initialValues, onSubmit, onCancel, onAutos
         />
 
         <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-3">
-          <Field label="Subject">
+          <Field label={t.subject}>
             <Select value={values.subjectId || undefined} onValueChange={(subjectId) => change((v) => ({ ...v, subjectId, sessionId: null }), true)}>
-              <SelectTrigger aria-label="Subject">
-                <SelectValue placeholder="Choose a subject" />
+              <SelectTrigger aria-label={t.subject}>
+                <SelectValue placeholder={t.chooseSubject} />
               </SelectTrigger>
               <SelectContent>
                 {subjects?.map((subject) => (
@@ -226,21 +228,21 @@ export function NoteEditor({ heading, initialValues, onSubmit, onCancel, onAutos
             </Select>
           </Field>
 
-          <Field label="Date" htmlFor="note-date">
+          <Field label={t.date} htmlFor="note-date">
             <Input id="note-date" type="date" value={values.date} onChange={(e) => change((v) => ({ ...v, date: e.target.value }), true)} required />
           </Field>
 
-          <Field label="Class session">
+          <Field label={t.classSession}>
             <Select
               value={values.sessionId || "none"}
               onValueChange={(sessionId) => change((v) => ({ ...v, sessionId: sessionId === "none" ? null : sessionId }), true)}
               disabled={!values.subjectId}
             >
-              <SelectTrigger aria-label="Class session">
-                <SelectValue placeholder="None" />
+              <SelectTrigger aria-label={t.classSession}>
+                <SelectValue placeholder={t.none} />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="none">None</SelectItem>
+                <SelectItem value="none">{t.none}</SelectItem>
                 {sessions?.map((session) => (
                   <SelectItem key={session.id} value={session.id}>
                     {session.title || formatDateLong(session.date)}
@@ -255,14 +257,14 @@ export function NoteEditor({ heading, initialValues, onSubmit, onCancel, onAutos
       <div className="mt-10">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
           <Segmented
-            label="Editor view"
+            label={t.viewLabel}
             size="sm"
             value={view}
             onChange={setView}
             options={[
-              { value: "write", label: "Markdown" },
-              { value: "split", label: "Side by side" },
-              { value: "preview", label: "Preview" },
+              { value: "write", label: t.viewMarkdown },
+              { value: "split", label: t.viewSplit },
+              { value: "preview", label: t.viewPreview },
             ]}
             className="[&>button:nth-child(2)]:hidden @4xl:[&>button:nth-child(2)]:block"
           />
@@ -283,10 +285,10 @@ export function NoteEditor({ heading, initialValues, onSubmit, onCancel, onAutos
               variant="ghost"
               size="sm"
               disabled={!onUploadImage || imageBusy}
-              title={onUploadImage ? "Upload a picture and put it in the text at the cursor" : "Save the note first, then add pictures"}
+              title={onUploadImage ? t.pictureTitle : t.pictureSaveFirst}
               onClick={() => imageInputRef.current?.click()}
             >
-              <ImagePlus /> {imageBusy ? "Uploading..." : "Picture"}
+              <ImagePlus /> {imageBusy ? t.uploading : t.picture}
             </Button>
             <CopyPromptButton subjectName={selectedSubjectName} className="-mr-2" />
           </div>
@@ -299,8 +301,7 @@ export function NoteEditor({ heading, initialValues, onSubmit, onCancel, onAutos
 
         {!values.contentMarkdown.trim() && view !== "preview" && (
           <p className="mb-3 max-w-[46rem] text-[0.8125rem] leading-relaxed text-fg-faint">
-            Paste the Markdown from ChatGPT or Claude here. To convert handwritten notes or a presentation, open Conversion prompt,
-            choose what you have, and give the copied prompt to them together with your files.
+            {t.pasteHint}
           </p>
         )}
 
@@ -310,8 +311,8 @@ export function NoteEditor({ heading, initialValues, onSubmit, onCancel, onAutos
               onSelect={(e) => {
                 caretRef.current = e.currentTarget.selectionStart;
               }}
-              aria-label="Note content (Markdown)"
-              placeholder="## Heading&#10;&#10;Your notes in Markdown..."
+              aria-label={t.contentLabel}
+              placeholder={t.contentPlaceholder}
               value={values.contentMarkdown}
               onChange={(e) => change((v) => ({ ...v, contentMarkdown: e.target.value }))}
               spellCheck
@@ -320,7 +321,7 @@ export function NoteEditor({ heading, initialValues, onSubmit, onCancel, onAutos
           )}
           {view !== "write" && (
             <div className={cn("min-h-[60vh] rounded-md border border-rule px-5 py-4 sm:px-7 sm:py-6", view === "split" && "@4xl:max-h-[75vh] @4xl:overflow-y-auto")}>
-              <MarkdownRenderer content={values.contentMarkdown} emptyLabel="Nothing to preview yet." />
+              <MarkdownRenderer content={values.contentMarkdown} emptyLabel={t.previewEmpty} />
             </div>
           )}
         </div>
@@ -328,9 +329,9 @@ export function NoteEditor({ heading, initialValues, onSubmit, onCancel, onAutos
       <ConfirmDialog
         open={confirmDiscard}
         onOpenChange={setConfirmDiscard}
-        title="Discard your changes?"
-        description="Your edits to this note haven't been saved."
-        confirmLabel="Discard"
+        title={t.discardTitle}
+        description={t.discardDescription}
+        confirmLabel={t.discard}
         onConfirm={() => {
           setConfirmDiscard(false);
           onCancel?.();
