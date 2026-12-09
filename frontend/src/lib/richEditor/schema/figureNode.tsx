@@ -6,7 +6,7 @@ import { FigureContent } from "@/components/notes/figure/Figure";
 import { FigureEditDialog } from "@/components/notes/figure/FigureEditDialog";
 import { FigureStyleControls } from "@/components/notes/figure/FigureStyleControls";
 import { useT } from "@/i18n";
-import { NO_TEST_TITLE } from "@/lib/aiMarkup";
+import { noTestTitle } from "@/lib/aiMarkup";
 import {
   clampWidth,
   DEFAULT_WIDTH,
@@ -157,7 +157,7 @@ function FigureNodeView({ node, updateAttributes, deleteNode, selected }: ReactN
       data-labeled={spec.labels.length > 0 ? "" : undefined}
       data-selected={selected ? "" : undefined}
       data-no-test={spec.noTest ? "" : undefined}
-      title={spec.noTest ? NO_TEST_TITLE : undefined}
+      title={spec.noTest ? noTestTitle() : undefined}
       style={{ "--fig-w": `${shown.width}%` } as CSSProperties}
       onDoubleClick={() => setEditing(true)}
     >

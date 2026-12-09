@@ -49,8 +49,6 @@ export const NO_TEST_SENTINEL_PATTERN = new RegExp(`${NO_TEST_OPEN_SENTINEL}|${N
 export function noTestTitle(): string {
   return tr().shell.noTestTitle;
 }
-/** English only; prefer noTestTitle(), which follows the interface language. */
-export const NO_TEST_TITLE = "Not included in quizzes, flashcards or tests";
 
 export interface AiAlteration {
   index: number;

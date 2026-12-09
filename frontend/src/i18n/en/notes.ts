@@ -233,6 +233,13 @@ export const notes = {
     deleteTitle: "Delete this file?",
     deleteDescription: "The file will be permanently removed. The note itself is not affected.",
   },
+  promptOptions: {
+    handwritten: { label: "Handwritten notes", description: "Photos or a scanned PDF of notes written by hand." },
+    presentation: { label: "Presentation", description: "Slides from class: a PowerPoint, a PDF or screenshots." },
+    exact: { label: "Copy as is", description: "The same words in the same order. Nothing reworded, added or left out." },
+    tidy: { label: "Tidy up", description: "May fix mistakes and unclear wording and format things a bit differently. Adds nothing new." },
+    free: { label: "Rework freely", description: "Keeps the ideas and everything that is there, but may restructure, explain and add what helps." },
+  },
   copyPrompt: {
     buttonTitle: "Get a ChatGPT / Claude prompt for turning handwritten notes or a presentation into Markdown",
     button: "Conversion prompt",

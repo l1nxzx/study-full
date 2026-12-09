@@ -4,7 +4,7 @@ import { useT } from "@/i18n";
 import { colorToCss } from "@/lib/figure/colors";
 import { DEFAULT_ARROW_SIZE, DEFAULT_TEXT_SIZE, type FigureAnchor, type FigureLabel, type FigureSpec, type LabelSide } from "@/lib/figure/spec";
 import { parseDrawing, type Drawing, type SvgNode } from "@/lib/figure/svg";
-import { NO_TEST_TITLE } from "@/lib/aiMarkup";
+import { noTestTitle } from "@/lib/aiMarkup";
 import { cn } from "@/lib/utils";
 
 /*
@@ -466,7 +466,7 @@ export function FigureView({ spec }: { spec: FigureSpec }) {
       data-align={spec.align}
       data-labeled={spec.labels.length > 0 ? "" : undefined}
       data-no-test={spec.noTest ? "" : undefined}
-      title={spec.noTest ? NO_TEST_TITLE : undefined}
+      title={spec.noTest ? noTestTitle() : undefined}
       style={{ "--fig-w": `${spec.width}%` } as CSSProperties}
     >
       <FigureContent spec={spec} />

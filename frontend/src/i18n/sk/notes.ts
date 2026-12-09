@@ -190,7 +190,7 @@ export const notes: Messages["notes"] = {
     cancel: "Zrušiť",
     keepCorrection: "Ponechať opravu od AI",
     keepOriginal: "Ponechať môj pôvodný text",
-    typeMyself: "AI sa pomýlila aj tu - napíšem správny text sám",
+    typeMyself: "AI sa pomýlila aj tu - správny text napíšem ručne",
     removeAdded: "Odstrániť text pridaný AI",
     addedByAi: "Pridala AI, v pôvodných poznámkach nie je",
     addedByAiOptions: "Pridala AI. Možnosti otvoríš pravým kliknutím alebo dlhým podržaním.",
@@ -242,6 +242,13 @@ export const notes: Messages["notes"] = {
     deleteFile: "Vymazať súbor",
     deleteTitle: "Vymazať tento súbor?",
     deleteDescription: "Súbor sa natrvalo odstráni. Samotnej poznámky sa to nedotkne.",
+  },
+  promptOptions: {
+    handwritten: { label: "Ručne písané poznámky", description: "Fotky alebo naskenované PDF poznámok písaných rukou." },
+    presentation: { label: "Prezentácia", description: "Snímky z hodiny: PowerPoint, PDF alebo snímky obrazovky." },
+    exact: { label: "Prepísať presne", description: "Rovnaké slová v rovnakom poradí. Nič sa nepreformuluje, nepridá ani nevynechá." },
+    tidy: { label: "Upratať", description: "Môže opraviť chyby a nejasné formulácie a trochu inak naformátovať text. Nič nové nepridá." },
+    free: { label: "Voľne prepracovať", description: "Zachová myšlienky a všetko, čo tam je, ale môže zmeniť štruktúru, vysvetliť a doplniť, čo pomôže." },
   },
   copyPrompt: {
     buttonTitle: "Získať prompt pre ChatGPT / Claude na prevod ručne písaných poznámok alebo prezentácie do Markdownu",
