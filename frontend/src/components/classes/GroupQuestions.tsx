@@ -21,7 +21,7 @@ export function GroupQuestions({
   return (
     <div className={cn(compact ? "space-y-3" : "space-y-5")}>
       {questions.map((q) => (
-        <fieldset key={q.id} disabled={disabled}>
+        <fieldset key={q.id} disabled={disabled} className={cn(q.showIf && "border-l border-rule pl-3")}>
           <legend className={cn("font-medium text-fg", compact ? "text-[0.8125rem]" : "text-sm")}>{q.label}</legend>
           <div className="mt-1.5 flex flex-wrap gap-1.5" role="radiogroup" aria-label={q.label}>
             {q.answers.map((a) => {

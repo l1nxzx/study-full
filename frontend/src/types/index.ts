@@ -155,6 +155,8 @@ export interface ScheduleEvent {
   changes?: LessonChanges | null;
   /** From a class's shared timetable: a group lesson you haven't said whether you attend. */
   pendingGroup?: boolean;
+  /** From a class's shared timetable: missing from EduPage's export but part of the usual week. */
+  probablyCancelled?: boolean;
   createdAt: string;
   updatedAt: string;
 }
@@ -387,4 +389,6 @@ export interface ClassTimetable {
   prefersOwnLink: boolean;
   /** For the admin: everyone's answers. */
   memberAnswers: { userId: string; email: string; name: string | null; answers: Record<string, string> }[] | null;
+  /** For the admin: answers people are in that no link covers yet, and how many haven't answered. */
+  attention: { uncovered: { questionId: string; answerId: string; members: number }[]; unansweredMembers: number } | null;
 }
