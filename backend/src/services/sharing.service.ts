@@ -8,6 +8,7 @@ import { addAttachment, listAttachmentsForNote } from "./attachments.service";
 import { keepVersion } from "./noteVersions.service";
 import { activeClassIds } from "./classGroups.service";
 import { getConfig as getClassQuestions, groupKey, groupLabel, groupsOf } from "./classQuestions.service";
+import { chooseSubject, placeSharedNotes } from "./sharedSubjects.service";
 import { invalidateStatsAnswers } from "../utils/statsCache";
 
 // Sharing a note, the way a shared document works: the owner lists people by email, each a viewer
@@ -118,6 +119,8 @@ async function sharingView(note: any) {
     linkAccess: (note.linkAccess as "restricted" | "anyone" | undefined) ?? "restricted",
     linkVersion: ((note.linkVersion as LinkVersion | undefined) ?? "live") as LinkVersion,
     allowCopy: note.allowCopy !== false,
+    // Whether people it's shared with see it under their subject with the same code.
+    shareSubject: note.shareSubject !== false,
     blocked: ((note.blockedEmails ?? []) as string[]).slice(),
     people: ((note.sharedWith ?? []) as SharedPerson[]).map(({ email, role }) => ({ email, role })),
     // Classes (or groups of them) it is shared with: everyone in it, as long as they are in it.
@@ -203,6 +206,7 @@ export async function updateSharing(owner: AuthPayload, noteId: string, input: U
     linkAccess: input.linkAccess,
     linkVersion,
     allowCopy: input.allowCopy ?? note.allowCopy !== false,
+    shareSubject: input.shareSubject ?? note.shareSubject !== false,
     sharedWith: people,
     sharedEmails: people.map((p) => p.email),
     blockedEmails: blocked,
@@ -331,9 +335,10 @@ export async function addSharedFigure(viewer: AuthPayload, token: string, file: 
 export async function listSharedWithMe(viewer: AuthPayload) {
   const snapshot = await notes
     .where("sharedEmails", "array-contains", viewer.email.toLowerCase())
-    .select("userId", "title", "date", "updatedAt", "shareToken", "sharedWith")
+    .select("userId", "title", "date", "updatedAt", "shareToken", "sharedWith", "subjectId", "shareSubject")
     .get();
   const docs = snapshot.docs.map((doc) => ({ id: doc.id, ...doc.data() }) as any).filter((n) => n.userId !== viewer.userId);
+  const placed = await placeSharedNotes(viewer.userId, docs);
   const ownerIds = [...new Set(docs.map((n) => n.userId as string))];
   const owners = new Map<string, { name: string | null; email: string | null }>();
   await Promise.all(
@@ -351,6 +356,8 @@ export async function listSharedWithMe(viewer: AuthPayload) {
       updatedAt: n.updatedAt?.toDate?.().toISOString() ?? null,
       role: roleFor(n, viewer) as ShareRole,
       owner: owners.get(n.userId) ?? { name: null, email: null },
+      subjectId: placed.get(n.id)?.subjectId ?? null,
+      subjectChosen: placed.get(n.id)?.chosen ?? false,
     }))
     .sort((a, b) => (b.updatedAt ?? "").localeCompare(a.updatedAt ?? ""));
 }
@@ -391,6 +398,7 @@ export async function listSavedSharedNotes(viewer: AuthPayload) {
   const ownerIds = [...new Set([...byId.values()].map((n) => n.userId as string))];
   const ownerDocs = ownerIds.length ? await db.getAll(...ownerIds.map((id) => users.doc(id))) : [];
   const owners = new Map(ownerDocs.map((d) => [d.id, (d.data()?.name as string | undefined) ?? null]));
+  const placed = await placeSharedNotes(viewer.userId, [...byId.values()].filter((n) => n.userId !== viewer.userId));
 
   return Promise.all(
     refs.map(async (ref) => {
@@ -398,10 +406,19 @@ export async function listSavedSharedNotes(viewer: AuthPayload) {
       const role = note ? roleFor(note, viewer) : null;
       const base = { noteId: ref.noteId as string, token: ref.token as string, addedAt: ref.addedAt as string };
       if (!note || !role || role === "owner") {
-        return { ...base, access: "lost" as const, title: ref.title as string, date: null, role: null, ownerName: null };
+        return { ...base, access: "lost" as const, title: ref.title as string, date: null, role: null, ownerName: null, subjectId: null, subjectChosen: false };
       }
       const text = await viewedText(note, role);
-      return { ...base, access: "ok" as const, title: text.title, date: text.date, role: role as ShareRole, ownerName: owners.get(note.userId) ?? null };
+      return {
+        ...base,
+        access: "ok" as const,
+        title: text.title,
+        date: text.date,
+        role: role as ShareRole,
+        ownerName: owners.get(note.userId) ?? null,
+        subjectId: placed.get(note.id)?.subjectId ?? null,
+        subjectChosen: placed.get(note.id)?.chosen ?? false,
+      };
     })
   );
 }
@@ -489,7 +506,7 @@ export async function classNotesForMe(user: AuthPayload) {
   for (let i = 0; i < classIds.length; i += 30) {
     const snap = await notes
       .where("sharedClassIds", "array-contains-any", classIds.slice(i, i + 30))
-      .select("userId", "title", "date", "updatedAt", "shareToken", "subjectId", "sharedClasses", "sharedWith", "blockedEmails", "linkAccess", "linkVersion", "published")
+      .select("userId", "title", "date", "updatedAt", "shareToken", "subjectId", "shareSubject", "sharedClasses", "sharedWith", "blockedEmails", "linkAccess", "linkVersion", "published")
       .get();
     snap.docs.forEach((d) => found.set(d.id, { id: d.id, ...d.data() }));
   }
@@ -514,8 +531,15 @@ export async function classNotesForMe(user: AuthPayload) {
         groupName: via.group ? await groupLabel(via.classId, via.group.questionId, via.group.answerId) : null,
         authorId: n.userId as string,
         authorSubjectId: (n.subjectId as string | null | undefined) ?? null,
+        shareSubject: n.shareSubject !== false,
       };
     })
   );
   return rows.filter((r): r is NonNullable<typeof r> => r !== null);
+}
+
+/** Your choice of subject for a note shared with you: one of yours, none (null), or automatic (undefined). */
+export async function chooseSharedNoteSubject(user: AuthPayload, noteId: string, subjectId: string | null | undefined) {
+  await getReadableNote(user, noteId);
+  await chooseSubject(user.userId, noteId, subjectId);
 }

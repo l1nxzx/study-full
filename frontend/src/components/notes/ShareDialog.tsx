@@ -12,6 +12,7 @@ import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useAuth } from "@/hooks/useAuth";
+import { AudiencePicker } from "@/components/classes/AudiencePicker";
 import { audienceKey, useAudiences } from "@/hooks/useClassGroups";
 import { useBlockPerson, useNoteSharing, usePublishVersion, useUpdateSharing } from "@/hooks/useSharing";
 import { useToast } from "@/hooks/useToast";
@@ -70,6 +71,7 @@ export function ShareDialog({ open, onOpenChange, noteId, noteTitle }: { open: b
     linkAccess: "restricted",
     linkVersion: "live",
     allowCopy: true,
+    shareSubject: true,
     blocked: [],
     classes: [],
     people: [],
@@ -78,11 +80,12 @@ export function ShareDialog({ open, onOpenChange, noteId, noteTitle }: { open: b
   const ownEmail = user?.email.toLowerCase() ?? "";
 
   // Every change sends the whole setting, with the parts not being changed as they are.
-  function save(next: Partial<Pick<NoteSharing, "linkAccess" | "linkVersion" | "allowCopy" | "blocked" | "people" | "classes">>) {
+  function save(next: Partial<Pick<NoteSharing, "linkAccess" | "linkVersion" | "allowCopy" | "shareSubject" | "blocked" | "people" | "classes">>) {
     return update.mutateAsync({
       linkAccess: current.linkAccess,
       linkVersion: current.linkVersion,
       allowCopy: current.allowCopy,
+      shareSubject: current.shareSubject,
       blocked: current.blocked,
       classes: current.classes,
       people: current.people,
@@ -315,29 +318,17 @@ export function ShareDialog({ open, onOpenChange, noteId, noteTitle }: { open: b
             </ul>
           )}
           {unshared.length > 0 && !isLoading && (
-            <Select value="" onValueChange={addClass}>
-              <SelectTrigger className={cn(inlineSelect, "-ml-2 mt-1 text-accent [&>svg]:hidden")} aria-label={t.shareWithClass}>
-                <span className="flex items-center gap-1.5">
+            <div className="-ml-2 mt-1">
+              <AudiencePicker
+                exclude={sharedKeys}
+                onPick={(a) => a && addClass(audienceKey(a))}
+                trigger={
+                  <Button variant="ghost" size="sm" className="h-8 gap-1.5 whitespace-nowrap px-2 text-[0.8125rem] text-accent hover:text-accent">
                   <Users className="size-3.5" /> {t.shareWithClass}
-                </span>
-              </SelectTrigger>
-              <SelectContent align="start" className="w-72">
-                {unshared.map((a) => (
-                  <SelectItem key={audienceKey(a)} value={audienceKey(a)}>
-                    {a.group ? (
-                      <span className="pl-3">
-                        <span className="text-fg-faint">{a.className} · </span>
-                        {a.groupName}
-                      </span>
-                    ) : (
-                      <>
-                        {a.className} <span className="text-fg-faint">{t.wholeClass}</span>
-                      </>
-                    )}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+                </Button>
+                }
+              />
+            </div>
           )}
         </section>
 
@@ -381,10 +372,11 @@ export function ShareDialog({ open, onOpenChange, noteId, noteTitle }: { open: b
           </button>
 
           {moreOpen && (
-            <div className="mt-2 space-y-4 px-1 pl-7">
-              <div>
+            // One row per setting: what it is on the left, the control on the right, its effect below.
+            <div className="mt-2 divide-y divide-rule rounded-md border border-rule">
+              <div className="px-3 py-2.5">
                 <div className="flex items-center justify-between gap-3">
-                  <span className="text-[0.8125rem] text-fg">{t.linkShows}</span>
+                  <span className="text-[0.8125rem] font-medium text-fg">{t.linkShows}</span>
                   <Select value={current.linkVersion} onValueChange={(v) => void save({ linkVersion: v as LinkVersion }).catch(failed(t.failed.linkVersion))} disabled={isLoading}>
                     <SelectTrigger className={cn(inlineSelect, "-mr-2")} aria-label={t.whichVersion}>
                       <SelectValue />
@@ -404,7 +396,7 @@ export function ShareDialog({ open, onOpenChange, noteId, noteTitle }: { open: b
                 </p>
                 {publishedMode && current.published && (
                   current.published.hasChanges ? (
-                    <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1">
+                    <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1">
                       <Button size="sm" variant="outline" onClick={publishCurrent} disabled={publish.isPending}>
                         {publish.isPending ? t.updating : t.updateToCurrent}
                       </Button>
@@ -418,37 +410,48 @@ export function ShareDialog({ open, onOpenChange, noteId, noteTitle }: { open: b
                 )}
               </div>
 
-              <label className="flex cursor-pointer items-start gap-2.5">
+              <label className="flex cursor-pointer items-center justify-between gap-3 px-3 py-2.5">
+                <span className="min-w-0">
+                  <span className="block text-[0.8125rem] font-medium text-fg">{t.allowCopy}</span>
+                  <span className="block text-meta text-fg-muted">{t.allowCopyHint}</span>
+                </span>
                 <Checkbox
-                  className="mt-0.5"
                   checked={current.allowCopy}
                   disabled={isLoading}
                   onCheckedChange={(checked) => void save({ allowCopy: checked === true }).catch(failed(t.failed.copying))}
                 />
-                <span className="min-w-0">
-                  <span className="block text-[0.8125rem] text-fg">{t.allowCopy}</span>
-                  <span className="block text-meta text-fg-muted">{t.allowCopyHint}</span>
-                </span>
               </label>
 
-              <div>
-                <p className="text-[0.8125rem] text-fg">{t.blockedHeading}</p>
+              <label className="flex cursor-pointer items-center justify-between gap-3 px-3 py-2.5">
+                <span className="min-w-0">
+                  <span className="block text-[0.8125rem] font-medium text-fg">{t.shareSubject}</span>
+                  <span className="block text-meta text-fg-muted">{t.shareSubjectHint}</span>
+                </span>
+                <Checkbox
+                  checked={current.shareSubject}
+                  disabled={isLoading}
+                  onCheckedChange={(checked) => void save({ shareSubject: checked === true }).catch(failed(t.failed.shareSubject))}
+                />
+              </label>
+
+              <div className="px-3 py-2.5">
+                <div className="flex items-center justify-between gap-3">
+                  <span className="text-[0.8125rem] font-medium text-fg">{t.blockedHeading}</span>
+                  <span className="text-meta text-fg-faint">{current.blocked.length || t.none}</span>
+                </div>
                 {current.blocked.length === 0 ? (
                   <p className="text-meta text-fg-muted">{t.nobodyBlocked}</p>
                 ) : (
-                  <>
-                    <p className="text-meta text-fg-muted">{t.blockedHint}</p>
-                    <ul className="mt-1 divide-y divide-rule">
-                      {current.blocked.map((email) => (
-                        <li key={email} className="flex items-center justify-between gap-3 py-1">
-                          <span className="min-w-0 truncate text-[0.8125rem] text-fg-muted">{email}</span>
-                          <Button variant="ghost" size="sm" onClick={() => unblock(email)} disabled={update.isPending}>
-                            {t.unblock}
-                          </Button>
-                        </li>
-                      ))}
-                    </ul>
-                  </>
+                  <ul className="mt-1 divide-y divide-rule">
+                    {current.blocked.map((email) => (
+                      <li key={email} className="flex items-center justify-between gap-3 py-1">
+                        <span className="min-w-0 truncate text-[0.8125rem] text-fg-muted">{email}</span>
+                        <Button variant="ghost" size="sm" onClick={() => unblock(email)} disabled={update.isPending}>
+                          {t.unblock}
+                        </Button>
+                      </li>
+                    ))}
+                  </ul>
                 )}
               </div>
             </div>

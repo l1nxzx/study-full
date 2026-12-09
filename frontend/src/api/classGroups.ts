@@ -94,8 +94,9 @@ export interface ClassFeedNote {
   classId: string;
   className: string;
   groupName: string | null;
-  /** Your subject with the same code as the author's, or null. */
+  /** Your subject it goes under; `subjectChosen` when you picked it (or none) yourself. */
   subjectId: string | null;
+  subjectChosen: boolean;
 }
 
 /** A ready class test a classmate shared with a class (or group) you're in. */

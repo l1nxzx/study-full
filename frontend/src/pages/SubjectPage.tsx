@@ -3,6 +3,7 @@ import { Link, Navigate, useParams } from "react-router-dom";
 import { Page, PageHeader, Section } from "@/components/layout/PageHeader";
 import { ClassNoteRow, ClassTestRow } from "@/components/classes/ClassFeedRows";
 import { NoteRow } from "@/components/notes/NoteRow";
+import { SavedNoteRow } from "@/components/notes/SavedNoteRow";
 import { ClassCard } from "@/components/schedule/ClassCard";
 import { ClassSessionFormDialog } from "@/components/schedule/ClassSessionFormDialog";
 import { EmptyState } from "@/components/shared/EmptyState";
@@ -15,6 +16,7 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useClassFeed } from "@/hooks/useClassGroups";
 import { usePreferences } from "@/hooks/usePreferences";
+import { useSavedSharedNotes } from "@/hooks/useSharing";
 import { useSubject } from "@/hooks/useSubjects";
 import { useDeleteTask, useUpdateTask } from "@/hooks/useTasks";
 import { useT } from "@/i18n";
@@ -31,6 +33,11 @@ export function SubjectPage() {
   const hiddenIds = new Set(preferences.hiddenClassNotes ?? []);
   const classNotes = preferences.showClassNotes === false ? [] : (classFeed?.notes ?? []).filter((n) => n.subjectId === id && !hiddenIds.has(n.id));
   const classTests = (classFeed?.tests ?? []).filter((x) => x.subjectId === id);
+  // Shared notes you added to your list, placed under this subject (they win over the class copy).
+  const { data: savedShared } = useSavedSharedNotes();
+  const savedHere = (savedShared ?? []).filter((n) => n.access === "ok" && n.subjectId === id);
+  const savedIds = new Set(savedHere.map((n) => n.noteId));
+  const classNotesHere = classNotes.filter((n) => !savedIds.has(n.id));
   const updateTask = useUpdateTask();
   const deleteTask = useDeleteTask();
 
@@ -110,10 +117,13 @@ export function SubjectPage() {
             )}
           </Section>
 
-          {(classNotes.length > 0 || classTests.length > 0) && (
+          {(savedHere.length > 0 || classNotesHere.length > 0 || classTests.length > 0) && (
             <Section title={tp.fromClasses} description={tp.fromClassesHint}>
               <div className="divide-y divide-rule">
-                {classNotes.map((note) => (
+                {savedHere.map((note) => (
+                  <SavedNoteRow key={`s-${note.noteId}`} note={note} onRemove={() => undefined} />
+                ))}
+                {classNotesHere.map((note) => (
                   <ClassNoteRow key={`n-${note.id}`} note={note} showSubject={false} />
                 ))}
                 {classTests.map((test) => (

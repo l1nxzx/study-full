@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import type { ClassFeedNote, ClassFeedTest } from "@/api/classGroups";
 import { SubjectLabel } from "@/components/shared/SubjectSwatch";
 import { Button } from "@/components/ui/button";
+import { SharedSubjectMenu } from "@/components/notes/SharedSubjectMenu";
 import { useT } from "@/i18n";
 import { formatDateShort } from "@/lib/date";
 import type { Subject } from "@/types";
@@ -56,6 +57,7 @@ export function ClassNoteRow({
   return (
     <div className="flex items-start gap-1">
       {row}
+      <SharedSubjectMenu noteId={note.id} subjectId={note.subjectId} chosen={note.subjectChosen} />
       <Button variant="ghost" size="icon-sm" className="mt-2.5 shrink-0 text-fg-faint" onClick={onHide} aria-label={t.hideClassNote(note.title)} title={t.hideClassNoteTitle}>
         <EyeOff />
       </Button>

@@ -250,6 +250,9 @@ export const account: Messages["account"] = {
   classGroups: {
     tab: "Skupiny",
     intro: "Skupiny sú časti triedy, napríklad 1. skupina španielčiny. Poznámku alebo test môžeš zdieľať len s jednou skupinou namiesto celej triedy.",
+    wholeClass: "Celá trieda",
+    whoIsWhere: "Kto je v ktorej skupine",
+    nobodyYet: "Zatiaľ nikto",
     yourGroups: "Tvoje skupiny",
     yourGroupsHint: "Aby ti prišlo to, čo sa zdieľa s tvojimi skupinami.",
     noQuestions: "Správca triedy zatiaľ nenastavil skupiny.",
@@ -280,7 +283,7 @@ export const account: Messages["account"] = {
     discard: "Zahodiť zmeny",
     unsaved: "Neuložené zmeny",
     questionsCount: (n: number) => (n === 0 ? "Zatiaľ žiadne otázky" : n === 1 ? "1 otázka" : n <= 4 ? `${n} otázky` : `${n} otázok`),
-    membersGroups: "Kto je v ktorej skupine",
+    membersGroups: "Zmeniť skupiny ľudí",
     notPicked: "Nevybraté",
     answeredCount: (done: number, total: number) => `Odpovedalo ${done} z ${total}`,
     onlyMissing: "Iba tí, čo ešte neodpovedali",
@@ -297,6 +300,18 @@ export const account: Messages["account"] = {
     skip: "Teraz preskočiť",
     banner: (cls: string) => `Vyber si skupiny v triede ${cls}, aby ti prišlo, čo sa s nimi zdieľa.`,
     bannerAction: "Vybrať",
+  },
+  welcome: {
+    languageTitle: "Vitaj v Study",
+    languageText: "Aký jazyk chceš používať?",
+    languageFooter: "Kedykoľvek ho zmeníš v Nastaveniach.",
+    nameTitle: "Ako ťa máme volať?",
+    nameText: "Stačí krstné meno.",
+    namePlaceholder: "Tvoje meno",
+    nameFooter: "Zmeniť ho môžeš v Nastaveniach.",
+    continue: "Pokračovať",
+    skip: "Preskočiť",
+    couldNotSave: "Meno sa nepodarilo uložiť",
   },
   timetableGuide: {
     title: "Pridaj si rozvrh",
@@ -323,6 +338,7 @@ export const account: Messages["account"] = {
   },
 
   classPage: {
+    allClasses: "Všetky triedy",
     noNotesTitle: "S triedou zatiaľ nie sú zdieľané žiadne poznámky",
     noNotesDescription: "Otvor niektorú zo svojich poznámok, zvoľ Zdieľať a potom Zdieľať s triedou. Každý v triede ju potom môže čítať (alebo upravovať, ak to povolíš).",
     yours: "Tvoja",

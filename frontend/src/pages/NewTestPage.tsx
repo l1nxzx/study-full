@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { formatDistanceToNow, parseISO } from "date-fns";
-import { Search } from "lucide-react";
+import { ChevronDown, Search } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { getErrorMessage } from "@/api/client";
@@ -19,6 +19,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
 import { useAiStatus } from "@/hooks/useAiStatus";
 import { useNotes } from "@/hooks/useNotes";
+import { AudiencePicker } from "@/components/classes/AudiencePicker";
 import { audienceKey, useAllClassNotes, useAudiences, useMyClasses } from "@/hooks/useClassGroups";
 import { useSubjects } from "@/hooks/useSubjects";
 import { rememberWritingTest } from "@/hooks/useTestWritingWatcher";
@@ -411,26 +412,18 @@ export function NewTestPage() {
             {activeClasses.length > 0 && (
               <div className="mt-3 flex items-center gap-2">
                 <span className="text-[0.8125rem] text-fg-muted">{t.tests.newTest.shareWith}</span>
-                <Select value={shareWith} onValueChange={setShareWith}>
-                  <SelectTrigger className="h-8 w-auto gap-1.5 text-[0.8125rem] sm:h-8" aria-label={t.tests.newTest.shareLabel}>
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="none">{t.tests.newTest.nobody}</SelectItem>
-                    {audiences.map((a) => (
-                      <SelectItem key={audienceKey(a)} value={audienceKey(a)}>
-                        {a.group ? (
-                          <span className="pl-3">
-                            <span className="text-fg-faint">{a.className} · </span>
-                            {a.groupName}
-                          </span>
-                        ) : (
-                          a.className
-                        )}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                <AudiencePicker
+                  noneLabel={t.tests.newTest.nobody}
+                  onPick={(a) => setShareWith(a ? audienceKey(a) : "none")}
+                  trigger={
+                    <Button variant="outline" size="sm" className="h-8 max-w-60 gap-1.5 text-[0.8125rem]" aria-label={t.tests.newTest.shareLabel}>
+                      <span className="truncate">
+                        {shareAudience ? (shareAudience.groupName ? `${shareAudience.className} · ${shareAudience.groupName}` : shareAudience.className) : t.tests.newTest.nobody}
+                      </span>
+                      <ChevronDown className="size-3.5 shrink-0 text-fg-faint" />
+                    </Button>
+                  }
+                />
               </div>
             )}
           </div>

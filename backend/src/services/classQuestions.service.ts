@@ -114,15 +114,23 @@ export async function questionsView(userId: string, classId: string) {
   const [config, myMember] = await Promise.all([getConfig(classId), members.doc(`${classId}_${userId}`).get()]);
   const myAnswers = (myMember.data()?.groupAnswers ?? {}) as Record<string, string>;
 
-  let memberAnswers: { userId: string; email: string; name: string | null; answers: Record<string, string> }[] | null = null;
-  if (isAdmin) {
-    const list = await members.where("classId", "==", classId).get();
-    const ids = list.docs.map((d) => d.data().userId as string);
-    const userDocs = ids.length ? await db.getAll(...ids.map((id) => users.doc(id))) : [];
-    const names = new Map(userDocs.map((d) => [d.id, (d.data()?.name as string | undefined) ?? null]));
-    memberAnswers = list.docs
-      .map((d) => ({ userId: d.data().userId as string, email: d.data().email as string, name: names.get(d.data().userId) ?? null, answers: (d.data().groupAnswers ?? {}) as Record<string, string> }))
-      .sort((a, b) => a.email.localeCompare(b.email));
+  // Everyone's answers: the admin sees and sets them; members see who is in each group (names only),
+  // to know whom to ask for notes.
+  const list = await members.where("classId", "==", classId).get();
+  const ids = list.docs.map((d) => d.data().userId as string);
+  const userDocs = ids.length ? await db.getAll(...ids.map((id) => users.doc(id))) : [];
+  const names = new Map(userDocs.map((d) => [d.id, (d.data()?.name as string | undefined) ?? null]));
+  const all = list.docs
+    .map((d) => ({ userId: d.data().userId as string, email: d.data().email as string, name: names.get(d.data().userId) ?? null, answers: (d.data().groupAnswers ?? {}) as Record<string, string> }))
+    .sort((a, b) => (a.name ?? a.email).localeCompare(b.name ?? b.email));
+  const memberAnswers = isAdmin ? all : null;
+  const groupMembers: Record<string, string[]> = {};
+  for (const m of all) {
+    for (const q of visibleQuestions(config.questions, m.answers)) {
+      const a = m.answers[q.id];
+      if (!a) continue;
+      (groupMembers[groupKey(q.id, a)] ??= []).push(m.name ?? m.email.split("@")[0]);
+    }
   }
   const unansweredMembers = memberAnswers
     ? memberAnswers.filter((m) => visibleQuestions(config.questions, m.answers).some((q) => !m.answers[q.id])).length
@@ -136,6 +144,8 @@ export async function questionsView(userId: string, classId: string) {
     unanswered: visibleQuestions(config.questions, myAnswers).filter((q) => !myAnswers[q.id]).map((q) => q.id),
     memberAnswers,
     unansweredMembers,
+    /** Names of the people in each group ("questionId:answerId"). */
+    groupMembers,
   };
 }
 

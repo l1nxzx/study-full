@@ -3,13 +3,15 @@ import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { useT } from "@/i18n";
 import { formatDateShort } from "@/lib/date";
-import type { SavedSharedNote } from "@/types";
+import type { SavedSharedNote, Subject } from "@/types";
+import { SubjectLabel } from "@/components/shared/SubjectSwatch";
+import { SharedSubjectMenu } from "./SharedSubjectMenu";
 
 /**
  * A note someone shared, added to the notes list. It looks like the user's own notes, marked as
  * shared; once the owner withdraws access it stays in the list, says so, and can be removed.
  */
-export function SavedNoteRow({ note, onRemove, removing }: { note: SavedSharedNote; onRemove: () => void; removing?: boolean }) {
+export function SavedNoteRow({ note, onRemove, removing, subject }: { note: SavedSharedNote; onRemove: () => void; removing?: boolean; subject?: Subject }) {
   const t = useT().notes;
   if (note.access === "lost") {
     return (
@@ -29,12 +31,15 @@ export function SavedNoteRow({ note, onRemove, removing }: { note: SavedSharedNo
 
   const access = note.role === "editor" ? t.shared.canEdit : t.shared.viewOnly;
   return (
-    <Link to={`/shared/${note.token}`} className="group flex gap-6 py-3.5 transition-opacity active:opacity-60">
+    <div className="flex items-start gap-1">
+    <Link to={`/shared/${note.token}`} className="group flex min-w-0 flex-1 gap-6 py-3.5 transition-opacity active:opacity-60">
       <div className="min-w-0 flex-1">
         <p className="truncate font-serif text-[1.0625rem] font-medium leading-snug text-fg transition-colors [font-variation-settings:'opsz'_20] group-hover:text-accent">
           {note.title}
         </p>
         <p className="mt-1.5 flex items-center gap-1.5 text-meta text-fg-faint">
+          {subject && <SubjectLabel name={subject.name} color={subject.color} />}
+          {subject && <span aria-hidden>·</span>}
           <Users className="size-3.5 shrink-0" />
           <span className="truncate">
             {t.savedRow.shared(note.ownerName || null, access)}
@@ -53,5 +58,7 @@ export function SavedNoteRow({ note, onRemove, removing }: { note: SavedSharedNo
         </div>
       )}
     </Link>
+    <SharedSubjectMenu noteId={note.noteId} subjectId={note.subjectId} chosen={note.subjectChosen} />
+    </div>
   );
 }

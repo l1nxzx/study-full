@@ -244,6 +244,9 @@ export const account = {
   classGroups: {
     tab: "Groups",
     intro: "Groups are parts of the class, like Spanish group 1. A note or test can be shared with one group instead of the whole class.",
+    wholeClass: "Whole class",
+    whoIsWhere: "Who is in each group",
+    nobodyYet: "Nobody yet",
     yourGroups: "Your groups",
     yourGroupsHint: "So you get what's shared with your groups.",
     noQuestions: "The class admin hasn't set up groups yet.",
@@ -274,7 +277,7 @@ export const account = {
     discard: "Discard changes",
     unsaved: "Unsaved changes",
     questionsCount: (n: number) => (n === 0 ? "No questions yet" : n === 1 ? "1 question" : `${n} questions`),
-    membersGroups: "Who is in which group",
+    membersGroups: "Change people's groups",
     notPicked: "Not picked",
     answeredCount: (done: number, total: number) => `${done} of ${total} answered`,
     onlyMissing: "Only people with unanswered questions",
@@ -290,6 +293,18 @@ export const account = {
     skip: "Skip for now",
     banner: (cls: string) => `Pick your groups in ${cls}, so you get what's shared with them.`,
     bannerAction: "Pick now",
+  },
+  welcome: {
+    languageTitle: "Welcome to Study",
+    languageText: "Which language would you like?",
+    languageFooter: "You can change it any time in Settings.",
+    nameTitle: "What should we call you?",
+    nameText: "Your first name is enough.",
+    namePlaceholder: "Your name",
+    nameFooter: "You can change it in Settings.",
+    continue: "Continue",
+    skip: "Skip",
+    couldNotSave: "Couldn't save your name",
   },
   timetableGuide: {
     title: "Add your timetable",
@@ -316,6 +331,7 @@ export const account = {
   },
 
   classPage: {
+    allClasses: "All classes",
     noNotesTitle: "No notes shared with the class yet",
     noNotesDescription: "Open one of your notes, choose Share, then Share with a class. Everyone in the class can then read it (or edit it, if you allow).",
     yours: "Yours",

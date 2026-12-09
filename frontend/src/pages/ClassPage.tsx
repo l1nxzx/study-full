@@ -1,7 +1,7 @@
 import { format, parseISO } from "date-fns";
 import { dateLocale, useT } from "@/i18n";
-import { Check, ClipboardPen, Copy, Crown, Link2, NotebookText, RefreshCw, Users } from "lucide-react";
-import { useState } from "react";
+import { ArrowLeft, Check, ClipboardPen, Copy, Crown, Link2, NotebookText, RefreshCw, Users } from "lucide-react";
+import { useEffect, useState } from "react";
 import { Link, Navigate, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import * as api from "@/api/classGroups";
 import { getErrorMessage } from "@/api/client";
@@ -15,6 +15,7 @@ import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useAuth } from "@/hooks/useAuth";
+import { forgetClass, rememberClass } from "@/lib/lastClass";
 import { useClass, useClassAction, useClassNotes, useClassTests, useClassQuestions } from "@/hooks/useClassGroups";
 import { ClassGroupsTab } from "@/components/classes/ClassGroupsTab";
 import { useToast } from "@/hooks/useToast";
@@ -226,6 +227,16 @@ export function ClassPage() {
   const c = t.account.classPage;
   const tt = t.account.classGroups;
   const { data: cls, isLoading, error } = useClass(id);
+  // This class opens again the next time you go to Classes, until you use the back button.
+  const { user } = useAuth();
+  const search = params.toString();
+  useEffect(() => {
+    if (user && cls) rememberClass(user.id, id, search ? `?${search}` : "");
+  }, [user, id, cls, search]);
+  function backToList() {
+    if (user) forgetClass(user.id);
+    navigate("/my-classes");
+  }
   const [renaming, setRenaming] = useState<string | null>(null);
   const [confirm, setConfirm] = useState<"leave" | "delete" | null>(null);
   const rename = useClassAction(id, (name: string) => api.updateClass(id, { name }));
@@ -252,6 +263,7 @@ export function ClassPage() {
     action.mutate(undefined, {
       onSuccess: () => {
         toast({ title: confirm === "leave" ? c.left(cls!.name) : c.deleted(cls!.name) });
+        if (user) forgetClass(user.id);
         navigate("/my-classes", { replace: true });
       },
       onError: (err) => toast({ title: c.didNotWork, description: getErrorMessage(err), variant: "destructive" }),
@@ -279,7 +291,12 @@ export function ClassPage() {
               </Button>
             </form>
           ) : (
-            <h1 className="page-title">{cls.name}</h1>
+            <div className="flex items-center gap-1.5">
+              <Button variant="ghost" size="icon-sm" className="-ml-2 shrink-0" onClick={backToList} aria-label={c.allClasses} title={c.allClasses}>
+                <ArrowLeft />
+              </Button>
+              <h1 className="page-title min-w-0 truncate">{cls.name}</h1>
+            </div>
           )
         }
         description={`${c.memberCount(cls.memberCount)}${isAdmin ? c.youAdmin : ""}`}

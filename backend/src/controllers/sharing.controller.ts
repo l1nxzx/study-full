@@ -56,3 +56,9 @@ export const addFigure = asyncHandler(async (req: Request, res: Response) => {
   if (!req.file) throw AppError.badRequest("No file uploaded", "NO_FILE");
   res.status(201).json(await sharingService.addSharedFigure(req.user!, String(req.params.token), req.file));
 });
+
+export const chooseSubject = asyncHandler(async (req: Request, res: Response) => {
+  const subjectId = req.body.subjectId === "auto" ? undefined : req.body.subjectId;
+  await sharingService.chooseSharedNoteSubject(req.user!, String(req.params.noteId), subjectId);
+  res.status(204).send();
+});

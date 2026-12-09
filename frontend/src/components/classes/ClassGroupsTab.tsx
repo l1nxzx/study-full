@@ -61,6 +61,44 @@ function MyGroups({ classId, groups }: { classId: string; groups: ClassGroups })
   );
 }
 
+/** Who is in each group, laid out like the questions (follow-ups under their answer): whom to ask for notes. */
+function GroupMembersList({ groups }: { groups: ClassGroups }) {
+  const t = useT().account.classGroups;
+  const [open, setOpen] = useState(false);
+  const questions = treeOrder(groups.questions);
+  const answers = (q: ClassQuestion, depth: number): ReactNode =>
+    q.answers.map((a) => {
+      const people = groups.groupMembers[`${q.id}:${a.id}`] ?? [];
+      const followUps = childQuestions(questions, q.id).filter((f) => f.showIf?.answerId === a.id);
+      return (
+        <li key={a.id}>
+          <div className="flex gap-3 py-1.5 text-[0.8125rem]">
+            <span className="w-32 shrink-0 font-medium text-fg">{a.label}</span>
+            <span className={cn("min-w-0", people.length ? "text-fg-muted" : "text-fg-faint")}>{people.length ? people.join(", ") : t.nobodyYet}</span>
+          </div>
+          {followUps.map((f) => (
+            <div key={f.id} className="ml-4 border-l-2 border-rule pl-3">
+              <p className="pt-1 text-meta text-fg-faint">{f.label}</p>
+              <ul>{answers(f, depth + 1)}</ul>
+            </div>
+          ))}
+        </li>
+      );
+    });
+  return (
+    <Section title={t.whoIsWhere} open={open} onToggle={() => setOpen((o) => !o)}>
+      <div className="space-y-4">
+        {childQuestions(questions, null).map((q) => (
+          <div key={q.id}>
+            <p className="border-b border-rule pb-1 text-meta font-medium text-fg-muted">{q.label}</p>
+            <ul className="divide-y divide-rule">{answers(q, 0)}</ul>
+          </div>
+        ))}
+      </div>
+    </Section>
+  );
+}
+
 function QuestionCard({ q, all, onChange, t }: { q: ClassQuestion; all: ClassQuestion[]; onChange: (next: ClassQuestion[]) => void; t: T }) {
   const parent = q.showIf ? all.find((x) => x.id === q.showIf!.questionId) : undefined;
   const siblings = childQuestions(all, q.showIf?.questionId ?? null);
@@ -345,6 +383,7 @@ export function ClassGroupsTab({ classId, isAdmin }: { classId: string; isAdmin:
       {(groups.questions.length > 0 || !isAdmin) && (
         <div className="max-w-[46rem]">
           <MyGroups classId={classId} groups={groups} />
+          {groups.questions.length > 0 && <GroupMembersList groups={groups} />}
         </div>
       )}
       {isAdmin && (
