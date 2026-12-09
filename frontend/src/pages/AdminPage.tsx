@@ -19,6 +19,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useAuth } from "@/hooks/useAuth";
 import { useToast } from "@/hooks/useToast";
+import { dateLocale, tr, useT } from "@/i18n";
 import { cn } from "@/lib/utils";
 
 // Superadmin only. The page is hidden from everyone else, and the server refuses every admin
@@ -35,45 +36,16 @@ function generatePassword(length = 14): string {
   return Array.from(bytes, (b) => ALPHABET[b % ALPHABET.length]).join("");
 }
 
-const codeStatus: Record<adminApi.ReferralCode["status"], string> = { active: "Active", used_up: "Used up", revoked: "Revoked", expired: "Expired" };
-
-const ADMIN_ACTIONS: Record<string, string> = {
-  "referral_code.create": "Created a referral code",
-  "referral_code.revoke": "Revoked a referral code",
-  "user.disable": "Disabled an account",
-  "user.enable": "Enabled an account",
-  "user.password_reset": "Reset a password",
-  "user.allow_classes": "Allowed an account to create classes",
-  "user.disallow_classes": "Stopped an account creating classes",
-  "class.suspend": "Suspended a class",
-  "class.unsuspend": "Lifted a class's suspension",
-  "class.delete": "Deleted a class",
-};
-
-const CLASS_EVENTS: Record<adminApi.ClassActivityType, string> = {
-  created: "created the class",
-  joined: "joined",
-  signed_up: "signed up through the invite link",
-  left: "left",
-  removed: "removed",
-  renamed: "renamed the class",
-  invite_reset: "made a new invite link",
-  invite_on: "turned the invite link on",
-  invite_off: "turned the invite link off",
-  admin_transferred: "made someone else the admin:",
-  suspended: "Suspended by you",
-  unsuspended: "Suspension lifted by you",
-  deleted: "deleted the class",
-};
-
+// Labels are read from the dictionary when they are shown, so they follow the interface language.
 function describeClassEvent(e: adminApi.ClassActivity) {
+  const t = tr().account.admin;
   const who = e.actorEmail ?? "";
-  const what = CLASS_EVENTS[e.type] ?? e.type;
-  const target = e.targetEmail && e.type !== "renamed" ? ` ${e.targetEmail}` : e.type === "renamed" && e.targetEmail ? ` (was ${e.targetEmail})` : "";
-  return `${who ? `${who} ` : ""}${what}${target}`;
+  const what = (t.classEvents as Record<string, string>)[e.type] ?? e.type;
+  const target = e.targetEmail && e.type !== "renamed" ? t.eventTarget(e.targetEmail) : e.type === "renamed" && e.targetEmail ? t.eventRenamedFrom(e.targetEmail) : "";
+  return t.eventLine(who, what, target);
 }
 
-const when = (iso: string | null | undefined) => (iso ? format(parseISO(iso), "d MMM, HH:mm") : "");
+const when = (iso: string | null | undefined) => (iso ? format(parseISO(iso), tr().account.admin.whenPattern, { locale: dateLocale() }) : "");
 
 function useAdminData() {
   const users = useQuery({ queryKey: ["admin", "users"], queryFn: adminApi.listUsers, staleTime: 0 });
@@ -88,10 +60,12 @@ function ResetPasswordDialog({ user, onClose }: { user: adminApi.AdminUser | nul
   const queryClient = useQueryClient();
   const { toast } = useToast();
   const [password, setPassword] = useState("");
+  const t = useT();
+  const a = t.account.admin;
   const reset = useMutation({
     mutationFn: () => adminApi.resetPassword(user!.id, password),
     onSuccess: () => {
-      toast({ title: `Password changed for ${user!.email}`, description: "Their current sessions have ended." });
+      toast({ title: a.passwordChanged(user!.email), description: a.sessionsEnded });
       setPassword("");
       queryClient.invalidateQueries({ queryKey: ["admin", "audit"] });
       onClose();
@@ -102,8 +76,8 @@ function ResetPasswordDialog({ user, onClose }: { user: adminApi.AdminUser | nul
     <Dialog open={user !== null} onOpenChange={(open) => !open && !reset.isPending && onClose()}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Set a new password</DialogTitle>
-          <DialogDescription>For {user?.email}. Their current sessions end, so they sign in again with this password. Send it to them yourself.</DialogDescription>
+          <DialogTitle>{a.setNewPassword}</DialogTitle>
+          <DialogDescription>{a.setNewPasswordDescription(user?.email ?? "")}</DialogDescription>
         </DialogHeader>
         <form
           onSubmit={(e) => {
@@ -112,21 +86,21 @@ function ResetPasswordDialog({ user, onClose }: { user: adminApi.AdminUser | nul
           }}
           className="space-y-4"
         >
-          <Field label="New password" htmlFor="new-password" hint="At least 8 characters.">
+          <Field label={a.newPassword} htmlFor="new-password" hint={a.atLeast8}>
             <div className="flex gap-2">
               <Input id="new-password" value={password} onChange={(e) => setPassword(e.target.value)} minLength={8} autoComplete="off" required />
               <Button type="button" variant="outline" onClick={() => setPassword(generatePassword())}>
-                Generate
+                {a.generate}
               </Button>
             </div>
           </Field>
-          <InlineError>{reset.error ? getErrorMessage(reset.error, "Couldn't change the password") : null}</InlineError>
+          <InlineError>{reset.error ? getErrorMessage(reset.error, a.couldNotChangePassword) : null}</InlineError>
           <DialogFooter>
             <Button type="button" variant="ghost" onClick={onClose} disabled={reset.isPending}>
               Cancel
             </Button>
             <Button type="submit" disabled={reset.isPending || password.length < 8}>
-              {reset.isPending ? "Saving..." : "Set password"}
+              {reset.isPending ? t.common.saving : a.setPassword}
             </Button>
           </DialogFooter>
         </form>
@@ -142,6 +116,7 @@ function useAccountActions() {
   const { toast } = useToast();
   const [pending, setPending] = useState<AccountAction | null>(null);
   const [resetFor, setResetFor] = useState<adminApi.AdminUser | null>(null);
+  const a = useT().account.admin;
   const run = useMutation({
     mutationFn: async ({ kind, user }: AccountAction) => {
       if (kind === "disable" || kind === "enable") await adminApi.setDisabled(user.id, kind === "disable");
@@ -150,22 +125,22 @@ function useAccountActions() {
     onSuccess: (_d, { kind, user }) => {
       setPending(null);
       const titles = {
-        disable: `${user.email} is disabled`,
-        enable: `${user.email} can sign in again`,
-        allow: `${user.email} can create classes`,
-        disallow: `${user.email} can no longer create classes`,
+        disable: a.toastDisabled(user.email),
+        enable: a.toastEnabled(user.email),
+        allow: a.toastAllowed(user.email),
+        disallow: a.toastDisallowed(user.email),
       };
       toast({ title: titles[kind] });
       queryClient.invalidateQueries({ queryKey: ["admin"] });
     },
-    onError: (err) => toast({ title: "Couldn't change the account", description: getErrorMessage(err), variant: "destructive" }),
+    onError: (err) => toast({ title: a.couldNotChangeAccount, description: getErrorMessage(err), variant: "destructive" }),
   });
 
-  const confirmText: Record<AccountAction["kind"], { title: string; body: string; label: string; destructive: boolean }> = {
-    disable: { title: "Disable", body: "They are signed out everywhere and can't sign in until you enable the account again. Their data is kept.", label: "Disable", destructive: true },
-    enable: { title: "Enable", body: "They can sign in again with their password.", label: "Enable", destructive: false },
-    allow: { title: "Let create classes:", body: "They can create up to 3 classes of up to 35 people, and each class's invite link can bring in new accounts without a referral code. You see every class and what happens in it under Classes.", label: "Allow", destructive: false },
-    disallow: { title: "Stop creating classes:", body: "They can't create new classes. Classes they already run keep working; suspend one under Classes if needed.", label: "Stop", destructive: true },
+  const confirmText: Record<AccountAction["kind"], { title: (email: string) => string; body: string; label: string; destructive: boolean }> = {
+    disable: { ...a.confirm.disable, destructive: true },
+    enable: { ...a.confirm.enable, destructive: false },
+    allow: { ...a.confirm.allow, destructive: false },
+    disallow: { ...a.confirm.disallow, destructive: true },
   };
 
   const dialogs = (
@@ -174,7 +149,7 @@ function useAccountActions() {
       <ConfirmDialog
         open={pending !== null}
         onOpenChange={(open) => !open && setPending(null)}
-        title={pending ? `${confirmText[pending.kind].title} ${pending.user.email}?` : ""}
+        title={pending ? confirmText[pending.kind].title(pending.user.email) : ""}
         description={pending ? confirmText[pending.kind].body : ""}
         confirmLabel={pending ? confirmText[pending.kind].label : ""}
         destructive={pending ? confirmText[pending.kind].destructive : false}
@@ -186,13 +161,13 @@ function useAccountActions() {
 
   const menu = (u: adminApi.AdminUser) => (
     <MoreMenu
-      label={`Actions for ${u.email}`}
+      label={a.actionsFor(u.email)}
       items={[
-        { label: "Reset password", onSelect: () => setResetFor(u) },
-        { label: u.canCreateClasses ? "Stop creating classes" : "Allow creating classes", onSelect: () => setPending({ kind: u.canCreateClasses ? "disallow" : "allow", user: u }) },
+        { label: a.resetPassword, onSelect: () => setResetFor(u) },
+        { label: u.canCreateClasses ? a.stopCreatingClasses : a.allowCreatingClasses, onSelect: () => setPending({ kind: u.canCreateClasses ? "disallow" : "allow", user: u }) },
         u.disabled
-          ? { label: "Enable account", onSelect: () => setPending({ kind: "enable", user: u }) }
-          : { label: "Disable account", onSelect: () => setPending({ kind: "disable", user: u }), destructive: true },
+          ? { label: a.enableAccount, onSelect: () => setPending({ kind: "enable", user: u }) }
+          : { label: a.disableAccount, onSelect: () => setPending({ kind: "disable", user: u }), destructive: true },
       ]}
     />
   );
@@ -205,6 +180,7 @@ function AccountsTab({ users, classes }: { users: adminApi.AdminUser[]; classes:
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<"all" | "classes" | "disabled">("all");
   const actions = useAccountActions();
+  const a = useT().account.admin;
   const classNames = new Map(classes.map((c) => [c.id, c.name]));
   const needle = query.trim().toLowerCase();
   const shown = users
@@ -216,7 +192,7 @@ function AccountsTab({ users, classes }: { users: adminApi.AdminUser[]; classes:
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
         <div className="relative sm:w-72">
           <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-fg-faint" />
-          <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search by email or name" aria-label="Search accounts" className="pl-9" />
+          <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder={a.searchPlaceholder} aria-label={a.searchLabel} className="pl-9" />
         </div>
         <Segmented
           label="Show"
@@ -224,14 +200,14 @@ function AccountsTab({ users, classes }: { users: adminApi.AdminUser[]; classes:
           value={filter}
           onChange={setFilter}
           options={[
-            { value: "all", label: `All ${users.length}` },
-            { value: "classes", label: "Can create classes" },
-            { value: "disabled", label: "Disabled" },
+            { value: "all", label: a.allCount(users.length) },
+            { value: "classes", label: a.canCreateClassesFilter },
+            { value: "disabled", label: a.disabled },
           ]}
         />
       </div>
       {shown.length === 0 ? (
-        <p className="py-6 text-sm text-fg-faint">No accounts match.</p>
+        <p className="py-6 text-sm text-fg-faint">{a.noMatch}</p>
       ) : (
         <ul className="mt-4 divide-y divide-rule border-y border-rule">
           {shown.map((u) => {
@@ -245,13 +221,13 @@ function AccountsTab({ users, classes }: { users: adminApi.AdminUser[]; classes:
                     {u.name && <span className="text-fg-muted"> · {u.name}</span>}
                   </p>
                   <p className="mt-0.5 truncate text-meta text-fg-faint">
-                    {isMe ? "You" : u.role === "superadmin" ? "Superadmin" : u.disabled ? <span className="text-bad">Disabled</span> : "Active"}
-                    {u.canCreateClasses && u.role !== "superadmin" && " · can create classes"}
-                    {u.createdAt && ` · joined ${format(new Date(u.createdAt), "d MMM yyyy")}`}
+                    {isMe ? a.you : u.role === "superadmin" ? a.superadmin : u.disabled ? <span className="text-bad">{a.disabled}</span> : a.active}
+                    {u.canCreateClasses && u.role !== "superadmin" && a.canCreateClasses}
+                    {u.createdAt && a.joined(format(new Date(u.createdAt), a.datePattern, { locale: dateLocale() }))}
                     {u.signedUpThroughClass
-                      ? ` · via class ${classNames.get(u.signedUpThroughClass) ?? "(deleted)"}`
+                      ? a.viaClass(classNames.get(u.signedUpThroughClass) ?? a.deletedClass)
                       : u.referralCodeId
-                        ? ` · code ${u.referralCodeId.slice(0, 4)}-…`
+                        ? a.viaCode(u.referralCodeId.slice(0, 4))
                         : ""}
                   </p>
                 </div>
@@ -270,20 +246,21 @@ function AccountsTab({ users, classes }: { users: adminApi.AdminUser[]; classes:
 
 function ClassDetail({ cls }: { cls: adminApi.AdminClass }) {
   const { data, isLoading } = useQuery({ queryKey: ["admin", "classes", cls.id], queryFn: () => adminApi.classDetail(cls.id), staleTime: 0 });
+  const a = useT().account.admin;
   if (isLoading || !data) return <Skeleton className="my-3 h-20 w-full" />;
   return (
     <div className="grid gap-6 pb-4 pt-1 sm:grid-cols-2">
       <div>
-        <p className="group-label border-b border-rule pb-1.5">People</p>
+        <p className="group-label border-b border-rule pb-1.5">{a.people}</p>
         <ul className="max-h-60 divide-y divide-rule overflow-y-auto">
           {data.members.map((m) => (
             <li key={m.userId} className="flex justify-between gap-3 py-1.5 text-[0.8125rem]">
               <span className="min-w-0 truncate text-fg">
                 {m.email}
-                {m.role === "admin" && <span className="text-fg-faint"> · admin</span>}
+                {m.role === "admin" && <span className="text-fg-faint">{a.adminSuffix}</span>}
               </span>
               <span className="shrink-0 text-meta text-fg-faint">
-                {m.via === "signup" ? "new account · " : ""}
+                {m.via === "signup" ? a.newAccountPrefix : ""}
                 {when(m.joinedAt)}
               </span>
             </li>
@@ -291,7 +268,7 @@ function ClassDetail({ cls }: { cls: adminApi.AdminClass }) {
         </ul>
       </div>
       <div>
-        <p className="group-label border-b border-rule pb-1.5">What happened</p>
+        <p className="group-label border-b border-rule pb-1.5">{a.whatHappened}</p>
         <ul className="max-h-60 divide-y divide-rule overflow-y-auto">
           {data.activity.map((e) => (
             <li key={e.id} className="flex justify-between gap-3 py-1.5 text-[0.8125rem]">
@@ -314,35 +291,36 @@ function ClassesTab({ classes, users }: { classes: adminApi.AdminClass[]; users:
   const [deleteFor, setDeleteFor] = useState<adminApi.AdminClass | null>(null);
   const accountActions = useAccountActions();
   const usersById = new Map(users.map((u) => [u.id, u]));
+  const t = useT();
+  const a = t.account.admin;
 
   const suspend = useMutation({
     mutationFn: ({ cls, suspended }: { cls: adminApi.AdminClass; suspended: boolean }) => adminApi.suspendClass(cls.id, suspended, reason.trim()),
     onSuccess: (_d, { cls, suspended }) => {
       setSuspendFor(null);
       setReason("");
-      toast({ title: suspended ? `${cls.name} is suspended` : `${cls.name} is active again` });
+      toast({ title: suspended ? a.suspendedToast(cls.name) : a.activeAgainToast(cls.name) });
       queryClient.invalidateQueries({ queryKey: ["admin"] });
     },
-    onError: (err) => toast({ title: "That didn't work", description: getErrorMessage(err), variant: "destructive" }),
+    onError: (err) => toast({ title: a.didNotWork, description: getErrorMessage(err), variant: "destructive" }),
   });
   const del = useMutation({
     mutationFn: (cls: adminApi.AdminClass) => adminApi.deleteClass(cls.id),
     onSuccess: (_d, cls) => {
       setDeleteFor(null);
-      toast({ title: `${cls.name} was deleted` });
+      toast({ title: a.deletedToast(cls.name) });
       queryClient.invalidateQueries({ queryKey: ["admin"] });
     },
   });
 
   if (classes.length === 0) {
-    return <EmptyState title="No classes yet" description="Allow an account to create classes under Accounts (its menu). Its classes appear here with what happens in them." />;
+    return <EmptyState title={a.noClassesTitle} description={a.noClassesDescription} />;
   }
 
   return (
     <div>
       <p className="text-[0.8125rem] text-fg-muted">
-        Each class holds up to 35 people and its invite link can bring in up to 45 new accounts. Classes that look wrong are listed first. Suspending one
-        stops joining and sign-ups and hides what's shared with it; nobody's own notes are affected.
+        {a.classesIntro}
       </p>
       <ul className="mt-4 divide-y divide-rule border-y border-rule">
         {classes.map((c) => {
@@ -356,12 +334,12 @@ function ClassesTab({ classes, users }: { classes: adminApi.AdminClass[]; users:
                   <span className="min-w-0">
                     <span className="block truncate text-sm font-medium text-fg">
                       {c.name}
-                      {c.suspended && <span className="ml-2 text-meta font-normal text-bad">Suspended</span>}
+                      {c.suspended && <span className="ml-2 text-meta font-normal text-bad">{a.suspended}</span>}
                     </span>
                     <span className="block truncate text-meta text-fg-muted">
-                      {c.admin.email} · {c.memberCount}/{c.maxMembers} people · {c.inviteSignups}/{c.maxInviteSignups} new accounts
-                      {!c.inviteEnabled && " · link off"}
-                      {` · this week +${c.week.signups + c.week.joins} / -${c.week.removed}`}
+                      {a.classMeta(c.admin.email, c.memberCount, c.maxMembers, c.inviteSignups, c.maxInviteSignups)}
+                      {!c.inviteEnabled && a.linkOff}
+                      {a.thisWeek(c.week.signups + c.week.joins, c.week.removed)}
                     </span>
                     {c.flags.length > 0 && (
                       <span className="mt-0.5 flex items-center gap-1 text-meta text-warn">
@@ -371,14 +349,14 @@ function ClassesTab({ classes, users }: { classes: adminApi.AdminClass[]; users:
                   </span>
                 </button>
                 <MoreMenu
-                  label={`Actions for ${c.name}`}
+                  label={a.actionsFor(c.name)}
                   items={[
                     c.suspended
-                      ? { label: "Lift suspension", onSelect: () => suspend.mutate({ cls: c, suspended: false }) }
-                      : { label: "Suspend class", onSelect: () => setSuspendFor(c) },
-                    admin && admin.canCreateClasses && { label: "Stop its admin creating classes", onSelect: () => accountActions.ask({ kind: "disallow", user: admin }) },
-                    admin && !admin.disabled && admin.role !== "superadmin" && { label: "Disable its admin's account", onSelect: () => accountActions.ask({ kind: "disable", user: admin }), destructive: true },
-                    { label: "Delete class", onSelect: () => setDeleteFor(c), destructive: true },
+                      ? { label: a.liftSuspension, onSelect: () => suspend.mutate({ cls: c, suspended: false }) }
+                      : { label: a.suspendClass, onSelect: () => setSuspendFor(c) },
+                    admin && admin.canCreateClasses && { label: a.stopAdminCreating, onSelect: () => accountActions.ask({ kind: "disallow", user: admin }) },
+                    admin && !admin.disabled && admin.role !== "superadmin" && { label: a.disableAdmin, onSelect: () => accountActions.ask({ kind: "disable", user: admin }), destructive: true },
+                    { label: a.deleteClass, onSelect: () => setDeleteFor(c), destructive: true },
                   ]}
                 />
               </div>
@@ -391,10 +369,9 @@ function ClassesTab({ classes, users }: { classes: adminApi.AdminClass[]; users:
       <Dialog open={suspendFor !== null} onOpenChange={(o) => !o && setSuspendFor(null)}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Suspend {suspendFor?.name}?</DialogTitle>
+            <DialogTitle>{a.suspendTitle(suspendFor?.name ?? "")}</DialogTitle>
             <DialogDescription>
-              Nobody can join it or sign up through its link, and what's shared with it can't be opened through the class. People keep their accounts and
-              their own notes. You can lift it any time.
+              {a.suspendDescription}
             </DialogDescription>
           </DialogHeader>
           <form
@@ -404,15 +381,15 @@ function ClassesTab({ classes, users }: { classes: adminApi.AdminClass[]; users:
             }}
             className="space-y-4"
           >
-            <Field label="Reason (optional)" htmlFor="suspend-reason" hint="Shown to the class's members.">
+            <Field label={a.reasonLabel} htmlFor="suspend-reason" hint={a.reasonHint}>
               <Input id="suspend-reason" value={reason} onChange={(e) => setReason(e.target.value)} maxLength={200} />
             </Field>
             <DialogFooter>
               <Button type="button" variant="ghost" onClick={() => setSuspendFor(null)}>
-                Cancel
+                {t.common.cancel}
               </Button>
               <Button type="submit" variant="destructive" disabled={suspend.isPending}>
-                {suspend.isPending ? "Suspending..." : "Suspend"}
+                {suspend.isPending ? a.suspending : a.suspend}
               </Button>
             </DialogFooter>
           </form>
@@ -421,9 +398,9 @@ function ClassesTab({ classes, users }: { classes: adminApi.AdminClass[]; users:
       <ConfirmDialog
         open={deleteFor !== null}
         onOpenChange={(o) => !o && setDeleteFor(null)}
-        title={`Delete ${deleteFor?.name ?? "this class"}?`}
-        description="Everyone leaves the class and loses what was shared with it. Accounts and everyone's own notes, tests and results stay."
-        confirmLabel="Delete class"
+        title={a.deleteTitle(deleteFor?.name ?? null)}
+        description={a.deleteDescription}
+        confirmLabel={a.deleteClass}
         isLoading={del.isPending}
         onConfirm={() => deleteFor && del.mutate(deleteFor)}
       />
@@ -443,6 +420,8 @@ function CodesTab({ codes }: { codes: adminApi.ReferralCode[] }) {
   const [created, setCreated] = useState<adminApi.ReferralCode | null>(null);
   const [toRevoke, setToRevoke] = useState<adminApi.ReferralCode | null>(null);
   const [showAll, setShowAll] = useState(false);
+  const t = useT();
+  const a = t.account.admin;
 
   const create = useMutation({
     mutationFn: () =>
@@ -463,7 +442,7 @@ function CodesTab({ codes }: { codes: adminApi.ReferralCode[] }) {
       setToRevoke(null);
       queryClient.invalidateQueries({ queryKey: ["admin", "codes"] });
     },
-    onError: (err) => toast({ title: "Couldn't revoke the code", description: getErrorMessage(err), variant: "destructive" }),
+    onError: (err) => toast({ title: a.couldNotRevoke, description: getErrorMessage(err), variant: "destructive" }),
   });
 
   const shown = showAll ? codes : codes.filter((c) => c.status === "active");
@@ -478,38 +457,38 @@ function CodesTab({ codes }: { codes: adminApi.ReferralCode[] }) {
         }}
         className="grid grid-cols-[5rem_minmax(0,1fr)] gap-2 sm:grid-cols-[5rem_10rem_minmax(0,1fr)_auto] sm:items-end"
       >
-        <Field label="Uses" htmlFor="code-uses">
+        <Field label={a.uses} htmlFor="code-uses">
           <Input id="code-uses" type="number" min={1} max={100} value={maxUses} onChange={(e) => setMaxUses(e.target.value)} required />
         </Field>
-        <Field label="Expires" htmlFor="code-expires">
+        <Field label={a.expires} htmlFor="code-expires">
           <Input id="code-expires" type="date" value={expires} onChange={(e) => setExpires(e.target.value)} />
         </Field>
-        <Field label="Note (only you see it)" htmlFor="code-note" className="col-span-2 sm:col-span-1">
-          <Input id="code-note" value={note} onChange={(e) => setNote(e.target.value)} maxLength={100} placeholder="e.g. for Anna" />
+        <Field label={a.noteLabel} htmlFor="code-note" className="col-span-2 sm:col-span-1">
+          <Input id="code-note" value={note} onChange={(e) => setNote(e.target.value)} maxLength={100} placeholder={a.notePlaceholder} />
         </Field>
         <Button type="submit" disabled={create.isPending} className="col-span-2 sm:col-span-1">
-          {create.isPending ? "Creating..." : "Create code"}
+          {create.isPending ? t.common.creating : a.createCode}
         </Button>
       </form>
-      <InlineError className="mt-3">{create.error ? getErrorMessage(create.error, "Couldn't create the code") : null}</InlineError>
+      <InlineError className="mt-3">{create.error ? getErrorMessage(create.error, a.couldNotCreateCode) : null}</InlineError>
       {created && (
         <div className="mt-3 flex flex-wrap items-center gap-3 rounded-md border border-accent/40 px-4 py-2.5">
-          <span className="text-sm text-fg-muted">New code</span>
+          <span className="text-sm text-fg-muted">{a.newCode}</span>
           <code className="font-mono text-base tracking-wider text-fg tabular">{created.display}</code>
           <Button variant="ghost" size="sm" onClick={() => void navigator.clipboard?.writeText(created.display)}>
-            Copy
+            {t.common.copy}
           </Button>
         </div>
       )}
 
       <div className="mt-6 flex items-center justify-between">
-        <p className="text-[0.8125rem] text-fg-muted">{showAll ? `All ${codes.length} codes` : `${shown.length} active`}</p>
+        <p className="text-[0.8125rem] text-fg-muted">{showAll ? a.allCodes(codes.length) : a.activeCount(shown.length)}</p>
         <Button variant="link" size="sm" onClick={() => setShowAll((v) => !v)}>
-          {showAll ? "Only active" : "Show all"}
+          {showAll ? a.onlyActive : a.showAll}
         </Button>
       </div>
       {shown.length === 0 ? (
-        <p className="py-4 text-sm text-fg-faint">No {showAll ? "" : "active "}codes.</p>
+        <p className="py-4 text-sm text-fg-faint">{a.noCodes(showAll)}</p>
       ) : (
         <ul className="mt-1 divide-y divide-rule border-y border-rule">
           {shown.map((c) => (
@@ -517,15 +496,16 @@ function CodesTab({ codes }: { codes: adminApi.ReferralCode[] }) {
               <div className="min-w-0">
                 <p className="font-mono text-sm tracking-wider text-fg">{c.display}</p>
                 <p className="mt-0.5 text-meta text-fg-muted">
-                  {codeStatus[c.status]} · {c.uses} of {c.maxUses} used
-                  {c.expiresAt && ` · expires ${format(parseISO(c.expiresAt), "d MMM yyyy")}`}
+                  {a.codeStatus[c.status]}
+                  {a.usedOf(c.uses, c.maxUses)}
+                  {c.expiresAt && a.expiresOn(format(parseISO(c.expiresAt), a.datePattern, { locale: dateLocale() }))}
                   {c.note && ` · ${c.note}`}
                 </p>
-                {c.redemptions.length > 0 && <p className="mt-0.5 truncate text-meta text-fg-faint">Used by {c.redemptions.map((r) => r.email).join(", ")}</p>}
+                {c.redemptions.length > 0 && <p className="mt-0.5 truncate text-meta text-fg-faint">{a.usedBy(c.redemptions.map((r) => r.email).join(", "))}</p>}
               </div>
               {c.status === "active" && (
                 <Button variant="ghost" size="sm" onClick={() => setToRevoke(c)}>
-                  Revoke
+                  {a.revoke}
                 </Button>
               )}
             </li>
@@ -535,9 +515,9 @@ function CodesTab({ codes }: { codes: adminApi.ReferralCode[] }) {
       <ConfirmDialog
         open={toRevoke !== null}
         onOpenChange={(open) => !open && setToRevoke(null)}
-        title={`Revoke ${toRevoke?.display ?? "this code"}?`}
-        description="Nobody can sign up with it after this. People who already signed up keep their accounts."
-        confirmLabel="Revoke code"
+        title={a.revokeTitle(toRevoke?.display ?? null)}
+        description={a.revokeDescription}
+        confirmLabel={a.revokeCode}
         onConfirm={() => toRevoke && revoke.mutate(toRevoke.code)}
         isLoading={revoke.isPending}
       />
@@ -551,8 +531,9 @@ function ActivityTab() {
   const audit = useQuery({ queryKey: ["admin", "audit"], queryFn: adminApi.listAudit, staleTime: 0 });
   const classEvents = useQuery({ queryKey: ["admin", "class-activity"], queryFn: adminApi.listClassActivity, staleTime: 0 });
   const [filter, setFilter] = useState<"all" | "classes" | "admin">("all");
+  const a = useT().account.admin;
   const rows = [
-    ...(filter !== "classes" ? (audit.data ?? []).map((a) => ({ id: `a-${a.id}`, at: a.at, text: ADMIN_ACTIONS[a.action] ?? a.action, where: "You" })) : []),
+    ...(filter !== "classes" ? (audit.data ?? []).map((entry) => ({ id: `a-${entry.id}`, at: entry.at, text: (a.auditActions as Record<string, string>)[entry.action] ?? entry.action, where: a.you })) : []),
     ...(filter !== "admin" ? (classEvents.data ?? []).map((e) => ({ id: `c-${e.id}`, at: e.at, text: describeClassEvent(e), where: e.className })) : []),
   ]
     .sort((a, b) => b.at.localeCompare(a.at))
@@ -561,20 +542,20 @@ function ActivityTab() {
   return (
     <div>
       <Segmented
-        label="Show"
+        label={a.show}
         size="sm"
         value={filter}
         onChange={setFilter}
         options={[
-          { value: "all", label: "Everything" },
-          { value: "classes", label: "Classes" },
-          { value: "admin", label: "Your actions" },
+          { value: "all", label: a.everything },
+          { value: "classes", label: a.classes },
+          { value: "admin", label: a.yourActions },
         ]}
       />
       {audit.isPending || classEvents.isPending ? (
         <Skeleton className="mt-4 h-24 w-full" />
       ) : rows.length === 0 ? (
-        <p className="py-6 text-sm text-fg-faint">Nothing yet.</p>
+        <p className="py-6 text-sm text-fg-faint">{a.nothingYet}</p>
       ) : (
         <ul className="mt-4 divide-y divide-rule border-y border-rule">
           {rows.map((r) => (
@@ -593,28 +574,29 @@ function ActivityTab() {
 // ---- Overview ----
 
 function OverviewTab({ users, classes, codes, go }: { users: adminApi.AdminUser[]; classes: adminApi.AdminClass[]; codes: adminApi.ReferralCode[]; go: (tab: Tab) => void }) {
+  const a = useT().account.admin;
   const flagged = classes.filter((c) => c.flags.length > 0);
   const disabledAdmins = classes.filter((c) => users.find((u) => u.id === c.admin.id)?.disabled && !c.suspended);
   const [weekAgo] = useState(() => Date.now() - 7 * 24 * 60 * 60 * 1000);
   const newThisWeek = users.filter((u) => u.createdAt && new Date(u.createdAt).getTime() > weekAgo);
   const attention: { text: ReactNode; tab: Tab }[] = [
     ...flagged.map((c) => ({ text: <><span className="font-medium">{c.name}</span>: {c.flags.join(", ")}</>, tab: "classes" as Tab })),
-    ...disabledAdmins.filter((c) => !flagged.includes(c)).map((c) => ({ text: <><span className="font-medium">{c.name}</span>: its admin is disabled but the class is active</>, tab: "classes" as Tab })),
+    ...disabledAdmins.filter((c) => !flagged.includes(c)).map((c) => ({ text: <><span className="font-medium">{c.name}</span>:{a.disabledAdminActive.slice(1)}</>, tab: "classes" as Tab })),
   ];
 
   return (
     <div className="space-y-8">
       <div className="grid grid-cols-2 gap-x-6 gap-y-5 sm:grid-cols-4">
-        <Figure label="Accounts" value={users.length} detail={`${newThisWeek.length} new this week`} />
-        <Figure label="Classes" value={classes.length} detail={`${classes.reduce((s, c) => s + c.memberCount, 0)} people in them`} />
-        <Figure label="Active codes" value={codes.filter((c) => c.status === "active").length} detail={`${codes.reduce((s, c) => s + c.uses, 0)} sign-ups by code`} />
-        <Figure label="Disabled" value={users.filter((u) => u.disabled).length} detail={`${classes.filter((c) => c.suspended).length} classes suspended`} />
+        <Figure label={a.accounts} value={users.length} detail={a.newThisWeek(newThisWeek.length)} />
+        <Figure label={a.classes} value={classes.length} detail={a.peopleInThem(classes.reduce((s, c) => s + c.memberCount, 0))} />
+        <Figure label={a.activeCodes} value={codes.filter((c) => c.status === "active").length} detail={a.signupsByCode(codes.reduce((s, c) => s + c.uses, 0))} />
+        <Figure label={a.disabled} value={users.filter((u) => u.disabled).length} detail={a.classesSuspended(classes.filter((c) => c.suspended).length)} />
       </div>
 
       <section>
-        <h2 className="section-title">Needs a look</h2>
+        <h2 className="section-title">{a.needsALook}</h2>
         {attention.length === 0 ? (
-          <p className="mt-2 text-sm text-fg-muted">Nothing unusual. Classes with many new accounts at once, lots of people removed or links reset, or a disabled admin show up here.</p>
+          <p className="mt-2 text-sm text-fg-muted">{a.nothingUnusual}</p>
         ) : (
           <ul className="mt-2 divide-y divide-rule border-y border-rule">
             {attention.map((a, i) => (
@@ -629,9 +611,9 @@ function OverviewTab({ users, classes, codes, go }: { users: adminApi.AdminUser[
       </section>
 
       <section>
-        <h2 className="section-title">New accounts this week</h2>
+        <h2 className="section-title">{a.newAccountsThisWeek}</h2>
         {newThisWeek.length === 0 ? (
-          <p className="mt-2 text-sm text-fg-faint">None.</p>
+          <p className="mt-2 text-sm text-fg-faint">{a.none}</p>
         ) : (
           <ul className="mt-2 divide-y divide-rule border-y border-rule">
             {newThisWeek
@@ -641,8 +623,8 @@ function OverviewTab({ users, classes, codes, go }: { users: adminApi.AdminUser[
                 <li key={u.id} className="flex justify-between gap-3 py-2 text-[0.8125rem]">
                   <span className="min-w-0 truncate text-fg">{u.email}</span>
                   <span className="shrink-0 text-meta text-fg-faint">
-                    {u.signedUpThroughClass ? `via ${classes.find((c) => c.id === u.signedUpThroughClass)?.name ?? "a class"}` : "by code"} ·{" "}
-                    {u.createdAt ? formatDistanceToNow(new Date(u.createdAt), { addSuffix: true }) : ""}
+                    {u.signedUpThroughClass ? a.via(classes.find((c) => c.id === u.signedUpThroughClass)?.name ?? null) : a.byCode} ·{" "}
+                    {u.createdAt ? formatDistanceToNow(new Date(u.createdAt), { addSuffix: true, locale: dateLocale() }) : ""}
                   </span>
                 </li>
               ))}
@@ -657,6 +639,7 @@ export function AdminPage() {
   const { user, isLoading } = useAuth();
   const [params, setParams] = useSearchParams();
   const { users, classes, codes } = useAdminData();
+  const a = useT().account.admin;
   if (isLoading) return null;
   if (user?.role !== "superadmin") return <Navigate to="/settings" replace />;
 
@@ -669,18 +652,18 @@ export function AdminPage() {
 
   return (
     <Page width="wide">
-      <PageHeader title="Admin" description="Accounts, classes and who can sign up." />
+      <PageHeader title={a.title} description={a.description} />
       <Tabs value={tab} onValueChange={(v) => go(v as Tab)}>
         <TabsList className="overflow-x-auto">
           <TabsTrigger value="overview">
-            Overview{flagged > 0 && <span className="ml-1.5 rounded-sm bg-warn/15 px-1.5 text-meta text-warn">{flagged}</span>}
+            {a.overview}{flagged > 0 && <span className="ml-1.5 rounded-sm bg-warn/15 px-1.5 text-meta text-warn">{flagged}</span>}
           </TabsTrigger>
-          <TabsTrigger value="accounts">Accounts</TabsTrigger>
-          <TabsTrigger value="classes">Classes</TabsTrigger>
-          <TabsTrigger value="codes">Codes</TabsTrigger>
-          <TabsTrigger value="activity">Activity</TabsTrigger>
+          <TabsTrigger value="accounts">{a.accounts}</TabsTrigger>
+          <TabsTrigger value="classes">{a.classes}</TabsTrigger>
+          <TabsTrigger value="codes">{a.codes}</TabsTrigger>
+          <TabsTrigger value="activity">{a.activity}</TabsTrigger>
         </TabsList>
-        {failed && <InlineError className="mt-4">Couldn't load everything. Reload the page to try again.</InlineError>}
+        {failed && <InlineError className="mt-4">{a.couldNotLoad}</InlineError>}
         {loading ? (
           <Skeleton className="mt-6 h-40 w-full" />
         ) : (

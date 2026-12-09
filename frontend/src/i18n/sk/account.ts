@@ -466,8 +466,7 @@ export const account: Messages["account"] = {
     nothingUnusual: "Nič nezvyčajné. Zobrazia sa tu triedy s mnohými novými účtami naraz, s mnohými odstránenými členmi či obnovenými odkazmi alebo s deaktivovaným správcom.",
     newAccountsThisWeek: "Nové účty tento týždeň",
     none: "Žiadne.",
-    via: (name: string) => `cez „${name}“`,
-    aClass: "triedu",
+    via: (name: string | null) => (name ? `cez triedu „${name}“` : "cez triedu"),
     byCode: "kódom",
     // Tabs
     overview: "Prehľad",

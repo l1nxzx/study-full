@@ -459,8 +459,7 @@ export const account = {
     nothingUnusual: "Nothing unusual. Classes with many new accounts at once, lots of people removed or links reset, or a disabled admin show up here.",
     newAccountsThisWeek: "New accounts this week",
     none: "None.",
-    via: (name: string) => `via ${name}`,
-    aClass: "a class",
+    via: (name: string | null) => `via ${name ?? "a class"}`,
     byCode: "by code",
     // Tabs
     overview: "Overview",
