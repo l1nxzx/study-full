@@ -33,7 +33,7 @@ export const notes: Messages["notes"] = {
     emptyTitleSubject: "K tomuto predmetu zatiaľ nemáš poznámky",
     emptyDescription:
       "Odfoť alebo naskenuj svoje ručne písané poznámky, premeň ich na Markdown v ChatGPT alebo Claude pomocou promptu na prevod v editore a výsledok vlož do novej poznámky.",
-    noMatchTitle: (filter: string) => `Žiadny názov nezodpovedá „${filter}"`,
+    noMatchTitle: (filter: string) => `Žiadny názov nezodpovedá „${filter}“`,
     noMatchDescription: "Skús iné slovo alebo prehľadaj obsah všetkých poznámok cez Ctrl+K.",
     sharedWithYou: "Zdieľané s tebou",
     someone: "Niekto",
@@ -88,7 +88,7 @@ export const notes: Messages["notes"] = {
     restored: (when: string) => `Obnovená verzia z ${lower(when)}`,
     restoredDescription: "Text, ktorý nahradila, zostáva v histórii.",
     blocked: (email: string) => `${email} má zablokovaný prístup`,
-    blockedDescription: "Táto osoba už nemôže otvoriť túto poznámku. Jej zmeny vrátiš tlačidlom „Vrátiť tieto zmeny\".",
+    blockedDescription: "Táto osoba už nemôže otvoriť túto poznámku. Jej zmeny vrátiš tlačidlom „Vrátiť tieto zmeny“.",
     blockFailed: "Nepodarilo sa zablokovať",
     undone: (who: Who) => `${changesOf(who)} boli vrátené`,
     undoneDescription: "Pôvodný text zostáva v histórii.",
@@ -200,7 +200,7 @@ export const notes: Messages["notes"] = {
     corrected: (n: number) =>
       `${n} ${sk3(n, "slovo bolo opravené", "slová boli opravené", "slov bolo opravených")} tam, kde rukopis vyzeral nesprávne (prečiarknuté, oprava je vedľa).`,
     added: (n: number) =>
-      `${n} ${sk3(n, "pasáž pridala", "pasáže pridala", "pasáží pridala")} AI a ${sk3(n, "zostane označená", "zostanú označené", "zostane označených")} „AI", kým ${sk3(n, "ju", "ich", "ich")} neodstrániš.`,
+      `${n} ${sk3(n, "pasáž pridala", "pasáže pridala", "pasáží pridala")} AI a ${sk3(n, "zostane označená", "zostanú označené", "zostane označených")} „AI“, kým ${sk3(n, "ju", "ich", "ich")} neodstrániš.`,
     keepOriginals: "Ponechať pôvodné",
     acceptAll: "Prijať všetko",
     dismissTitle: "Už nezobrazovať",
@@ -211,7 +211,7 @@ export const notes: Messages["notes"] = {
     scopeFullDescription: "Prepíše ju časť po časti.",
     scopeSelection: "Iba jednu pasáž",
     scopeSelectionDescription: "Časť na prepísanie vyberieš v ďalšom kroku.",
-    examples: 'napr. „stručnejšie", napr. „pridaj príklad z praxe", napr. „vysvetli vzorec krok za krokom"',
+    examples: 'napr. „stručnejšie“, napr. „pridaj príklad z praxe“, napr. „vysvetli vzorec krok za krokom“',
     failed: "Poznámku sa nepodarilo prepísať",
     title: "Prepísať pomocou AI",
     description:
@@ -326,7 +326,7 @@ export const notes: Messages["notes"] = {
     summaryLatest: "Najnovšia verzia",
     summaryNoCopying: "Bez kopírovania",
     summaryBlocked: (n: number) => `${n} ${sk3(n, "zablokovaný", "zablokovaní", "zablokovaných")}`,
-    title: (name: string) => `Zdieľať „${name}"`,
+    title: (name: string) => `Zdieľať „${name}“`,
     description: "Nikomu nepríde e-mail: pošli ľuďom odkaz.",
     addPeople: "Pridať ľudí cez e-mail",
     newRoleLabel: "Rola pre ľudí, ktorých pridávaš",
