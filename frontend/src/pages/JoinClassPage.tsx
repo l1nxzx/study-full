@@ -10,6 +10,8 @@ import { StartupScreen } from "@/components/shared/StartupScreen";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useAuth } from "@/hooks/useAuth";
+import { useClassTimetable } from "@/hooks/useClassGroups";
+import { GroupSetup } from "@/components/classes/GroupSetup";
 import { useT } from "@/i18n";
 import { AuthLayout } from "./AuthLayout";
 
@@ -27,12 +29,17 @@ export function JoinClassPage() {
   const [joining, setJoining] = useState(false);
   const [joinError, setJoinError] = useState<string | null>(null);
   const [joinedNow, setJoinedNow] = useState(false);
+  // After joining, a class with a shared timetable may first ask which groups you're in.
+  const [setupDone, setSetupDone] = useState(false);
   const { data, isLoading, error } = useQuery({
     queryKey: ["invite", code, isAuthenticated],
     queryFn: () => api.getInvite(code),
     enabled: !authLoading,
     retry: (count, err) => !(axios.isAxiosError(err) && err.response) && count < 3,
   });
+
+  const joined = Boolean(data && isAuthenticated && (joinedNow || (params.get("joined") === "1" && data.alreadyMember)));
+  const { data: timetable, isLoading: timetableLoading } = useClassTimetable(data?.classId, joined);
 
   if (authLoading || connectionError) return <StartupScreen />;
   const next = encodeURIComponent(`/join/${code}`);
@@ -63,8 +70,18 @@ export function JoinClassPage() {
     </Button>
   );
 
-  // Joined: just now on this page, or by creating an account through the link.
-  if (data && isAuthenticated && (joinedNow || (params.get("joined") === "1" && data.alreadyMember))) {
+  // Joined: just now on this page, or by creating an account through the link. First the class's
+  // questions about your groups, if it asks any you haven't answered.
+  if (joined && data && timetableLoading) return <StartupScreen />;
+  if (joined && data && timetable?.enabled && timetable.unanswered.length > 0 && !setupDone) {
+    const tt = t.account.classTimetable;
+    return (
+      <AuthLayout title={tt.setupTitle} description={timetable.welcome || tt.setupDescription(data.className)} footer={<>{t.shell.join.joinedDescription(data.className)}</>}>
+        <GroupSetup classId={data.classId} className={data.className} timetable={timetable} onDone={() => setSetupDone(true)} hideHeading />
+      </AuthLayout>
+    );
+  }
+  if (joined && data) {
     return (
       <AuthLayout title={t.shell.join.joinedTitle} description={t.shell.join.joinedDescription(data.className)} footer={<>{t.shell.join.joinedFooter}</>}>
         <div className="space-y-6">

@@ -153,6 +153,8 @@ export interface ScheduleEvent {
   group?: string | null;
   /** What EduPage says changed, with what it was before; null when nothing did. */
   changes?: LessonChanges | null;
+  /** From a class's shared timetable: a group lesson you haven't said whether you attend. */
+  pendingGroup?: boolean;
   createdAt: string;
   updatedAt: string;
 }
@@ -347,4 +349,40 @@ export interface LessonChanges {
   title?: string;
   room?: string;
   teacher?: string;
+}
+
+// A class's shared timetable (backend services/classTimetable.service.ts).
+export interface TimetableAnswer {
+  id: string;
+  label: string;
+  /** The EduPage groups this answer stands for ("J1 1. skupina"). */
+  groups: string[];
+}
+export interface TimetableQuestion {
+  id: string;
+  label: string;
+  answers: TimetableAnswer[];
+}
+export interface ClassTimetable {
+  enabled: boolean;
+  allowSkip: boolean;
+  welcome: string | null;
+  questions: TimetableQuestion[];
+  syncedAt: string | null;
+  syncStatus: "ok" | "error" | null;
+  syncError: string | null;
+  /** Groups found in the links, with the subjects they're in and how many links have them. */
+  groups: { label: string; subjects: string[]; links: number }[];
+  /** Links (the admin sees all; a member only their own); never the address itself. */
+  links: { id: string; addedBy: string; mine: boolean; host: string | null; groups: string[]; lastSyncAt: string | null; lastError: string | null }[];
+  linkCount: number;
+  maxLinks: number;
+  myAnswers: Record<string, string>;
+  /** Questions you haven't answered yet. */
+  unanswered: string[];
+  /** Whether this class's timetable is the one you see. */
+  usingThis: boolean;
+  prefersOwnLink: boolean;
+  /** For the admin: everyone's answers. */
+  memberAnswers: { userId: string; email: string; name: string | null; answers: Record<string, string> }[] | null;
 }

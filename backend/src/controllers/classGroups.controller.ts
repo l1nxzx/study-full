@@ -3,6 +3,7 @@ import { asyncHandler } from "../utils/asyncHandler";
 import * as service from "../services/classGroups.service";
 import * as sharing from "../services/sharing.service";
 import * as tests from "../services/tests.service";
+import * as timetable from "../services/classTimetable.service";
 
 const id = (req: Request) => String(req.params.id);
 
@@ -55,4 +56,34 @@ export const invite = asyncHandler(async (req: Request, res: Response) => {
 
 export const join = asyncHandler(async (req: Request, res: Response) => {
   res.json(await service.joinByInvite(req.user!, String(req.params.code)));
+});
+
+// ---- Class timetable ----
+
+export const getTimetable = asyncHandler(async (req: Request, res: Response) => {
+  res.json(await timetable.timetableView(req.user!.userId, id(req)));
+});
+
+export const updateTimetable = asyncHandler(async (req: Request, res: Response) => {
+  res.json(await timetable.updateConfig(req.user!, id(req), req.body));
+});
+
+export const addTimetableLink = asyncHandler(async (req: Request, res: Response) => {
+  res.status(201).json(await timetable.addLink(req.user!, id(req), req.body.icsUrl));
+});
+
+export const removeTimetableLink = asyncHandler(async (req: Request, res: Response) => {
+  res.json(await timetable.removeLink(req.user!, id(req), String(req.params.linkId)));
+});
+
+export const syncTimetable = asyncHandler(async (req: Request, res: Response) => {
+  res.json(await timetable.syncNow(req.user!, id(req)));
+});
+
+export const setMyAnswers = asyncHandler(async (req: Request, res: Response) => {
+  res.json(await timetable.setAnswers(req.user!, id(req), req.body.answers));
+});
+
+export const setMemberAnswers = asyncHandler(async (req: Request, res: Response) => {
+  res.json(await timetable.setAnswers(req.user!, id(req), req.body.answers, String(req.params.userId)));
 });

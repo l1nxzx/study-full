@@ -40,3 +40,15 @@ export function useDisconnectSchedule() {
     },
   });
 }
+
+export function useSetTimetableSource() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (source: string) => scheduleIntegrationApi.setSource(source),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["scheduleIntegration"] });
+      queryClient.invalidateQueries({ queryKey: ["scheduleEvents"] });
+      queryClient.invalidateQueries({ queryKey: ["class-groups"] });
+    },
+  });
+}

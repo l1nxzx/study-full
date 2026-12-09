@@ -1,5 +1,6 @@
 import * as scheduleIntegrationService from "../services/scheduleIntegration.service";
 import { syncUserSchedule } from "../services/icsSync.service";
+import * as classTimetable from "../services/classTimetable.service";
 
 // A school timetable changes rarely; one sync a day per calendar is enough. The loop checks
 // hourly and syncs only calendars last synced more than 23 hours ago, so a restart (or a
@@ -18,6 +19,15 @@ async function syncDueSchedules(): Promise<void> {
   }
 
   const now = Date.now();
+  // Class timetables are read more often (every 3 hours), so EduPage's changes reach the class soon.
+  try {
+    for (const { classId, syncedAtMs } of await classTimetable.listEnabledTimetables()) {
+      if (syncedAtMs !== null && now - syncedAtMs < classTimetable.SYNC_EVERY_MS) continue;
+      await classTimetable.syncClassTimetable(classId).catch((err) => console.error(`Class timetable sync failed for ${classId}:`, err));
+    }
+  } catch (err) {
+    console.error("Could not list class timetables:", err);
+  }
   for (const { userId, lastSyncAtMs } of integrations) {
     if (lastSyncAtMs !== null && now - lastSyncAtMs < SYNC_EVERY_MS) continue;
     try {
