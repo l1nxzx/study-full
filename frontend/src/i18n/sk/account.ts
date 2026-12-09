@@ -347,6 +347,7 @@ export const account: Messages["account"] = {
     addClassmateLink: "Pridať odkaz spolužiaka",
     addClassmateHint: "Odkaz, ktorý ti niekto poslal, aby trieda mala aj jeho skupiny. Pomenuj ho, aby si odkazy rozlíšil.",
     addClassmateButton: "Pridať odkaz",
+    otherSubject: (these: string, others: string) => `Táto skupina má ${these}, ostatné odpovede ${others}. Je to správna skupina?`,
     linkName: "Čí je to odkaz",
     linkNamePlaceholder: "napr. Ana",
     linkOf: (name: string) => `Odkaz: ${name}`,
