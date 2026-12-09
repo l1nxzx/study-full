@@ -72,8 +72,9 @@ export function updateTimetable(id: string, input: { enabled: boolean; allowSkip
   return apiClient.put<ClassTimetable>(`/class-groups/${id}/timetable`, input).then((r) => r.data);
 }
 
-export function addTimetableLink(id: string, icsUrl: string) {
-  return apiClient.post<ClassTimetable>(`/class-groups/${id}/timetable/links`, { icsUrl }).then((r) => r.data);
+/** Your own link (pasted, or the one in Settings), or for the admin a classmate's, with a name. */
+export function addTimetableLink(id: string, input: { icsUrl?: string; fromSettings?: boolean; label?: string }) {
+  return apiClient.post<ClassTimetable>(`/class-groups/${id}/timetable/links`, input).then((r) => r.data);
 }
 
 export function removeTimetableLink(id: string, linkId: string) {

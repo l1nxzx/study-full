@@ -113,13 +113,14 @@ function MyGroups({ classId, timetable }: { classId: string; timetable: ClassTim
 function MyLink({ classId, timetable }: { classId: string; timetable: ClassTimetable }) {
   const t = useT().account.classTimetable;
   const [url, setUrl] = useState("");
-  const add = useTimetableAction(classId, (u: string) => api.addTimetableLink(classId, u));
+  const add = useTimetableAction(classId, (input: { icsUrl?: string; fromSettings?: boolean }) => api.addTimetableLink(classId, input));
   const remove = useTimetableAction(classId, (id: string) => api.removeTimetableLink(classId, id));
   const mine = timetable.links.find((l) => l.mine);
+  const full = timetable.linkCount >= timetable.maxLinks;
 
   function submit(e: FormEvent) {
     e.preventDefault();
-    if (url.trim()) add.mutate(url.trim(), { onSuccess: () => setUrl("") });
+    if (url.trim()) add.mutate({ icsUrl: url.trim() }, { onSuccess: () => setUrl("") });
   }
 
   return (
@@ -139,12 +140,23 @@ function MyLink({ classId, timetable }: { classId: string; timetable: ClassTimet
           </Button>
         </div>
       ) : (
-        <form onSubmit={submit} className="flex flex-col gap-2 sm:flex-row">
-          <Input value={url} onChange={(e) => setUrl(e.target.value)} placeholder={t.linkPlaceholder} aria-label={t.linkPlaceholder} className="min-w-0 flex-1" inputMode="url" />
-          <Button type="submit" disabled={!url.trim() || add.isPending || timetable.linkCount >= timetable.maxLinks}>
-            {add.isPending ? t.adding : t.addLink}
-          </Button>
-        </form>
+        <>
+          {/* The link you connected in Settings, without pasting it again (the server reads it; it never comes here). */}
+          {timetable.hasSettingsLink && (
+            <>
+              <Button onClick={() => add.mutate({ fromSettings: true })} disabled={add.isPending || full}>
+                {add.isPending ? t.adding : t.useSettingsLink}
+              </Button>
+              <p className="mt-3 mb-1.5 text-meta text-fg-faint">{t.orPaste}</p>
+            </>
+          )}
+          <form onSubmit={submit} className="flex flex-col gap-2 sm:flex-row">
+            <Input value={url} onChange={(e) => setUrl(e.target.value)} placeholder={t.linkPlaceholder} aria-label={t.linkPlaceholder} className="min-w-0 flex-1" inputMode="url" />
+            <Button type="submit" variant={timetable.hasSettingsLink ? "outline" : "default"} disabled={!url.trim() || add.isPending || full}>
+              {t.addLink}
+            </Button>
+          </form>
+        </>
       )}
       <InlineError className="mt-2">{add.error ? getErrorMessage(add.error, t.couldNotAdd) : null}</InlineError>
     </Section>
@@ -188,6 +200,9 @@ function Links({ classId, timetable }: { classId: string; timetable: ClassTimeta
   const t = useT().account.classTimetable;
   const fold = useFold(timetable.linkCount === 0);
   const remove = useTimetableAction(classId, (id: string) => api.removeTimetableLink(classId, id));
+  const add = useTimetableAction(classId, (input: { icsUrl: string; label: string }) => api.addTimetableLink(classId, input));
+  const [name, setName] = useState("");
+  const [url, setUrl] = useState("");
   const failing = timetable.links.filter((l) => l.lastError).length;
   return (
     <Section
@@ -206,7 +221,7 @@ function Links({ classId, timetable }: { classId: string; timetable: ClassTimeta
           {timetable.links.map((l) => (
             <li key={l.id} className="flex items-center justify-between gap-3 py-2 text-[0.8125rem]">
               <span className="min-w-0">
-                <span className="block truncate text-fg">{t.addedBy(l.addedBy)}</span>
+                <span className="block truncate text-fg">{l.label ? t.linkOf(l.label) : t.addedBy(l.addedBy)}</span>
                 <span className={cn("block truncate text-meta", l.lastError ? "text-warn" : "text-fg-muted")}>
                   {l.lastError ? t.linkError : l.groups.length ? t.covers(l.groups.join(", ")) : t.wholeClassOnly}
                 </span>
@@ -218,6 +233,34 @@ function Links({ classId, timetable }: { classId: string; timetable: ClassTimeta
           ))}
         </ul>
       )}
+      {/* The admin can add classmates' links too (someone sent you theirs), each with a name. */}
+      <form
+        className="mt-4"
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (url.trim() && name.trim())
+            add.mutate(
+              { icsUrl: url.trim(), label: name.trim() },
+              {
+                onSuccess: () => {
+                  setUrl("");
+                  setName("");
+                },
+              }
+            );
+        }}
+      >
+        <p className="text-[0.8125rem] font-medium text-fg">{t.addClassmateLink}</p>
+        <p className="mt-0.5 mb-2 text-meta text-fg-muted">{t.addClassmateHint}</p>
+        <div className="flex flex-col gap-2 sm:flex-row">
+          <Input value={name} onChange={(e) => setName(e.target.value)} placeholder={t.linkNamePlaceholder} aria-label={t.linkName} maxLength={60} className="sm:w-36" />
+          <Input value={url} onChange={(e) => setUrl(e.target.value)} placeholder={t.linkPlaceholder} aria-label={t.linkPlaceholder} className="min-w-0 flex-1" inputMode="url" />
+          <Button type="submit" variant="outline" disabled={!url.trim() || !name.trim() || add.isPending || timetable.linkCount >= timetable.maxLinks}>
+            {add.isPending ? t.adding : t.addClassmateButton}
+          </Button>
+        </div>
+        <InlineError className="mt-2">{add.error ? getErrorMessage(add.error, t.couldNotAdd) : null}</InlineError>
+      </form>
     </Section>
   );
 }
@@ -259,7 +302,15 @@ function GroupsFound({ timetable }: { timetable: ClassTimetable }) {
 }
 
 /** Which EduPage groups an answer stands for: a compact menu instead of a row of checkboxes. */
-function GroupsPicker({ answer, groups, onChange, t }: { answer: TimetableAnswer; groups: string[]; onChange: (groups: string[]) => void; t: T }) {
+type GroupInfo = ClassTimetable["groups"][number];
+
+/** "J2 2. skupina" alone doesn't say it's German: the subjects it's in go with it ("NEJ"). */
+function groupName(label: string, groups: GroupInfo[]) {
+  const g = groups.find((x) => x.label === label);
+  return g && g.subjects.length ? `${g.subjects.join(", ")} · ${label}` : label;
+}
+
+function GroupsPicker({ answer, groups, onChange, t }: { answer: TimetableAnswer; groups: GroupInfo[]; onChange: (groups: string[]) => void; t: T }) {
   if (groups.length === 0) return null;
   return (
     <DropdownMenu>
@@ -273,12 +324,14 @@ function GroupsPicker({ answer, groups, onChange, t }: { answer: TimetableAnswer
           aria-label={t.groupsOfAnswer}
           title={t.groupsOfAnswer}
         >
-          <span className="truncate">{answer.groups.length ? answer.groups.join(", ") : t.noGroupChosen}</span>
+          <span className="truncate">{answer.groups.length ? answer.groups.map((g) => groupName(g, groups)).join(", ") : t.noGroupChosen}</span>
           <ChevronDown className="size-3.5 shrink-0 text-fg-faint" />
         </button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start" className="max-h-80 overflow-y-auto">
-        {groups.map((g) => {
+        {[...groups]
+          .sort((a, b) => groupName(a.label, groups).localeCompare(groupName(b.label, groups)))
+          .map(({ label: g, subjects }) => {
           const on = answer.groups.includes(g);
           return (
             <DropdownMenuItem
@@ -288,7 +341,8 @@ function GroupsPicker({ answer, groups, onChange, t }: { answer: TimetableAnswer
                 onChange(on ? answer.groups.filter((x) => x !== g) : [...answer.groups, g]);
               }}
             >
-              <Check className={cn(!on && "invisible")} /> {g}
+              <Check className={cn(!on && "invisible")} />
+              <span className="w-12 shrink-0 text-meta text-fg-muted">{subjects.join(", ")}</span> {g}
             </DropdownMenuItem>
           );
         })}
@@ -297,7 +351,7 @@ function GroupsPicker({ answer, groups, onChange, t }: { answer: TimetableAnswer
   );
 }
 
-function QuestionCard({ q, all, groups, onChange, t }: { q: TimetableQuestion; all: TimetableQuestion[]; groups: string[]; onChange: (next: TimetableQuestion[]) => void; t: T }) {
+function QuestionCard({ q, all, groups, onChange, t }: { q: TimetableQuestion; all: TimetableQuestion[]; groups: GroupInfo[]; onChange: (next: TimetableQuestion[]) => void; t: T }) {
   const parent = q.showIf ? all.find((x) => x.id === q.showIf!.questionId) : undefined;
   const siblings = childQuestions(all, q.showIf?.questionId ?? null);
   const index = siblings.findIndex((x) => x.id === q.id);
@@ -412,7 +466,6 @@ function QuestionsEditor({ classId, timetable }: { classId: string; timetable: C
   const save = useTimetableAction(classId, () => api.updateTimetable(classId, { enabled: timetable.enabled, allowSkip, welcome: welcome.trim() || null, questions }));
   const dirty =
     JSON.stringify(questions) !== JSON.stringify(treeOrder(timetable.questions)) || (welcome.trim() || null) !== timetable.welcome || allowSkip !== timetable.allowSkip;
-  const groupLabels = timetable.groups.map((g) => g.label);
   const reset = () => {
     setQuestionsRaw(treeOrder(timetable.questions));
     setWelcome(timetable.welcome ?? "");
@@ -442,7 +495,7 @@ function QuestionsEditor({ classId, timetable }: { classId: string; timetable: C
 
         <div className="space-y-3">
           {childQuestions(questions, null).map((q) => (
-            <QuestionCard key={q.id} q={q} all={questions} groups={groupLabels} onChange={setQuestions} t={t} />
+            <QuestionCard key={q.id} q={q} all={questions} groups={timetable.groups} onChange={setQuestions} t={t} />
           ))}
         </div>
 
@@ -451,7 +504,7 @@ function QuestionsEditor({ classId, timetable }: { classId: string; timetable: C
             <Plus /> {t.addQuestion}
           </Button>
           {timetable.groups.length > 0 && (
-            <Button variant="outline" size="sm" onClick={() => setQuestions(suggestQuestions(timetable.groups, t.otherGroup))} title={t.suggestHint}>
+            <Button variant="outline" size="sm" onClick={() => setQuestions(suggestQuestions(timetable.groups, { otherGroup: t.otherGroup, language: t.suggestLanguage, groupOf: t.suggestGroupOf }))} title={t.suggestHint}>
               <Sparkles /> {t.suggest}
             </Button>
           )}

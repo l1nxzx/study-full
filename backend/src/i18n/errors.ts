@@ -109,6 +109,9 @@ const MESSAGES: Record<string, string> = {
   "fetch failed": "Kalendár sa nepodarilo stiahnuť. Skontroluj odkaz a pripojenie.",
 
   // Class timetables.
+  "You haven't connected a timetable link in Settings.": "V Nastaveniach nemáš pripojený odkaz na rozvrh.",
+  "This link is already in the class.": "Tento odkaz už trieda má.",
+  "Paste a calendar link": "Vlož odkaz na kalendár",
   "You've already added your link to this class. Remove it first to add another.":
     "Svoj odkaz si do tejto triedy už pridal. Ak chceš pridať iný, najprv ho odstráň.",
   "Couldn't read this calendar link. Check it is your EduPage calendar link.":

@@ -5,6 +5,7 @@ import * as classesService from "./classes.service";
 import * as subjectsService from "./subjects.service";
 import { activeClassIds, log, membership, requireAdmin, requireMember } from "./classGroups.service";
 import { readFeedLessons, type FeedLesson } from "./icsSync.service";
+import { getIntegration } from "./scheduleIntegration.service";
 import { missingLessons, updateUsual, type UsualSlot } from "../utils/missingLessons";
 
 // A class's shared timetable. EduPage only gives each student a link to their own timetable, so a
@@ -26,7 +27,8 @@ import { missingLessons, updateUsual, type UsualSlot } from "../utils/missingLes
 //   classTimetableLessons/<classId>  { lessons: FeedLesson[], groups: { label, subjects, links }[], syncedAt, usual }
 //     (usual: the lessons of a usual week, from earlier reads; EduPage leaves a cancelled lesson out,
 //     so one missing from it is added as probably cancelled, utils/missingLessons.ts)
-//   classTimetableLinks/<auto>       { classId, userId, email, icsUrl, addedAt, groups, lastSyncAt, lastError }
+//   classTimetableLinks/<auto>       { classId, userId, email, icsUrl, addedAt, groups, lastSyncAt, lastError, label? }
+//     (label: a link the admin added for someone else, "Ana's link"; without it, the adder's own)
 //   classMembers/<classId>_<userId>  + timetableAnswers: { <questionId>: <answerId> }
 //   users/<userId>                   + timetableSource: "personal" | <classId> (absent: the class, if any)
 
@@ -216,12 +218,13 @@ export async function listEnabledTimetables(): Promise<{ classId: string; synced
 export async function timetableView(userId: string, classId: string) {
   const { me } = await requireMember(classId, userId);
   const isAdmin = me.role === "admin";
-  const [config, data, linkSnap, myMember, user] = await Promise.all([
+  const [config, data, linkSnap, myMember, user, integration] = await Promise.all([
     getConfig(classId),
     getLessons(classId),
     links.where("classId", "==", classId).get(),
     members.doc(`${classId}_${userId}`).get(),
     users.doc(userId).get(),
+    getIntegration(userId),
   ]);
   const myAnswers = (myMember.data()?.timetableAnswers ?? {}) as Record<string, string>;
 
@@ -272,7 +275,8 @@ export async function timetableView(userId: string, classId: string) {
       .map((d) => ({
         id: d.id,
         addedBy: d.data().email as string,
-        mine: d.data().userId === userId,
+        label: (d.data().label as string | undefined) ?? null,
+        mine: d.data().userId === userId && !d.data().label,
         host: linkHost(d.data().icsUrl as string),
         groups: (d.data().groups ?? []) as string[],
         lastSyncAt: (d.data().lastSyncAt as string | undefined) ?? null,
@@ -288,6 +292,8 @@ export async function timetableView(userId: string, classId: string) {
     prefersOwnLink: source === "personal",
     memberAnswers,
     attention,
+    // You have a timetable link in Settings, so you can add it here with one tap (the address isn't sent).
+    hasSettingsLink: Boolean(integration?.icsUrl && integration.connected),
   };
 }
 
@@ -318,13 +324,25 @@ export async function updateConfig(user: AuthPayload, classId: string, input: { 
   return timetableView(user.userId, classId);
 }
 
-/** A member adds their own EduPage link to the class (the admin can too). It is read at once. */
-export async function addLink(user: AuthPayload, classId: string, icsUrl: string) {
-  const { cls } = await requireMember(classId, user.userId);
+/**
+ * A member adds their own EduPage link to the class (pasted, or the one they connected in
+ * Settings). The admin can also add classmates' links, each with a name. It is read at once.
+ */
+export async function addLink(user: AuthPayload, classId: string, input: { icsUrl?: string; fromSettings?: boolean; label?: string }) {
+  const { cls, me } = await requireMember(classId, user.userId);
+  const label = input.label?.trim() || null;
+  if (label && me.role !== "admin") throw AppError.forbidden("Only the class admin can do this.");
+  let icsUrl = input.icsUrl ?? "";
+  if (input.fromSettings) {
+    const integration = await getIntegration(user.userId);
+    if (!integration?.icsUrl || !integration.connected) throw AppError.badRequest("You haven't connected a timetable link in Settings.", "NO_SETTINGS_LINK");
+    icsUrl = integration.icsUrl;
+  }
   const existing = await links.where("classId", "==", classId).get();
-  if (existing.docs.some((d) => d.data().userId === user.userId)) {
+  if (!label && existing.docs.some((d) => d.data().userId === user.userId && !d.data().label)) {
     throw AppError.badRequest("You've already added your link to this class. Remove it first to add another.", "LINK_EXISTS");
   }
+  if (existing.docs.some((d) => d.data().icsUrl === icsUrl)) throw AppError.badRequest("This link is already in the class.", "LINK_EXISTS");
   if (existing.size >= MAX_LINKS) throw AppError.badRequest(`A class can have at most ${MAX_LINKS} links.`, "TOO_MANY_LINKS");
   // Read it once before keeping it, so a wrong link is refused straight away.
   try {
@@ -332,7 +350,7 @@ export async function addLink(user: AuthPayload, classId: string, icsUrl: string
   } catch {
     throw AppError.badRequest("Couldn't read this calendar link. Check it is your EduPage calendar link.", "LINK_UNREADABLE");
   }
-  await links.add({ classId, userId: user.userId, email: user.email, icsUrl, addedAt: new Date().toISOString(), groups: [], lastSyncAt: null, lastError: null });
+  await links.add({ classId, userId: user.userId, email: user.email, icsUrl, label, addedAt: new Date().toISOString(), groups: [], lastSyncAt: null, lastError: null });
   await log(classId, cls.data()!.name, "timetable_link_added", user);
   await syncClassTimetable(classId);
   return timetableView(user.userId, classId);
@@ -441,9 +459,10 @@ export async function classEventsFor(userId: string, classId: string, from?: str
       }
     }
   }
-  return data.lessons
-    .filter((l) => (!from || l.date >= from) && (!to || l.date <= to))
-    .filter((l) => !l.group || chosen.has(l.group) || !notChosen.has(l.group))
+  const inRange = data.lessons.filter((l) => (!from || l.date >= from) && (!to || l.date <= to));
+  const mine = inRange.filter((l) => !l.group || chosen.has(l.group) || !notChosen.has(l.group));
+  const placeholders = unknownGroupLessons(config.questions, answers, inRange, mine);
+  return mine
     .map((l) => ({
       id: `class-${classId}-${l.key}`,
       userId,
@@ -465,8 +484,70 @@ export async function classEventsFor(userId: string, classId: string, from?: str
       // A group lesson you haven't said whether you attend.
       pendingGroup: Boolean(l.group && pending.has(l.group) && !chosen.has(l.group)),
       fromClass: classId,
+      unknownGroup: false,
     }))
+    .concat(
+      placeholders.map((p) => ({
+        id: `class-${classId}-unknown-${p.date}-${p.startTime}-${p.title}`,
+        userId,
+        externalUid: `unknown::${p.date}::${p.startTime}`,
+        source: "edupage",
+        subjectId: subjectOf(p.title),
+        title: p.title,
+        date: p.date,
+        startTime: p.startTime,
+        endTime: p.endTime,
+        room: null,
+        teacher: null,
+        status: "scheduled" as const,
+        changeNote: null,
+        group: p.group,
+        changes: null,
+        probablyCancelled: false,
+        pendingGroup: false,
+        fromClass: classId,
+        // Your group's lesson, at the time the split's other group has theirs: no link covers yours yet.
+        unknownGroup: true,
+      }))
+    )
     .sort((a, b) => `${a.date}${a.startTime}`.localeCompare(`${b.date}${b.startTime}`));
+}
+
+/**
+ * Lessons of a group no link covers, so they aren't missing from the timetable: you answered with
+ * a group no EduPage group stands for ("English: Group 2", "Spanish group: Group 1"). Groups of a
+ * split usually have their lessons at the same time, so the times come from the split's other
+ * groups (the other answers of the question; for a follow-up with none, the other follow-ups of the
+ * question above it, e.g. German groups' lessons for Spanish, named after your answer there). Shown
+ * as "group unknown", without room or teacher, and only where you have no other lesson.
+ */
+function unknownGroupLessons(questions: Question[], answers: Record<string, string>, lessons: FeedLesson[], mine: FeedLesson[]) {
+  const shown = visibleQuestions(questions, answers);
+  const out: { date: string; startTime: string; endTime: string; title: string; group: string }[] = [];
+  const groupsOf = (qs: Question[], except?: string) => new Set(qs.flatMap((q) => q.answers.filter((a) => a.id !== except).flatMap((a) => a.groups)));
+  for (const q of shown) {
+    const a = q.answers.find((x) => x.id === answers[q.id]);
+    if (!a || !answerNeedsLink(a, questions)) continue;
+    let source = groupsOf([q], a.id);
+    let title: string | null = null;
+    if (source.size === 0 && q.showIf) {
+      const parent = questions.find((x) => x.id === q.showIf!.questionId);
+      const parentAnswer = parent?.answers.find((x) => x.id === q.showIf!.answerId);
+      if (parent && parentAnswer) {
+        const others = questions.filter((x) => x.showIf?.questionId === parent.id && x.id !== q.id);
+        source = new Set([...groupsOf(others), ...groupsOf([parent], parentAnswer.id)]);
+        title = parentAnswer.label;
+      }
+    }
+    if (source.size === 0) continue;
+    for (const l of lessons) {
+      if (!l.group || !source.has(l.group) || l.inferred) continue;
+      const busy = mine.some((m) => m.date === l.date && m.startTime < l.endTime && m.endTime > l.startTime);
+      if (busy || out.some((o) => o.date === l.date && o.startTime === l.startTime)) continue;
+      out.push({ date: l.date, startTime: l.startTime, endTime: l.endTime, title: title ?? l.title, group: `${q.label}: ${a.label}` });
+    }
+  }
+  return out;
 }
 
 /** For the schedule's status line: which class, when it was read, and questions not answered yet. */

@@ -6,6 +6,7 @@ import * as scheduleEventsService from "./scheduleEvents.service";
 import * as scheduleIntegrationService from "./scheduleIntegration.service";
 import type { ScheduleEventStatus } from "./scheduleEvents.service";
 import { parseEdupageEvent } from "../utils/edupage";
+import { missingFromRegular, missingLessons, updateUsual, type SeenLesson, type UsualSlot } from "../utils/missingLessons";
 
 // How far back/forward a sync looks. EduPage-style feeds typically only publish a
 // rolling window of the school year anyway; this keeps the imported set focused on
@@ -138,9 +139,12 @@ export async function syncUserSchedule(userId: string): Promise<SyncResult> {
     // Only the fixed subjects (the ones your regular weekly classes use) can be linked to a
     // lesson, and the import never creates a subject. Any other lesson or school event is shown
     // by its name, with no subject.
-    const fixedSubjectIds = new Set((await classesService.listClasses(userId)).map((c) => (c as { subjectId?: string | null }).subjectId).filter((id): id is string => !!id));
+    const regularClasses = (await classesService.listClasses(userId)) as Record<string, any>[];
+    const fixedSubjectIds = new Set(regularClasses.map((c) => (c as { subjectId?: string | null }).subjectId).filter((id): id is string => !!id));
     const fixedSubjectByName = new Map<string, string>();
+    const subjectNames = new Map<string, string>();
     for (const subject of await subjectsService.listSubjects(userId)) {
+      subjectNames.set(subject.id, subject.name);
       if (fixedSubjectIds.has(subject.id)) fixedSubjectByName.set(subject.name.trim().toLowerCase(), subject.id);
     }
     function resolveSubjectId(title: string): string | null {
@@ -193,6 +197,61 @@ export async function syncUserSchedule(userId: string): Promise<SyncResult> {
             changeNote: status !== "scheduled" && !lesson.changes ? occurrence.description || null : null,
             group: lesson.group,
             changes: lesson.changes,
+          },
+        });
+      }
+    }
+
+    // EduPage leaves a cancelled lesson out of its export. A lesson missing from it is added as
+    // cancelled when it's one of your regular weekly classes or, without regular classes, part of
+    // the usual week seen in earlier syncs (utils/missingLessons.ts).
+    const read: SeenLesson[] = items.map((i) => i.data);
+    const dates = read.map((l) => l.date).sort();
+    if (dates.length) {
+      const [from, to] = [dates[0], dates[dates.length - 1]];
+      let missing: (SeenLesson & { key: string; subjectId: string | null })[];
+      if (regularClasses.length) {
+        missing = missingFromRegular(
+          regularClasses.map((c) => ({
+            id: c.id,
+            weekday: c.weekday,
+            startTime: c.startTime,
+            endTime: c.endTime,
+            title: subjectNames.get(c.subjectId) ?? "",
+            subjectId: c.subjectId,
+            room: c.room || null,
+            teacher: c.teacher || null,
+          })),
+          read,
+          from,
+          to
+        ).map((m) => ({ ...m, key: `missing::${m.classId}::${m.date}` }));
+      } else {
+        let usual = updateUsual((integration.usual as Record<string, UsualSlot> | undefined) ?? {}, read, formatDateInSchoolTz(now));
+        const groups = new Set(read.map((l) => l.group).filter((g): g is string => !!g));
+        const found = missingLessons(usual, read, groups, from, to);
+        if (found.changedSlots.size) usual = Object.fromEntries(Object.entries(usual).filter(([k]) => !found.changedSlots.has(k)));
+        await scheduleIntegrationService.saveUsualWeek(userId, usual);
+        missing = found.missing.map((m) => ({ ...m, key: `missing::${m.slot}::${m.date}`, subjectId: resolveSubjectId(m.title) }));
+      }
+      for (const m of missing) {
+        seenUids.add(m.key);
+        items.push({
+          externalUid: m.key,
+          data: {
+            source: "edupage",
+            subjectId: m.subjectId,
+            title: m.title,
+            date: m.date,
+            startTime: m.startTime,
+            endTime: m.endTime,
+            room: m.room,
+            teacher: m.teacher,
+            status: "cancelled",
+            changeNote: null,
+            group: m.group,
+            changes: null,
+            probablyCancelled: true,
           },
         });
       }

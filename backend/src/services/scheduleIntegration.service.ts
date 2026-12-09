@@ -12,6 +12,8 @@ export interface ScheduleIntegrationRecord {
   lastSyncAt: Timestamp | null;
   lastSyncStatus: "ok" | "error" | null;
   lastSyncError: string | null;
+  /** The usual week seen in earlier syncs, for spotting lessons EduPage left out (utils/missingLessons.ts). */
+  usual?: Record<string, unknown>;
 }
 
 export async function getIntegration(userId: string): Promise<ScheduleIntegrationRecord | null> {
@@ -59,4 +61,9 @@ export async function listConnectedIntegrations(): Promise<{ userId: string; las
     const ms = lastSyncAt?.toMillis ? lastSyncAt.toMillis() : lastSyncAt?._seconds ? lastSyncAt._seconds * 1000 : null;
     return { userId: doc.id, lastSyncAtMs: ms };
   });
+}
+
+/** The usual week (used only when you have no regular weekly classes). */
+export async function saveUsualWeek(userId: string, usual: Record<string, unknown>): Promise<void> {
+  await collection.doc(userId).set({ usual }, { merge: true });
 }

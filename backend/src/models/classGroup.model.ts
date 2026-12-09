@@ -1,3 +1,4 @@
+import { connectScheduleSchema } from "./scheduleIntegration.model";
 import { z } from "zod";
 
 const className = z.string().trim().min(1, "Give the class a name").max(60, "The name is too long");
@@ -40,5 +41,14 @@ export const timetableConfigSchema = z.object({
     )
     .max(12),
 });
+// A link for the class timetable: your own (pasted, or the one in Settings), or, for the admin, a
+// classmate's with a name to tell them apart.
+export const timetableLinkSchema = z
+  .object({
+    icsUrl: connectScheduleSchema.shape.icsUrl.optional(),
+    fromSettings: z.boolean().optional(),
+    label: z.string().trim().max(60).optional(),
+  })
+  .refine((v) => Boolean(v.icsUrl) !== Boolean(v.fromSettings), { message: "Paste a calendar link" });
 export const answersSchema = z.object({ answers: z.record(z.string().max(40), z.string().max(40)) });
 export const timetableSourceSchema = z.object({ source: z.string().trim().min(1).max(64) });
