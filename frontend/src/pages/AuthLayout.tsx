@@ -8,6 +8,7 @@ export function AuthLayout({
   children,
   footer,
   wide,
+  hideLanguage,
 }: {
   title: string;
   description: string;
@@ -15,13 +16,15 @@ export function AuthLayout({
   footer: ReactNode;
   /** A guide with pictures (adding your timetable) needs more room than a form. */
   wide?: boolean;
+  /** The page itself asks for the language (welcome). */
+  hideLanguage?: boolean;
 }) {
   return (
     <div className="flex min-h-dvh flex-col bg-canvas px-5 py-10 sm:items-center sm:justify-center">
       <div className={wide ? "w-full sm:max-w-[34rem]" : "w-full sm:max-w-[22rem]"}>
         <div className="mb-14 flex items-center justify-between gap-4 sm:mb-10">
           <p className="text-[0.9375rem] font-semibold tracking-[-0.01em] text-fg">Study</p>
-          <LanguageSwitch />
+          {!hideLanguage && <LanguageSwitch />}
         </div>
         <h1 className="page-title">{title}</h1>
         <p className="mt-1 text-sm text-fg-muted">{description}</p>

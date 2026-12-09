@@ -3,21 +3,14 @@ import type { AuthPayload } from "../types";
 import * as subjectsService from "./subjects.service";
 import { classNotesForMe } from "./sharing.service";
 import { classTestsForMe } from "./tests.service";
+import { placeSharedNotes, subjectKey } from "./sharedSubjects.service";
 
 // What classmates shared with your classes (or your groups in them), for showing it with your own
-// notes and tests, not only on the class page: each item is put under your own subject with the
-// same code as the author's (their "MAT" is your "MAT"; a subject's code is its EduPage code, or
-// its name when it has none). Items with no matching subject of yours are listed without one.
-// Nothing of the author's subject is sent but that match.
+// notes and tests, not only on the class page. Notes go under the subject sharedSubjects.service.ts
+// places them in; tests under your subject with the same code as the author's.
 
 const subjects = db.collection("subjects");
 const groupsCollection = db.collection("classGroups");
-
-/** A subject's code for matching across accounts: its EduPage code, or its name. */
-export function subjectKey(subject: { code?: string | null; name?: string | null }): string | null {
-  const key = (subject.code || subject.name || "").trim().toLowerCase();
-  return key || null;
-}
 
 export async function classFeed(user: AuthPayload) {
   const [notes, tests, mySubjects] = await Promise.all([classNotesForMe(user), classTestsForMe(user), subjectsService.listSubjects(user.userId)]);
@@ -28,7 +21,12 @@ export async function classFeed(user: AuthPayload) {
     const key = subjectKey(s);
     if (key && !mine.has(key)) mine.set(key, s.id);
   }
-  const authorSubjectIds = [...new Set([...notes, ...tests].map((x) => x.authorSubjectId).filter((id): id is string => !!id))];
+  const authorSubjectIds = [...new Set(tests.map((x) => x.authorSubjectId).filter((id): id is string => !!id))];
+  // Notes: your own choice, else the owner's subject if they share it (sharedSubjects.service.ts).
+  const placed = await placeSharedNotes(
+    user.userId,
+    notes.map((n) => ({ id: n.id, userId: n.authorId, subjectId: n.authorSubjectId, shareSubject: n.shareSubject }))
+  );
   const authorSubjects = authorSubjectIds.length ? await db.getAll(...authorSubjectIds.map((id) => subjects.doc(id))) : [];
   const keyOf = new Map(authorSubjects.filter((d) => d.exists).map((d) => [d.id, subjectKey(d.data() as { code?: string; name?: string })]));
   // Only a subject of the item's author counts (a subject id is never taken from anyone else).
@@ -45,7 +43,12 @@ export async function classFeed(user: AuthPayload) {
 
   return {
     notes: notes
-      .map(({ authorId, authorSubjectId, ...n }) => ({ ...n, className: classNames.get(n.classId) ?? "", subjectId: yourSubject(authorId, authorSubjectId) }))
+      .map(({ authorId: _a, authorSubjectId: _s, shareSubject: _ss, ...n }) => ({
+        ...n,
+        className: classNames.get(n.classId) ?? "",
+        subjectId: placed.get(n.id)?.subjectId ?? null,
+        subjectChosen: placed.get(n.id)?.chosen ?? false,
+      }))
       .sort((a, b) => (b.updatedAt ?? "").localeCompare(a.updatedAt ?? "")),
     tests: tests
       .map(({ authorId, authorSubjectId, ...t }) => ({ ...t, className: classNames.get(t.classId) ?? "", subjectId: yourSubject(authorId, authorSubjectId) }))

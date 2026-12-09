@@ -96,11 +96,10 @@ export function NotesListPage() {
   const needle = filter.trim().toLowerCase();
   const visible = (notes || []).filter((n) => !needle || n.title.toLowerCase().includes(needle));
   // A note reaching you in several ways (added to your list, shared with you, with your class) is
-  // listed once: one you added stays as yours; it takes the subject a class share gives it.
-  const feedNote = new Map((classFeed?.notes || []).map((n) => [n.id, n]));
-  const sharedSubject = (noteId: string) => feedNote.get(noteId)?.subjectId ?? null;
+  // listed once: one you added stays as yours. Shared notes go under the subject the server places
+  // them in (yours with the same code, or one you picked).
   const visibleShared = (savedShared || []).filter(
-    (n) => (subjectId === "all" || sharedSubject(n.noteId) === subjectId) && (!needle || n.title.toLowerCase().includes(needle))
+    (n) => (subjectId === "all" || n.subjectId === subjectId) && (!needle || n.title.toLowerCase().includes(needle))
   );
   // Classmates' notes for your classes and groups: under the subject chosen, if they match it; ones
   // you added to your list already show as those.
@@ -212,6 +211,7 @@ export function NotesListPage() {
                   <SavedNoteRow
                     key={`shared-${item.note.noteId}`}
                     note={item.note}
+                    subject={subjectId === "all" && item.note.subjectId ? subjectById.get(item.note.subjectId) : undefined}
                     onRemove={() => unsave.mutate(item.note.noteId)}
                     removing={unsave.isPending && unsave.variables === item.note.noteId}
                   />

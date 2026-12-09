@@ -25,6 +25,9 @@ export function RegisterPage() {
   // After signing up through a class: the invite page, which now says you've joined.
   // Otherwise: adding your timetable first (skippable), then where you were going.
   const target = invite ? `/join/${invite}?joined=1` : `/welcome/timetable?next=${encodeURIComponent(next)}`;
+  // First the language and your name (pages/WelcomePage.tsx), then on to that.
+  const welcome = `/welcome?next=${encodeURIComponent(target)}`;
+  const [justSignedUp, setJustSignedUp] = useState(false);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [referralCode, setReferralCode] = useState("");
@@ -32,7 +35,8 @@ export function RegisterPage() {
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   if (isAuthenticated) {
-    return <Navigate to={target} replace />;
+    // Signed in by this sign-up: the welcome steps; already signed in before: straight on.
+    return <Navigate to={justSignedUp ? welcome : target} replace />;
   }
 
   // A saved session is still being checked: wait for it instead of showing the form.
@@ -43,9 +47,11 @@ export function RegisterPage() {
     setError(null);
     setIsSubmitting(true);
     try {
+      setJustSignedUp(true);
       await register(email, password, invite ? { classInvite: invite } : { referralCode });
-      navigate(target);
+      navigate(welcome);
     } catch (err) {
+      setJustSignedUp(false);
       setError(getErrorMessage(err, t.shell.register.failed));
     } finally {
       setIsSubmitting(false);

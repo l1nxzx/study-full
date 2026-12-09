@@ -10,7 +10,7 @@ export function getSharing(noteId: string) {
   return apiClient.get<NoteSharing>(`/notes/${noteId}/sharing`).then((r) => r.data);
 }
 
-export function updateSharing(noteId: string, input: { linkAccess: LinkAccess; linkVersion: LinkVersion; allowCopy: boolean; blocked: string[]; classes?: { classId: string; role: ShareRole; group?: { questionId: string; answerId: string } | null }[]; people: Pick<SharedPerson, "email" | "role">[] }) {
+export function updateSharing(noteId: string, input: { linkAccess: LinkAccess; linkVersion: LinkVersion; allowCopy: boolean; shareSubject?: boolean; blocked: string[]; classes?: { classId: string; role: ShareRole; group?: { questionId: string; answerId: string } | null }[]; people: Pick<SharedPerson, "email" | "role">[] }) {
   return apiClient.put<NoteSharing>(`/notes/${noteId}/sharing`, input).then((r) => r.data);
 }
 
@@ -56,4 +56,9 @@ export function saveSharedNote(token: string) {
 
 export function unsaveSharedNote(noteId: string) {
   return apiClient.delete(`/shared/saved/${noteId}`).then(() => undefined);
+}
+
+/** Which of your subjects a note shared with you goes under: a subject, none (null), or "auto" (matched again). */
+export function chooseSharedNoteSubject(noteId: string, subjectId: string | null | "auto") {
+  return apiClient.put(`/shared/subject/${noteId}`, { subjectId });
 }

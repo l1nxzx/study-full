@@ -201,7 +201,8 @@ export interface NoteSharing {
   allowCopy: boolean;
   /** People who may never open the note (not even with an open link) and can't be added. */
   blocked: string[];
-  /** Classes it is shared with: everyone in the class, while they are in it. */
+  /** People it's shared with see it under their subject with the same code (EduPage code or name). */
+  shareSubject: boolean;
   /** Classes, or one group of a class (`group`, named `groupName`), the note is shared with. */
   classes: { classId: string; role: ShareRole; name: string; group?: { questionId: string; answerId: string } | null; groupName?: string | null }[];
   people: SharedPerson[];
@@ -239,6 +240,9 @@ export interface SharedWithMeNote {
   updatedAt: string | null;
   role: ShareRole;
   owner: { name: string | null; email: string | null };
+  /** Your subject it goes under; `subjectChosen` when you picked it (or none) yourself. */
+  subjectId: string | null;
+  subjectChosen: boolean;
 }
 
 /** A shared note added to this account's notes list: a bookmark, opened through the same access check. */
@@ -252,6 +256,9 @@ export interface SavedSharedNote {
   date: string | null;
   role: ShareRole | null;
   ownerName: string | null;
+  /** Your subject it goes under; `subjectChosen` when you picked it (or none) yourself. */
+  subjectId: string | null;
+  subjectChosen: boolean;
 }
 
 export interface AiUsageDay {
@@ -385,4 +392,6 @@ export interface ClassGroups {
   memberAnswers: { userId: string; email: string; name: string | null; answers: Record<string, string> }[] | null;
   /** For the admin: how many members haven't answered every question they're asked. */
   unansweredMembers: number | null;
+  /** Names of the people in each group ("questionId:answerId"). */
+  groupMembers: Record<string, string[]>;
 }

@@ -30,6 +30,7 @@ const pages = {
   classPage: () => import("@/pages/ClassPage").then((m) => m.ClassPage),
   joinClass: () => import("@/pages/JoinClassPage").then((m) => m.JoinClassPage),
   timetableSetup: () => import("@/pages/TimetableSetupPage").then((m) => m.TimetableSetupPage),
+  welcome: () => import("@/pages/WelcomePage").then((m) => m.WelcomePage),
   sharedLink: () => import("@/pages/SharedNotePage").then((m) => m.SharedLinkPage),
   shared: () => import("@/pages/SharedNotePage").then((m) => m.SharedNotePage),
 };
@@ -51,6 +52,8 @@ export const router = createBrowserRouter([
   { path: "/join/:code", lazy: page(pages.joinClass), hydrateFallbackElement: null },
   // After signing up or joining a class: adding your own EduPage timetable link (skippable).
   { path: "/welcome/timetable", lazy: page(pages.timetableSetup), hydrateFallbackElement: null },
+  // Right after signing up: the language, then your name.
+  { path: "/welcome", lazy: page(pages.welcome), hydrateFallbackElement: null },
   {
     element: <ProtectedRoute />,
     // Only shown for the moment a page chunk is read from the device on a cold launch.

@@ -112,3 +112,15 @@ export function useUnsaveSharedNote() {
     onSettled: () => queryClient.invalidateQueries({ queryKey: ["shared"] }),
   });
 }
+
+// Lists that place shared notes under subjects are read again afterwards.
+export function useChooseSharedNoteSubject() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ noteId, subjectId }: { noteId: string; subjectId: string | null | "auto" }) => sharingApi.chooseSharedNoteSubject(noteId, subjectId),
+    onSettled: () => {
+      void queryClient.invalidateQueries({ queryKey: ["shared"] });
+      void queryClient.invalidateQueries({ queryKey: ["class-groups", "feed"] });
+    },
+  });
+}

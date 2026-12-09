@@ -89,3 +89,13 @@ export function useAudiences(enabled = true): Audience[] {
   });
   return out;
 }
+
+/** Each class you're in with its questions (its groups), for the share menu. */
+export function useClassesWithQuestions(enabled = true) {
+  const { data } = useMyClasses(enabled);
+  const classes = (data?.classes ?? []).filter((c) => !c.suspended);
+  const questions = useQueries({
+    queries: classes.map((c) => ({ queryKey: ["class-groups", c.id, "groups"], queryFn: () => api.getGroups(c.id), enabled, staleTime: 30_000 })),
+  });
+  return classes.map((c, i) => ({ id: c.id, name: c.name, questions: questions[i]?.data?.questions ?? [] }));
+}

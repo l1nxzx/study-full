@@ -14,9 +14,9 @@ import { SubjectLabel } from "@/components/shared/SubjectSwatch";
 import { Button } from "@/components/ui/button";
 import { Skeleton, SkeletonLines } from "@/components/ui/skeleton";
 import { useSubjects } from "@/hooks/useSubjects";
+import { AudiencePicker } from "@/components/classes/AudiencePicker";
 import { audienceKey, useAudiences } from "@/hooks/useClassGroups";
 import { useToast } from "@/hooks/useToast";
-import { Select, SelectContent, SelectItem, SelectTrigger } from "@/components/ui/select";
 import { rememberWritingTest } from "@/hooks/useTestWritingWatcher";
 import { dateLocale, useT } from "@/i18n";
 import { formatDayShort } from "@/lib/date";
@@ -278,29 +278,15 @@ export function TestPage() {
             </span>
           ))}
           {shareable.length > 0 && (
-            <Select value="" onValueChange={(key) => share.mutate(key)}>
-              <SelectTrigger className="h-8 w-auto gap-1.5 border-transparent bg-transparent px-2 text-[0.8125rem] text-accent hover:bg-tint sm:h-8 [&>svg]:hidden" aria-label={t.tests.test.shareWithClass}>
-                <span className="flex items-center gap-1.5">
+            <AudiencePicker
+              excludeClasses={new Set((test.sharedWith ?? []).map((c) => c.id))}
+              onPick={(a) => a && share.mutate(audienceKey(a))}
+              trigger={
+                <Button variant="ghost" size="sm" className="h-8 gap-1.5 whitespace-nowrap px-2 text-[0.8125rem] text-accent hover:text-accent">
                   <Users className="size-3.5" /> {t.tests.test.shareWithClass}
-                </span>
-              </SelectTrigger>
-              <SelectContent align="start" className="w-72">
-                {shareable.map((a) => (
-                  <SelectItem key={audienceKey(a)} value={audienceKey(a)}>
-                    {a.group ? (
-                      <span className="pl-3">
-                        <span className="text-fg-faint">{a.className} · </span>
-                        {a.groupName}
-                      </span>
-                    ) : (
-                      <>
-                        {a.className} <span className="text-fg-faint">{t.tests.test.wholeClass}</span>
-                      </>
-                    )}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+                </Button>
+              }
+            />
           )}
           <span className="text-meta text-fg-faint">{t.tests.test.classHint}</span>
         </div>

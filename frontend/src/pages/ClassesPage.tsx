@@ -1,6 +1,6 @@
 import { Plus, Users } from "lucide-react";
 import { useState, type FormEvent } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, Navigate, useNavigate } from "react-router-dom";
 import * as api from "@/api/classGroups";
 import { getErrorMessage } from "@/api/client";
 import { Page, PageHeader } from "@/components/layout/PageHeader";
@@ -10,7 +10,9 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useClassAction, useMyClasses } from "@/hooks/useClassGroups";
+import { useAuth } from "@/hooks/useAuth";
 import { useT } from "@/i18n";
+import { forgetClass, lastClass } from "@/lib/lastClass";
 
 // Your classes. A class is a group of students, one of them its admin; it adds notes and tests
 // shared with the class next to your own. Only accounts the site's admin allowed can create one.
@@ -36,6 +38,13 @@ export function ClassesPage() {
   }
 
   const classes = data?.classes ?? [];
+  // The class you had open last opens again (its page has a back button to this list).
+  const { user } = useAuth();
+  const last = user ? lastClass(user.id) : null;
+  if (last && data) {
+    if (classes.some((x) => x.id === last.classId)) return <Navigate to={`/my-classes/${last.classId}${last.search}`} replace />;
+    if (user) forgetClass(user.id);
+  }
   const createButton = data?.canCreate ? (
     <Button onClick={() => setCreating(true)}>
       <Plus /> {c.newClass}

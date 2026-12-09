@@ -13,6 +13,8 @@ export const updateSharingSchema = z.object({
   linkVersion: z.enum(["live", "published"]).optional(),
   // Whether viewers may select, copy and print the text. Omitted: unchanged (default true).
   allowCopy: z.boolean().optional(),
+  // Whether people it's shared with see it under their subject with the same code. Omitted: unchanged.
+  shareSubject: z.boolean().optional(),
   // People who may never open the note, even with an open link, and can't be added. Omitted: unchanged.
   blocked: z.array(email).max(200).optional(),
   // Classes the note is shared with: everyone in the class, or one group of it (an answer to one of
@@ -48,3 +50,6 @@ export const blockPersonSchema = z.object({ email });
 export type ShareRole = z.infer<typeof shareRoleSchema>;
 export type UpdateSharingInput = z.infer<typeof updateSharingSchema>;
 export type UpdateSharedNoteInput = z.infer<typeof updateSharedNoteSchema>;
+
+// Your choice of subject for a note shared with you: a subject id, null for none, "auto" to match it again.
+export const sharedNoteSubjectSchema = z.object({ subjectId: z.union([z.string().min(1).max(64), z.null(), z.literal("auto")]) });

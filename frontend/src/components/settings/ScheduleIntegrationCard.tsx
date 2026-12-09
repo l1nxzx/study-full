@@ -41,6 +41,7 @@ export function ScheduleIntegrationCard() {
 
   return (
     <SettingsSection
+      wide={showGuide}
       title={t.title}
       description={t.description}
     >
