@@ -213,8 +213,8 @@ export const account = {
     mostStudied: "Most studied notes",
     noNotesStudied: "No notes studied yet.",
     assistant: "Assistant",
-    questionsAskedIn: " questions asked in ",
-    savedConversations: " saved conversations.",
+    questionsAskedIn: (_n: number) => " questions asked in ",
+    savedConversations: (_n: number) => " saved conversations.",
   },
   classes: {
     title: "Classes",

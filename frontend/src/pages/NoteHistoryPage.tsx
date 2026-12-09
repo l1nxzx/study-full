@@ -26,7 +26,7 @@ function when(value: string | null): string {
   const t = tr().notes.history;
   const sk = getLocale() === "sk";
   if (!d || Number.isNaN(d.getTime())) return t.unknownTime;
-  const time = format(d, sk ? "H:mm" : "HH:mm");
+  const time = format(d, sk ? "H:mm" : "HH:mm", { locale: dateLocale() });
   if (isToday(d)) return t.today(time);
   if (isYesterday(d)) return t.yesterday(time);
   return format(d, sk ? "d. M. yyyy, H:mm" : "d MMM yyyy, HH:mm", { locale: dateLocale() });
