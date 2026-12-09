@@ -23,7 +23,8 @@ export function RegisterPage() {
   const invite = params.get("invite");
   const { data: inviteInfo } = useQuery({ queryKey: ["invite", invite], queryFn: () => classApi.getInvite(invite!), enabled: Boolean(invite), retry: false });
   // After signing up through a class: the invite page, which now says you've joined.
-  const target = invite ? `/join/${invite}?joined=1` : next;
+  // Otherwise: adding your timetable first (skippable), then where you were going.
+  const target = invite ? `/join/${invite}?joined=1` : `/welcome/timetable?next=${encodeURIComponent(next)}`;
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [referralCode, setReferralCode] = useState("");

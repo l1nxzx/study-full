@@ -2,7 +2,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import axios from "axios";
 import { CircleCheck, Users } from "lucide-react";
 import { useState } from "react";
-import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { Link, Navigate, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import * as api from "@/api/classGroups";
 import { getErrorMessage } from "@/api/client";
 import { InlineError } from "@/components/shared/EmptyState";
@@ -10,7 +10,8 @@ import { StartupScreen } from "@/components/shared/StartupScreen";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useAuth } from "@/hooks/useAuth";
-import { useClassTimetable } from "@/hooks/useClassGroups";
+import { useClassQuestions } from "@/hooks/useClassGroups";
+import { useScheduleIntegrationStatus } from "@/hooks/useScheduleIntegration";
 import { GroupSetup } from "@/components/classes/GroupSetup";
 import { useT } from "@/i18n";
 import type { InvitePreview } from "@/types";
@@ -40,7 +41,9 @@ export function JoinClassPage() {
   });
 
   const joined = Boolean(data && isAuthenticated && (joinedNow || (params.get("joined") === "1" && data.alreadyMember)));
-  const { data: timetable, isLoading: timetableLoading } = useClassTimetable(data?.classId, joined);
+  const { data: groups, isLoading: groupsLoading } = useClassQuestions(data?.classId, joined);
+  // Then, unless you already have one, adding your own timetable (pages/TimetableSetupPage.tsx).
+  const { data: schedule, isLoading: scheduleLoading } = useScheduleIntegrationStatus();
 
   if (authLoading || connectionError) return <StartupScreen />;
   const next = encodeURIComponent(`/join/${code}`);
@@ -77,18 +80,22 @@ export function JoinClassPage() {
 
   // Joined: just now on this page, or by creating an account through the link. First the class's
   // questions about your groups, if it asks any you haven't answered.
-  if (joined && data && timetableLoading) return <StartupScreen />;
-  if (joined && data && timetable?.enabled && timetable.unanswered.length > 0 && !setupDone && params.get("setup") !== "done") {
-    const tt = t.account.classTimetable;
+  if (joined && data && (groupsLoading || scheduleLoading)) return <StartupScreen />;
+  if (joined && data && groups && groups.unanswered.length > 0 && !setupDone && params.get("setup") !== "done") {
+    const tt = t.account.classGroups;
     return (
       <AuthLayout title={tt.setupTitle} description={tt.setupDescription(data.className)} footer={<>{t.shell.join.joinedDescription(data.className)}</>}>
-        <GroupSetup classId={data.classId} timetable={timetable} onDone={() => {
+        <GroupSetup classId={data.classId} groups={groups} onDone={() => {
             setSetupDone(true);
             setParams({ joined: "1", setup: "done" }, { replace: true });
           }}
         />
       </AuthLayout>
     );
+  }
+  if (joined && data && schedule && !schedule.connected) {
+    const query = new URLSearchParams({ next: `/my-classes/${data.classId}`, joined: data.className });
+    return <Navigate to={`/welcome/timetable?${query}`} replace />;
   }
   if (joined && data) {
     return (

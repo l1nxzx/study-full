@@ -153,12 +153,8 @@ export interface ScheduleEvent {
   group?: string | null;
   /** What EduPage says changed, with what it was before; null when nothing did. */
   changes?: LessonChanges | null;
-  /** From a class's shared timetable: a group lesson you haven't said whether you attend. */
-  pendingGroup?: boolean;
-  /** From a class's shared timetable: missing from EduPage's export but part of the usual week. */
+  /** Missing from EduPage's export but one of your regular classes or part of your usual week. */
   probablyCancelled?: boolean;
-  /** From a class's shared timetable: your group's lesson where no link covers your group (time from the other group). */
-  unknownGroup?: boolean;
   createdAt: string;
   updatedAt: string;
 }
@@ -355,44 +351,29 @@ export interface LessonChanges {
   teacher?: string;
 }
 
-// A class's shared timetable (backend services/classTimetable.service.ts).
-export interface TimetableAnswer {
+// A class's groups: questions members answer (backend services/classQuestions.service.ts).
+export interface ClassAnswer {
   id: string;
   label: string;
-  /** The EduPage groups this answer stands for ("J1 1. skupina"). */
-  groups: string[];
 }
-export interface TimetableQuestion {
+/** A question of a class's groups ("Second language"); each answer is a group of the class. */
+export interface ClassQuestion {
   id: string;
   label: string;
-  answers: TimetableAnswer[];
+  answers: ClassAnswer[];
   /** A follow-up, asked only when an earlier question got this answer. */
   showIf?: { questionId: string; answerId: string } | null;
 }
-export interface ClassTimetable {
-  enabled: boolean;
+/** A class's groups: its questions and your answers; for the admin also everyone's. */
+export interface ClassGroups {
   allowSkip: boolean;
   welcome: string | null;
-  questions: TimetableQuestion[];
-  syncedAt: string | null;
-  syncStatus: "ok" | "error" | null;
-  syncError: string | null;
-  /** Groups found in the links, with the subjects they're in and how many links have them. */
-  groups: { label: string; subjects: string[]; links: number }[];
-  /** Links (the admin sees all; a member only their own); never the address itself. */
-  links: { id: string; addedBy: string; label: string | null; mine: boolean; host: string | null; groups: string[]; lastSyncAt: string | null; lastError: string | null }[];
-  linkCount: number;
-  maxLinks: number;
+  questions: ClassQuestion[];
   myAnswers: Record<string, string>;
   /** Questions you haven't answered yet. */
   unanswered: string[];
-  /** Whether this class's timetable is the one you see. */
-  usingThis: boolean;
-  prefersOwnLink: boolean;
   /** For the admin: everyone's answers. */
   memberAnswers: { userId: string; email: string; name: string | null; answers: Record<string, string> }[] | null;
-  /** For the admin: answers people are in that no link covers yet, and how many haven't answered. */
-  /** You have a timetable link in Settings (it can be added to the class with one tap). */
-  hasSettingsLink: boolean;
-  attention: { uncovered: { questionId: string; answerId: string; members: number }[]; unansweredMembers: number } | null;
+  /** For the admin: how many members haven't answered every question they're asked. */
+  unansweredMembers: number | null;
 }

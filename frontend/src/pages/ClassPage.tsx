@@ -1,6 +1,6 @@
 import { format, parseISO } from "date-fns";
 import { dateLocale, useT } from "@/i18n";
-import { CalendarDays, Check, ClipboardPen, Copy, Crown, Link2, NotebookText, RefreshCw } from "lucide-react";
+import { Check, ClipboardPen, Copy, Crown, Link2, NotebookText, RefreshCw, Users } from "lucide-react";
 import { useState } from "react";
 import { Link, Navigate, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import * as api from "@/api/classGroups";
@@ -15,12 +15,12 @@ import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useAuth } from "@/hooks/useAuth";
-import { useClass, useClassAction, useClassNotes, useClassTests, useClassTimetable } from "@/hooks/useClassGroups";
-import { ClassTimetableTab } from "@/components/classes/ClassTimetableTab";
+import { useClass, useClassAction, useClassNotes, useClassTests, useClassQuestions } from "@/hooks/useClassGroups";
+import { ClassGroupsTab } from "@/components/classes/ClassGroupsTab";
 import { useToast } from "@/hooks/useToast";
 import type { ClassDetail, ClassMember } from "@/types";
 
-type Tab = "notes" | "tests" | "timetable" | "people";
+type Tab = "notes" | "tests" | "groups" | "people";
 
 function NotesTab({ classId }: { classId: string }) {
   const { data, isLoading } = useClassNotes(classId);
@@ -222,15 +222,15 @@ export function ClassPage() {
   const { toast } = useToast();
   const t = useT();
   const c = t.account.classPage;
-  const tt = t.account.classTimetable;
+  const tt = t.account.classGroups;
   const { data: cls, isLoading, error } = useClass(id);
   const [renaming, setRenaming] = useState<string | null>(null);
   const [confirm, setConfirm] = useState<"leave" | "delete" | null>(null);
   const rename = useClassAction(id, (name: string) => api.updateClass(id, { name }));
   const leave = useClassAction(id, () => api.leaveClass(id));
   const del = useClassAction(id, () => api.deleteClass(id));
-  // The shared timetable: a reminder to pick your groups while some questions are unanswered.
-  const { data: timetable } = useClassTimetable(id);
+  // The class's groups: a reminder to pick yours while some questions are unanswered.
+  const { data: groups } = useClassQuestions(id);
 
   if (isLoading) {
     return (
@@ -243,7 +243,7 @@ export function ClassPage() {
   if (error || !cls) return <Navigate to="/my-classes" replace />;
 
   const isAdmin = cls.role === "admin";
-  const tab = (["notes", "tests", "timetable", "people"].includes(params.get("tab") ?? "") ? params.get("tab") : "notes") as Tab;
+  const tab = (["notes", "tests", "groups", "people"].includes(params.get("tab") ?? "") ? params.get("tab") : "notes") as Tab;
 
   function confirmed() {
     const action = confirm === "leave" ? leave : del;
@@ -298,10 +298,10 @@ export function ClassPage() {
         </p>
       )}
 
-      {timetable?.enabled && timetable.unanswered.length > 0 && tab !== "timetable" && !cls.suspended && (
+      {groups && groups.unanswered.length > 0 && tab !== "groups" && !cls.suspended && (
         <div className="mb-6 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-md border border-rule bg-tint/40 px-4 py-2.5">
           <p className="text-[0.8125rem] text-fg">{tt.banner(cls.name)}</p>
-          <Button size="sm" onClick={() => setParams({ tab: "timetable" }, { replace: true })}>
+          <Button size="sm" onClick={() => setParams({ tab: "groups" }, { replace: true })}>
             {tt.bannerAction}
           </Button>
         </div>
@@ -315,10 +315,10 @@ export function ClassPage() {
           <TabsTrigger value="tests">
             <ClipboardPen className="mr-1.5 inline size-4" /> {c.tests}
           </TabsTrigger>
-          <TabsTrigger value="timetable">
-            <CalendarDays className="mr-1.5 inline size-4" /> {tt.tab}
-            {/* The admin has something to sort out in the timetable (see its Needs attention). */}
-            {isAdmin && timetable?.enabled && timetable.attention && (timetable.attention.uncovered.length > 0 || timetable.attention.unansweredMembers > 0) && (
+          <TabsTrigger value="groups">
+            <Users className="mr-1.5 inline size-4" /> {tt.tab}
+            {/* Groups you or (for the admin) others haven't picked yet. */}
+            {groups && (groups.unanswered.length > 0 || (isAdmin && (groups.unansweredMembers ?? 0) > 0)) && (
               <span aria-hidden className="ml-1.5 inline-block size-1.5 rounded-full bg-warn align-middle" />
             )}
           </TabsTrigger>
@@ -328,7 +328,7 @@ export function ClassPage() {
         </TabsList>
         <TabsContent value="notes">{!cls.suspended && <NotesTab classId={cls.id} />}</TabsContent>
         <TabsContent value="tests">{!cls.suspended && <TestsTab classId={cls.id} />}</TabsContent>
-        <TabsContent value="timetable">{!cls.suspended && <ClassTimetableTab classId={cls.id} isAdmin={isAdmin} />}</TabsContent>
+        <TabsContent value="groups">{!cls.suspended && <ClassGroupsTab classId={cls.id} isAdmin={isAdmin} />}</TabsContent>
         <TabsContent value="people">
           <PeopleTab cls={cls} isAdmin={isAdmin} />
         </TabsContent>

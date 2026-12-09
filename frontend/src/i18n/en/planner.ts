@@ -85,6 +85,7 @@ export const planner = {
   },
 
   period: {
+    missingFromEdupage: "Missing from EduPage's timetable this week",
     room: (room: string) => `Room ${room}`,
     roomChanged: (room: string, was: string) => `Room ${room} (was ${was})`,
     substitute: (teacher: string, was: string) => `${teacher} subs for ${was}`,

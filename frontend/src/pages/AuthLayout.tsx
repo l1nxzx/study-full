@@ -2,10 +2,23 @@ import type { ReactNode } from "react";
 import { LanguageSwitch } from "@/components/shared/LanguageSwitch";
 
 // Sign-in and sign-up share one quiet frame: the name, one sentence, the form.
-export function AuthLayout({ title, description, children, footer }: { title: string; description: string; children: ReactNode; footer: ReactNode }) {
+export function AuthLayout({
+  title,
+  description,
+  children,
+  footer,
+  wide,
+}: {
+  title: string;
+  description: string;
+  children: ReactNode;
+  footer: ReactNode;
+  /** A guide with pictures (adding your timetable) needs more room than a form. */
+  wide?: boolean;
+}) {
   return (
     <div className="flex min-h-dvh flex-col bg-canvas px-5 py-10 sm:items-center sm:justify-center">
-      <div className="w-full sm:max-w-[22rem]">
+      <div className={wide ? "w-full sm:max-w-[34rem]" : "w-full sm:max-w-[22rem]"}>
         <div className="mb-14 flex items-center justify-between gap-4 sm:mb-10">
           <p className="text-[0.9375rem] font-semibold tracking-[-0.01em] text-fg">Study</p>
           <LanguageSwitch />

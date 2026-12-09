@@ -90,6 +90,7 @@ export const planner: Messages["planner"] = {
   },
 
   period: {
+    missingFromEdupage: "Tento týždeň chýba v rozvrhu na EduPage",
     room: (room: string) => `Učebňa ${room}`,
     roomChanged: (room: string, was: string) => `Učebňa ${room} (pôvodne ${was})`,
     substitute: (teacher: string, was: string) => `Supluje ${teacher} za ${was}`,
