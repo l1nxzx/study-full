@@ -50,7 +50,7 @@ export const removeAttempt = asyncHandler(async (req: Request, res: Response) =>
 });
 
 export const share = asyncHandler(async (req: Request, res: Response) => {
-  res.json(translateStoredErrors(await service.shareTest(req.user!.userId, String(req.params.id), req.body.classId), req));
+  res.json(translateStoredErrors(await service.shareTest(req.user!.userId, String(req.params.id), req.body.classId, req.body.group), req));
 });
 
 export const unshare = asyncHandler(async (req: Request, res: Response) => {

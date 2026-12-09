@@ -10,7 +10,7 @@ export function getSharing(noteId: string) {
   return apiClient.get<NoteSharing>(`/notes/${noteId}/sharing`).then((r) => r.data);
 }
 
-export function updateSharing(noteId: string, input: { linkAccess: LinkAccess; linkVersion: LinkVersion; allowCopy: boolean; blocked: string[]; classes?: { classId: string; role: ShareRole }[]; people: Pick<SharedPerson, "email" | "role">[] }) {
+export function updateSharing(noteId: string, input: { linkAccess: LinkAccess; linkVersion: LinkVersion; allowCopy: boolean; blocked: string[]; classes?: { classId: string; role: ShareRole; group?: { questionId: string; answerId: string } | null }[]; people: Pick<SharedPerson, "email" | "role">[] }) {
   return apiClient.put<NoteSharing>(`/notes/${noteId}/sharing`, input).then((r) => r.data);
 }
 

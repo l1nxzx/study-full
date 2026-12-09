@@ -196,7 +196,8 @@ export interface NoteSharing {
   /** People who may never open the note (not even with an open link) and can't be added. */
   blocked: string[];
   /** Classes it is shared with: everyone in the class, while they are in it. */
-  classes: { classId: string; role: ShareRole; name: string }[];
+  /** Classes, or one group of a class (`group`, named `groupName`), the note is shared with. */
+  classes: { classId: string; role: ShareRole; name: string; group?: { questionId: string; answerId: string } | null; groupName?: string | null }[];
   people: SharedPerson[];
   /** The last published version (counted from 1); null until the note is first published. */
   published: { version: number; publishedAt: string; hasChanges: boolean } | null;
@@ -330,6 +331,8 @@ export interface ClassNote {
   role: "owner" | ShareRole;
   mine: boolean;
   owner: { name: string | null; email: string | null };
+  /** Shared with one group of the class ("German group: 1") rather than all of it. */
+  group?: string | null;
 }
 
 export interface InvitePreview {

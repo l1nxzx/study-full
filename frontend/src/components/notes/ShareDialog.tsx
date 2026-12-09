@@ -12,7 +12,7 @@ import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useAuth } from "@/hooks/useAuth";
-import { useMyClasses } from "@/hooks/useClassGroups";
+import { audienceKey, useAudiences } from "@/hooks/useClassGroups";
 import { useBlockPerson, useNoteSharing, usePublishVersion, useUpdateSharing } from "@/hooks/useSharing";
 import { useToast } from "@/hooks/useToast";
 import { dateLocale, tr, useT } from "@/i18n";
@@ -134,17 +134,18 @@ export function ShareDialog({ open, onOpenChange, noteId, noteTitle }: { open: b
     void save({ people }).catch(failed(t.failed.changeAccess));
   }
 
-  // Classes you're in that the note isn't shared with yet.
-  const { data: myClasses } = useMyClasses(open);
-  const activeClasses = (myClasses?.classes ?? []).filter((c) => !c.suspended);
-  const unsharedClasses = activeClasses.filter((c) => !current.classes.some((x) => x.classId === c.id));
-  function addClass(classId: string) {
-    const name = activeClasses.find((c) => c.id === classId)?.name ?? "";
-    void save({ classes: [...current.classes, { classId, role: "viewer", name }] }).catch(failed(t.failed.shareClass));
+  // Classes you're in, and their groups (e.g. only Spanish group 1), the note isn't shared with yet.
+  const audiences = useAudiences(open);
+  const sharedKeys = new Set(current.classes.map(audienceKey));
+  const unshared = audiences.filter((a) => !sharedKeys.has(audienceKey(a)));
+  function addClass(key: string) {
+    const a = audiences.find((x) => audienceKey(x) === key);
+    if (!a) return;
+    void save({ classes: [...current.classes, { classId: a.classId, role: "viewer", name: a.className, group: a.group, groupName: a.groupName }] }).catch(failed(t.failed.shareClass));
   }
-  function changeClassRole(classId: string, value: string) {
+  function changeClassRole(key: string, value: string) {
     const classes =
-      value === "remove" ? current.classes.filter((c) => c.classId !== classId) : current.classes.map((c) => (c.classId === classId ? { ...c, role: value as ShareRole } : c));
+      value === "remove" ? current.classes.filter((c) => audienceKey(c) !== key) : current.classes.map((c) => (audienceKey(c) === key ? { ...c, role: value as ShareRole } : c));
     void save({ classes }).catch(failed(t.failed.changeClassAccess));
   }
 
@@ -292,14 +293,14 @@ export function ShareDialog({ open, onOpenChange, noteId, noteTitle }: { open: b
                 </li>
               ))}
               {current.classes.map((c) => (
-                <li key={c.classId} className="flex items-center gap-3 py-1">
+                <li key={audienceKey(c)} className="flex items-center gap-3 py-1">
                   <span aria-hidden className="flex size-7 shrink-0 items-center justify-center rounded-full bg-tint text-fg-muted">
                     <Users className="size-3.5" />
                   </span>
                   <p className="min-w-0 flex-1 truncate text-sm text-fg">
-                    {c.name} <span className="text-fg-faint">{t.classSuffix}</span>
+                    {c.name} <span className="text-fg-faint">{c.groupName ? `· ${c.groupName}` : t.classSuffix}</span>
                   </p>
-                  <Select value={c.role} onValueChange={(v) => changeClassRole(c.classId, v)}>
+                  <Select value={c.role} onValueChange={(v) => changeClassRole(audienceKey(c), v)}>
                     <SelectTrigger className={inlineSelect} aria-label={t.accessForClass(c.name)}>
                       <SelectValue>{ROLE_LABELS[c.role]}</SelectValue>
                     </SelectTrigger>
@@ -313,17 +314,26 @@ export function ShareDialog({ open, onOpenChange, noteId, noteTitle }: { open: b
               ))}
             </ul>
           )}
-          {unsharedClasses.length > 0 && !isLoading && (
+          {unshared.length > 0 && !isLoading && (
             <Select value="" onValueChange={addClass}>
               <SelectTrigger className={cn(inlineSelect, "-ml-2 mt-1 text-accent [&>svg]:hidden")} aria-label={t.shareWithClass}>
                 <span className="flex items-center gap-1.5">
                   <Users className="size-3.5" /> {t.shareWithClass}
                 </span>
               </SelectTrigger>
-              <SelectContent align="start" className="w-60">
-                {unsharedClasses.map((c) => (
-                  <SelectItem key={c.id} value={c.id}>
-                    {c.name}
+              <SelectContent align="start" className="w-72">
+                {unshared.map((a) => (
+                  <SelectItem key={audienceKey(a)} value={audienceKey(a)}>
+                    {a.group ? (
+                      <span className="pl-3">
+                        <span className="text-fg-faint">{a.className} · </span>
+                        {a.groupName}
+                      </span>
+                    ) : (
+                      <>
+                        {a.className} <span className="text-fg-faint">{t.wholeClass}</span>
+                      </>
+                    )}
                   </SelectItem>
                 ))}
               </SelectContent>

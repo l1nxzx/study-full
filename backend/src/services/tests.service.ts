@@ -5,6 +5,7 @@ import type { CreateTestInput, SaveTestAnswersInput } from "../models/test.model
 import * as aiService from "./openai.service";
 import { getReadableNote } from "./sharing.service";
 import { activeClassIds } from "./classGroups.service";
+import { getConfig as getClassQuestions, groupKey, groupLabel, groupsOf } from "./classQuestions.service";
 import type { AuthPayload } from "../types";
 import { userCache } from "../utils/userCache";
 import { invalidateStatsAnswers } from "../utils/statsCache";
@@ -148,17 +149,37 @@ async function getOwnedTest(userId: string, id: string) {
   return doc;
 }
 
-/** The author's test, or a ready class test shared with a class this person is in. */
+type ClassGroupRef = { questionId: string; answerId: string };
+
+/**
+ * Whether a test shared with this class reaches the person: the whole class, or (`sharedGroups`)
+ * only one group of it (an answer to one of the class's questions) they're in.
+ */
+function groupAllows(data: FirebaseFirestore.DocumentData, classId: string, groups: Map<string, Set<string>>): boolean {
+  const group = (data.sharedGroups ?? {})[classId] as ClassGroupRef | undefined;
+  return !group || Boolean(groups.get(classId)?.has(groupKey(group.questionId, group.answerId)));
+}
+
+async function reachesUser(data: FirebaseFirestore.DocumentData, userId: string): Promise<string[]> {
+  const shared = (data.sharedClassIds ?? []) as string[];
+  if (!shared.length) return [];
+  const [mine, groups] = await Promise.all([activeClassIds(userId), groupsOf(userId)]);
+  return shared.filter((c) => mine.includes(c) && groupAllows(data, c, groups));
+}
+
+async function checkGroup(classId: string, group: ClassGroupRef | null | undefined) {
+  if (!group) return;
+  const q = (await getClassQuestions(classId)).questions.find((x) => x.id === group.questionId);
+  if (!q || !q.answers.some((a) => a.id === group.answerId)) throw AppError.badRequest("This group isn't in the class anymore.", "NO_GROUP");
+}
+
+/** The author's test, or a ready class test shared with a class (or a group of one) this person is in. */
 async function getReadableTest(userId: string, id: string) {
   const doc = await testsCollection.doc(id).get();
   const data = doc.data();
   if (!doc.exists || !data) throw AppError.notFound("test");
   if (data.userId === userId) return doc;
-  const shared = (data.sharedClassIds ?? []) as string[];
-  if (shared.length && testState(data).status === "ready") {
-    const mine = await activeClassIds(userId);
-    if (shared.some((c) => mine.includes(c))) return doc;
-  }
+  if (testState(data).status === "ready" && (await reachesUser(data, userId)).length) return doc;
   throw AppError.notFound("test");
 }
 
@@ -176,8 +197,18 @@ async function sharingInfo(data: FirebaseFirestore.DocumentData) {
     ids.length ? db.getAll(...ids.map((id) => groupsCollection.doc(id))) : Promise.resolve([]),
     usersCollection.doc(data.userId).get(),
   ]);
+  const groups = (data.sharedGroups ?? {}) as Record<string, ClassGroupRef>;
   return {
-    sharedWith: classDocs.filter((d) => d.exists).map((d) => ({ id: d.id, name: d.data()!.name as string })),
+    sharedWith: await Promise.all(
+      classDocs
+        .filter((d) => d.exists)
+        .map(async (d) => ({
+          id: d.id,
+          name: d.data()!.name as string,
+          // Only one group of the class ("German group: 1"), or null for all of it.
+          groupName: groups[d.id] ? await groupLabel(d.id, groups[d.id].questionId, groups[d.id].answerId) : null,
+        }))
+    ),
     author: { name: (author.data()?.name as string | undefined) ?? null, email: (author.data()?.email as string | undefined) ?? null },
   };
 }
@@ -262,6 +293,7 @@ export function createTest(user: AuthPayload, input: CreateTestInput) {
     if (input.shareWithClassId && !(await activeClassIds(userId)).includes(input.shareWithClassId)) {
       throw AppError.badRequest("You can only share a test with a class you're in.", "NOT_IN_CLASS");
     }
+    if (input.shareWithClassId) await checkGroup(input.shareWithClassId, input.shareWithGroup);
     const slots = planTest(input.settings);
     // Subjects are the author's own; shared notes have none of theirs.
     const subjectIds = [...new Set(notes.filter((n) => n.userId === userId).map((n) => n.subjectId).filter(Boolean))];
@@ -276,6 +308,7 @@ export function createTest(user: AuthPayload, input: CreateTestInput) {
       noteTitles: notes.map((n) => n.title),
       creatorEmail: user.email,
       sharedClassIds: input.shareWithClassId ? [input.shareWithClassId] : [],
+      sharedGroups: input.shareWithClassId && input.shareWithGroup ? { [input.shareWithClassId]: input.shareWithGroup } : {},
       settings: input.settings,
       questions: [],
       plannedQuestionCount: slots.length,
@@ -610,14 +643,18 @@ export async function creditsToGrade(userId: string, attemptId: string, answers?
 
 // ---- Class tests ----
 
-/** Shares your test with a class you're in. */
-export function shareTest(userId: string, testId: string, classId: string) {
+/** Shares your test with a class you're in, or with one group of it. */
+export function shareTest(userId: string, testId: string, classId: string, group?: ClassGroupRef | null) {
   return testsCache.afterWrite(userId, async () => {
     const doc = await getOwnedTest(userId, testId);
     if (!(await activeClassIds(userId)).includes(classId)) throw AppError.badRequest("You can only share a test with a class you're in.", "NOT_IN_CLASS");
+    await checkGroup(classId, group);
     const ids = new Set((doc.data()!.sharedClassIds ?? []) as string[]);
     ids.add(classId);
-    await doc.ref.update({ sharedClassIds: [...ids], noteKey: noteKeyOf(doc.data()!.noteIds ?? []) });
+    const groups = { ...((doc.data()!.sharedGroups ?? {}) as Record<string, ClassGroupRef>) };
+    if (group) groups[classId] = group;
+    else delete groups[classId];
+    await doc.ref.update({ sharedClassIds: [...ids], sharedGroups: groups, noteKey: noteKeyOf(doc.data()!.noteIds ?? []) });
     return getTest(userId, testId);
   });
 }
@@ -626,7 +663,9 @@ export function shareTest(userId: string, testId: string, classId: string) {
 export function unshareTest(userId: string, testId: string, classId: string) {
   return testsCache.afterWrite(userId, async () => {
     const doc = await getOwnedTest(userId, testId);
-    await doc.ref.update({ sharedClassIds: ((doc.data()!.sharedClassIds ?? []) as string[]).filter((c) => c !== classId) });
+    const groups = { ...((doc.data()!.sharedGroups ?? {}) as Record<string, ClassGroupRef>) };
+    delete groups[classId];
+    await doc.ref.update({ sharedClassIds: ((doc.data()!.sharedClassIds ?? []) as string[]).filter((c) => c !== classId), sharedGroups: groups });
     return getTest(userId, testId);
   });
 }
@@ -640,9 +679,19 @@ async function authorNames(ids: string[]) {
 /** The ready tests shared with a class, with how you did on each (only your own results). */
 export async function listClassTests(user: AuthPayload, classId: string) {
   if (!(await activeClassIds(user.userId)).includes(classId)) throw AppError.notFound("class");
-  const [snap, attemptDocs] = await Promise.all([testsCollection.where("sharedClassIds", "array-contains", classId).get(), listAttemptDocs(user.userId)]);
-  const ready = snap.docs.filter((d) => testState(d.data()).status === "ready");
+  const [snap, attemptDocs, groups] = await Promise.all([
+    testsCollection.where("sharedClassIds", "array-contains", classId).get(),
+    listAttemptDocs(user.userId),
+    groupsOf(user.userId),
+  ]);
+  // Ready, and shared with the whole class or a group of it you're in (your own always).
+  const ready = snap.docs.filter((d) => testState(d.data()).status === "ready" && (d.data().userId === user.userId || groupAllows(d.data(), classId, groups)));
   const names = await authorNames(ready.map((d) => d.data().userId));
+  const groupNames = new Map<string, string | null>();
+  for (const d of ready) {
+    const g = (d.data().sharedGroups ?? {})[classId] as ClassGroupRef | undefined;
+    groupNames.set(d.id, g ? await groupLabel(classId, g.questionId, g.answerId) : null);
+  }
   return ready
     .map((d) => {
       const mineAttempts = attemptDocs.map((a) => attemptSummary(a.id, a.data())).filter((a) => a.testId === d.id);
@@ -651,6 +700,7 @@ export async function listClassTests(user: AuthPayload, classId: string) {
         ...testSummary(d.id, d.data()),
         mine: d.data().userId === user.userId,
         authorName: names.get(d.data().userId) ?? "Someone",
+        group: groupNames.get(d.id) ?? null,
         attemptCount: mineAttempts.length,
         bestPercent: graded.length ? Math.max(...graded.map((a) => a.percent ?? 0)) : null,
         openAttemptId: mineAttempts.find((a) => a.status !== "graded")?.id ?? null,
@@ -661,10 +711,12 @@ export async function listClassTests(user: AuthPayload, classId: string) {
 
 /** Class tests (in your classes) on exactly these notes: offered before you write the same test again. */
 export async function classTestsOnNotes(userId: string, noteIds: string[]) {
-  const mine = await activeClassIds(userId);
+  const [mine, groups] = await Promise.all([activeClassIds(userId), groupsOf(userId)]);
   if (!mine.length || !noteIds.length) return [];
   const snap = await testsCollection.where("noteKey", "==", noteKeyOf(noteIds)).get();
-  const found = snap.docs.filter((d) => testState(d.data()).status === "ready" && ((d.data().sharedClassIds ?? []) as string[]).some((c) => mine.includes(c)));
+  const found = snap.docs.filter(
+    (d) => testState(d.data()).status === "ready" && ((d.data().sharedClassIds ?? []) as string[]).some((c) => mine.includes(c) && groupAllows(d.data(), c, groups))
+  );
   if (!found.length) return [];
   const names = await authorNames(found.map((d) => d.data().userId));
   const classIds = [...new Set(found.flatMap((d) => d.data().sharedClassIds as string[]).filter((c) => mine.includes(c)))];

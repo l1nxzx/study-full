@@ -14,7 +14,7 @@ import { SubjectLabel } from "@/components/shared/SubjectSwatch";
 import { Button } from "@/components/ui/button";
 import { Skeleton, SkeletonLines } from "@/components/ui/skeleton";
 import { useSubjects } from "@/hooks/useSubjects";
-import { useMyClasses } from "@/hooks/useClassGroups";
+import { audienceKey, useAudiences } from "@/hooks/useClassGroups";
 import { useToast } from "@/hooks/useToast";
 import { Select, SelectContent, SelectItem, SelectTrigger } from "@/components/ui/select";
 import { rememberWritingTest } from "@/hooks/useTestWritingWatcher";
@@ -101,11 +101,15 @@ export function TestPage() {
   const [confirmDelete, setConfirmDelete] = useState(false);
   // Class tests: someone else's test you can take (not write again, share or delete).
   const isMine = test?.mine !== false;
-  const { data: myClasses } = useMyClasses(isMine);
-  const shareable = (myClasses?.classes ?? []).filter((c) => !c.suspended && !(test?.sharedWith ?? []).some((x) => x.id === c.id));
+  // A class or one of its groups (a test goes to one of them per class).
+  const audiences = useAudiences(isMine);
+  const shareable = audiences.filter((a) => !(test?.sharedWith ?? []).some((x) => x.id === a.classId));
   const { toast } = useToast();
   const share = useMutation({
-    mutationFn: (classId: string) => testsApi.shareTest(id!, classId),
+    mutationFn: (key: string) => {
+      const a = audiences.find((x) => audienceKey(x) === key)!;
+      return testsApi.shareTest(id!, a.classId, a.group);
+    },
     onSuccess: (updated) => {
       queryClient.setQueryData(["tests", id], updated);
       void queryClient.invalidateQueries({ queryKey: ["class-groups"] });
@@ -267,23 +271,32 @@ export function TestPage() {
         <div className="-mt-4 mb-8 flex flex-wrap items-center gap-x-3 gap-y-2 text-[0.8125rem]">
           {(test.sharedWith ?? []).map((c) => (
             <span key={c.id} className="inline-flex items-center gap-1.5 rounded-sm bg-tint px-2 py-1 text-fg-muted">
-              <Users className="size-3.5" /> {t.tests.test.sharedWith(c.name)}
+              <Users className="size-3.5" /> {t.tests.test.sharedWith(c.groupName ? `${c.name} · ${c.groupName}` : c.name)}
               <button type="button" className="ml-1 text-fg-faint hover:text-fg" onClick={() => unshare.mutate(c.id)} disabled={unshare.isPending} aria-label={t.tests.test.stopSharingLabel(c.name)} title={t.tests.test.stopSharingTitle}>
                 <X className="size-3.5" />
               </button>
             </span>
           ))}
           {shareable.length > 0 && (
-            <Select value="" onValueChange={(classId) => share.mutate(classId)}>
+            <Select value="" onValueChange={(key) => share.mutate(key)}>
               <SelectTrigger className="h-8 w-auto gap-1.5 border-transparent bg-transparent px-2 text-[0.8125rem] text-accent hover:bg-tint sm:h-8 [&>svg]:hidden" aria-label={t.tests.test.shareWithClass}>
                 <span className="flex items-center gap-1.5">
                   <Users className="size-3.5" /> {t.tests.test.shareWithClass}
                 </span>
               </SelectTrigger>
-              <SelectContent align="start" className="w-60">
-                {shareable.map((c) => (
-                  <SelectItem key={c.id} value={c.id}>
-                    {c.name}
+              <SelectContent align="start" className="w-72">
+                {shareable.map((a) => (
+                  <SelectItem key={audienceKey(a)} value={audienceKey(a)}>
+                    {a.group ? (
+                      <span className="pl-3">
+                        <span className="text-fg-faint">{a.className} · </span>
+                        {a.groupName}
+                      </span>
+                    ) : (
+                      <>
+                        {a.className} <span className="text-fg-faint">{t.tests.test.wholeClass}</span>
+                      </>
+                    )}
                   </SelectItem>
                 ))}
               </SelectContent>

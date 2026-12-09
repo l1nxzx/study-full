@@ -54,3 +54,33 @@ export function useClassQuestionsAction<T>(id: string, action: (input: T) => Pro
     },
   });
 }
+
+export interface Audience {
+  classId: string;
+  className: string;
+  /** One group of the class (an answer to one of its questions); null: the whole class. */
+  group: { questionId: string; answerId: string } | null;
+  /** "German group: 1", or null for the whole class. */
+  groupName: string | null;
+}
+
+export function audienceKey(a: { classId: string; group?: { questionId: string; answerId: string } | null }) {
+  return a.group ? `${a.classId}:${a.group.questionId}:${a.group.answerId}` : a.classId;
+}
+
+/** Everyone you can share with: each class you're in, and each of its groups. */
+export function useAudiences(enabled = true): Audience[] {
+  const { data } = useMyClasses(enabled);
+  const classes = (data?.classes ?? []).filter((c) => !c.suspended);
+  const questions = useQueries({
+    queries: classes.map((c) => ({ queryKey: ["class-groups", c.id, "groups"], queryFn: () => api.getGroups(c.id), enabled, staleTime: 30_000 })),
+  });
+  const out: Audience[] = [];
+  classes.forEach((c, i) => {
+    out.push({ classId: c.id, className: c.name, group: null, groupName: null });
+    for (const q of questions[i]?.data?.questions ?? []) {
+      for (const a of q.answers) out.push({ classId: c.id, className: c.name, group: { questionId: q.id, answerId: a.id }, groupName: `${q.label}: ${a.label}` });
+    }
+  });
+  return out;
+}

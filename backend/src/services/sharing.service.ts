@@ -7,6 +7,7 @@ import { getNoteRaw, setNoteSharing, updateNote } from "./notes.service";
 import { addAttachment, listAttachmentsForNote } from "./attachments.service";
 import { keepVersion } from "./noteVersions.service";
 import { activeClassIds } from "./classGroups.service";
+import { getConfig as getClassQuestions, groupKey, groupLabel, groupsOf } from "./classQuestions.service";
 import { invalidateStatsAnswers } from "../utils/statsCache";
 
 // Sharing a note, the way a shared document works: the owner lists people by email, each a viewer
@@ -50,17 +51,29 @@ interface PublishedMeta {
 }
 
 export type AccessRole = "owner" | ShareRole;
-// `classIds`: the classes the person is in (not suspended), loaded by `withClasses` where access is decided.
-type Viewer = (Pick<AuthPayload, "userId" | "email"> & { classIds?: string[] }) | undefined;
+// `classIds`: the classes the person is in (not suspended), and `groups`: the groups they're in in
+// each ("questionId:answerId", classQuestions.service.ts); loaded by `withClasses` where access is decided.
+type Viewer = (Pick<AuthPayload, "userId" | "email"> & { classIds?: string[]; groups?: Map<string, Set<string>> }) | undefined;
 
 interface SharedClass {
   classId: string;
   role: ShareRole;
+  /** Only this group of the class (an answer to one of its questions); absent: the whole class. */
+  group?: { questionId: string; answerId: string } | null;
 }
 
-async function withClasses<T extends Pick<AuthPayload, "userId" | "email"> | undefined>(viewer: T): Promise<T & { classIds?: string[] }> {
+async function withClasses<T extends Pick<AuthPayload, "userId" | "email"> | undefined>(
+  viewer: T
+): Promise<T & { classIds?: string[]; groups?: Map<string, Set<string>> }> {
   if (!viewer) return viewer as T & { classIds?: string[] };
-  return { ...viewer, classIds: await activeClassIds(viewer.userId) };
+  const [classIds, groups] = await Promise.all([activeClassIds(viewer.userId), groupsOf(viewer.userId)]);
+  return { ...viewer, classIds, groups };
+}
+
+/** Whether a class (or group of a class) the note is shared with includes this person. */
+function reaches(c: SharedClass, viewer: Viewer): boolean {
+  if (!viewer?.classIds?.includes(c.classId)) return false;
+  return !c.group || Boolean(viewer.groups?.get(c.classId)?.has(groupKey(c.group.questionId, c.group.answerId)));
 }
 
 interface SharedPerson {
@@ -77,8 +90,8 @@ function roleFor(note: any, viewer: Viewer): AccessRole | null {
   const email = viewer?.email?.toLowerCase();
   if (email && ((note.blockedEmails ?? []) as string[]).includes(email)) return null;
   const person = email ? (note.sharedWith as SharedPerson[] | undefined)?.find((p) => p.email === email) : undefined;
-  // A class the note is shared with and the person is in; an editor role wins over a viewer one.
-  const classRoles = ((note.sharedClasses ?? []) as SharedClass[]).filter((c) => viewer?.classIds?.includes(c.classId)).map((c) => c.role);
+  // A class (or a group of one) the note is shared with and the person is in; an editor role wins over a viewer one.
+  const classRoles = ((note.sharedClasses ?? []) as SharedClass[]).filter((c) => reaches(c, viewer)).map((c) => c.role);
   if (person?.role === "editor" || classRoles.includes("editor")) return "editor";
   if (person || classRoles.length) return "viewer";
   if (note.linkAccess === "anyone") return "viewer";
@@ -107,8 +120,18 @@ async function sharingView(note: any) {
     allowCopy: note.allowCopy !== false,
     blocked: ((note.blockedEmails ?? []) as string[]).slice(),
     people: ((note.sharedWith ?? []) as SharedPerson[]).map(({ email, role }) => ({ email, role })),
-    // Classes it is shared with (everyone in the class, as long as they are in it).
-    classes: classes.filter((c) => classNames.has(c.classId)).map((c) => ({ ...c, name: classNames.get(c.classId)! })),
+    // Classes (or groups of them) it is shared with: everyone in it, as long as they are in it.
+    classes: await Promise.all(
+      classes
+        .filter((c) => classNames.has(c.classId))
+        .map(async (c) => ({
+          classId: c.classId,
+          role: c.role,
+          group: c.group ?? null,
+          name: classNames.get(c.classId)!,
+          groupName: c.group ? await groupLabel(c.classId, c.group.questionId, c.group.answerId) : null,
+        }))
+    ),
     published: published
       ? { version: published.version, publishedAt: published.publishedAt, hasChanges: updatedMs(note) > published.sourceUpdatedMs }
       : null,
@@ -161,12 +184,18 @@ export async function updateSharing(owner: AuthPayload, noteId: string, input: U
   let sharedClasses = (note.sharedClasses ?? []) as SharedClass[];
   if (input.classes) {
     const mine = await activeClassIds(owner.userId);
-    const byClass = new Map<string, ShareRole>();
+    // One entry per class or group of a class (the last role given wins).
+    const byKey = new Map<string, SharedClass>();
     for (const c of input.classes) {
       if (!mine.includes(c.classId)) throw AppError.badRequest("You can only share with a class you're in.", "NOT_IN_CLASS");
-      byClass.set(c.classId, c.role);
+      if (c.group) {
+        const q = (await getClassQuestions(c.classId)).questions.find((x) => x.id === c.group!.questionId);
+        if (!q || !q.answers.some((a) => a.id === c.group!.answerId)) throw AppError.badRequest("This group isn't in the class anymore.", "NO_GROUP");
+      }
+      const key = c.group ? `${c.classId}:${groupKey(c.group.questionId, c.group.answerId)}` : c.classId;
+      byKey.set(key, { classId: c.classId, role: c.role, group: c.group ?? null });
     }
-    sharedClasses = [...byClass].map(([classId, role]) => ({ classId, role }));
+    sharedClasses = [...byKey.values()];
   }
   const linkVersion: LinkVersion = input.linkVersion ?? note.linkVersion ?? "live";
   const fields: Record<string, unknown> = {
@@ -178,7 +207,7 @@ export async function updateSharing(owner: AuthPayload, noteId: string, input: U
     sharedEmails: people.map((p) => p.email),
     blockedEmails: blocked,
     sharedClasses,
-    sharedClassIds: sharedClasses.map((c) => c.classId),
+    sharedClassIds: [...new Set(sharedClasses.map((c) => c.classId))],
   };
   // Shared for the first time: the note as it is now is kept for good, whatever editors do later.
   if (!note.shareToken) await keepVersion(note, "before-sharing");
@@ -427,7 +456,13 @@ export async function listClassNotes(user: AuthPayload, classId: string) {
     docs.map(async (n) => {
       const role = roleFor(n, viewer);
       if (!role) return null; // blocked
+      // Shared with this class only for a group you're not in: not yours to see here.
+      const entries = ((n.sharedClasses ?? []) as SharedClass[]).filter((c) => c.classId === classId);
+      if (role !== "owner" && !entries.some((c) => reaches(c, viewer))) return null;
+      const groupEntry = entries.find((c) => c.group && (role === "owner" || reaches(c, viewer)));
       return {
+        // Shared with a group of the class rather than all of it: its name.
+        group: groupEntry?.group ? await groupLabel(classId, groupEntry.group.questionId, groupEntry.group.answerId) : null,
         id: n.id as string,
         token: n.shareToken as string,
         title: showsPublished(n, role) ? (await viewedText({ ...n, contentMarkdown: "" }, role)).title : (n.title as string),
