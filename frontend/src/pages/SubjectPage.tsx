@@ -1,6 +1,7 @@
 import { Pencil, Plus } from "lucide-react";
 import { Link, Navigate, useParams } from "react-router-dom";
 import { Page, PageHeader, Section } from "@/components/layout/PageHeader";
+import { ClassNoteRow, ClassTestRow } from "@/components/classes/ClassFeedRows";
 import { NoteRow } from "@/components/notes/NoteRow";
 import { ClassCard } from "@/components/schedule/ClassCard";
 import { ClassSessionFormDialog } from "@/components/schedule/ClassSessionFormDialog";
@@ -12,6 +13,7 @@ import { TaskFormDialog } from "@/components/tasks/TaskFormDialog";
 import { TaskItem } from "@/components/tasks/TaskItem";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { useClassFeed } from "@/hooks/useClassGroups";
 import { useSubject } from "@/hooks/useSubjects";
 import { useDeleteTask, useUpdateTask } from "@/hooks/useTasks";
 import { useT } from "@/i18n";
@@ -22,6 +24,10 @@ export function SubjectPage() {
   const tp = t.planner.subjectPage;
   const { id } = useParams<{ id: string }>();
   const { data: subject, isLoading } = useSubject(id);
+  // Classmates' notes and tests in this subject (theirs with the same code), from your classes and groups.
+  const { data: classFeed } = useClassFeed();
+  const classNotes = (classFeed?.notes ?? []).filter((n) => n.subjectId === id);
+  const classTests = (classFeed?.tests ?? []).filter((x) => x.subjectId === id);
   const updateTask = useUpdateTask();
   const deleteTask = useDeleteTask();
 
@@ -100,6 +106,19 @@ export function SubjectPage() {
               </Link>
             )}
           </Section>
+
+          {(classNotes.length > 0 || classTests.length > 0) && (
+            <Section title={tp.fromClasses} description={tp.fromClassesHint}>
+              <div className="divide-y divide-rule">
+                {classNotes.map((note) => (
+                  <ClassNoteRow key={`n-${note.id}`} note={note} showSubject={false} />
+                ))}
+                {classTests.map((test) => (
+                  <ClassTestRow key={`t-${test.id}`} test={test} showSubject={false} />
+                ))}
+              </div>
+            </Section>
+          )}
 
           <Section
             title={tp.openTasks}

@@ -8,6 +8,8 @@ import { EmptyState, InlineError } from "@/components/shared/EmptyState";
 import { SubjectLabel } from "@/components/shared/SubjectSwatch";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { ClassTestRow } from "@/components/classes/ClassFeedRows";
+import { useClassFeed } from "@/hooks/useClassGroups";
 import { useSubjects } from "@/hooks/useSubjects";
 import { dateLocale, useT } from "@/i18n";
 import { describeSettings, testTitle } from "@/lib/testLabels";
@@ -30,6 +32,12 @@ export function TestsPage() {
   });
   const { data: subjects } = useSubjects();
   const subjectById = new Map((subjects || []).map((s) => [s.id, s]));
+  // Classmates' tests for your classes and groups: the ones you've taken are in the list above
+  // (under your subject with the same code); the others are listed below it.
+  const { data: classFeed } = useClassFeed();
+  const feedSubject = new Map((classFeed?.tests ?? []).map((x) => [x.id, x.subjectId]));
+  const listed = new Set((tests ?? []).map((x) => x.id));
+  const untaken = (classFeed?.tests ?? []).filter((x) => !listed.has(x.id));
 
   const graded = (tests || []).filter((t) => t.gradedCount > 0);
   const average = graded.length ? graded.reduce((s, t) => s + (t.lastPercent ?? 0), 0) / graded.length : null;
@@ -77,7 +85,8 @@ export function TestsPage() {
       {tests && tests.length > 0 && (
         <ul className="divide-y divide-rule border-t border-rule">
           {tests.map((test) => {
-            const subject = test.subjectId ? subjectById.get(test.subjectId) : undefined;
+            const subjectId = test.fromClass ? (feedSubject.get(test.id) ?? null) : test.subjectId;
+            const subject = subjectId ? subjectById.get(subjectId) : undefined;
             return (
               <li key={test.id}>
                 <Link to={`/tests/${test.id}`} className="group flex gap-6 py-4">
@@ -119,6 +128,16 @@ export function TestsPage() {
             );
           })}
         </ul>
+      )}
+      {untaken.length > 0 && (
+        <section className="mt-12">
+          <h2 className="group-label border-b border-rule pb-2">{t.tests.list.fromClasses}</h2>
+          <div className="divide-y divide-rule">
+            {untaken.map((test) => (
+              <ClassTestRow key={test.id} test={test} subject={test.subjectId ? subjectById.get(test.subjectId) : undefined} />
+            ))}
+          </div>
+        </section>
       )}
     </Page>
   );

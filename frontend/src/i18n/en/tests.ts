@@ -42,6 +42,7 @@ export const tests = {
     emptyTitle: "No tests yet",
     emptyDescription:
       "Pick notes, choose how hard and how long the test should be, and answer every question in writing. When you hand it in, the AI grades each answer with points and tells you what to learn.",
+    fromClasses: "From your classes",
     classTest: "Class test · ",
     readyMeta: (questions: number, points: number, minutes: number) => `${questions} questions · ${points} points · ~${minutes} min`,
     plannedMeta: (questions: number, minutes: number) => `${questions} questions · ~${minutes} min`,

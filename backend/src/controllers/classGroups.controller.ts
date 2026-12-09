@@ -4,6 +4,7 @@ import * as service from "../services/classGroups.service";
 import * as sharing from "../services/sharing.service";
 import * as tests from "../services/tests.service";
 import * as questions from "../services/classQuestions.service";
+import { classFeed } from "../services/classFeed.service";
 
 const id = (req: Request) => String(req.params.id);
 
@@ -74,4 +75,8 @@ export const setMyAnswers = asyncHandler(async (req: Request, res: Response) => 
 
 export const setMemberAnswers = asyncHandler(async (req: Request, res: Response) => {
   res.json(await questions.setAnswers(req.user!, id(req), req.body.answers, String(req.params.userId)));
+});
+
+export const feed = asyncHandler(async (req: Request, res: Response) => {
+  res.json(await classFeed(req.user!));
 });

@@ -476,3 +476,46 @@ export async function listClassNotes(user: AuthPayload, classId: string) {
   );
   return rows.filter((r) => r !== null).sort((a, b) => (b!.updatedAt ?? "").localeCompare(a!.updatedAt ?? ""));
 }
+
+/**
+ * Notes shared with a class (or a group of one) you're in, other people's: for listing them with
+ * your own notes, under your subject with the same code (classFeed.service.ts).
+ */
+export async function classNotesForMe(user: AuthPayload) {
+  const viewer = await withClasses(user);
+  const classIds = viewer.classIds ?? [];
+  const found = new Map<string, any>();
+  // array-contains-any takes at most 30 values.
+  for (let i = 0; i < classIds.length; i += 30) {
+    const snap = await notes
+      .where("sharedClassIds", "array-contains-any", classIds.slice(i, i + 30))
+      .select("userId", "title", "date", "updatedAt", "shareToken", "subjectId", "sharedClasses", "sharedWith", "blockedEmails", "linkAccess", "linkVersion", "published")
+      .get();
+    snap.docs.forEach((d) => found.set(d.id, { id: d.id, ...d.data() }));
+  }
+  const docs = [...found.values()].filter((n) => n.userId !== viewer.userId);
+  const ownerIds = [...new Set(docs.map((n) => n.userId as string))];
+  const ownerDocs = ownerIds.length ? await db.getAll(...ownerIds.map((id) => users.doc(id))) : [];
+  const owners = new Map(ownerDocs.map((d) => [d.id, { name: (d.data()?.name as string | undefined) ?? null, email: (d.data()?.email as string | undefined) ?? null }]));
+  const rows = await Promise.all(
+    docs.map(async (n) => {
+      const via = ((n.sharedClasses ?? []) as SharedClass[]).find((c) => reaches(c, viewer));
+      const role = roleFor(n, viewer);
+      if (!via || !role || role === "owner") return null;
+      return {
+        id: n.id as string,
+        token: n.shareToken as string,
+        title: showsPublished(n, role) ? (await viewedText({ ...n, contentMarkdown: "" }, role)).title : (n.title as string),
+        date: n.date as string,
+        updatedAt: n.updatedAt?.toDate?.().toISOString() ?? null,
+        role: role as ShareRole,
+        owner: owners.get(n.userId) ?? { name: null, email: null },
+        classId: via.classId,
+        groupName: via.group ? await groupLabel(via.classId, via.group.questionId, via.group.answerId) : null,
+        authorId: n.userId as string,
+        authorSubjectId: (n.subjectId as string | null | undefined) ?? null,
+      };
+    })
+  );
+  return rows.filter((r): r is NonNullable<typeof r> => r !== null);
+}

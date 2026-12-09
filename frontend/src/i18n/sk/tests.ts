@@ -44,6 +44,7 @@ export const tests: Messages["tests"] = {
     emptyTitle: "Zatiaľ žiadne testy",
     emptyDescription:
       "Vyber poznámky, nastav, aký ťažký a dlhý má test byť, a na každú otázku odpovedz písomne. Keď ho odovzdáš, AI ohodnotí každú odpoveď bodmi a povie ti, čo sa ešte naučiť.",
+    fromClasses: "Z tvojich tried",
     classTest: "Test triedy · ",
     readyMeta: (questions: number, points: number, minutes: number) =>
       `${questions} ${questionsWord(questions)} · ${points} ${pointsWord(points)} · ~${minutes} min`,

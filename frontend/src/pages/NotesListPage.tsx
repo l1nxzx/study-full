@@ -3,6 +3,8 @@ import { Plus, Search, Users } from "lucide-react";
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { Page, PageHeader } from "@/components/layout/PageHeader";
+import type { ClassFeedNote } from "@/api/classGroups";
+import { ClassNoteRow } from "@/components/classes/ClassFeedRows";
 import { NoteRow } from "@/components/notes/NoteRow";
 import { SavedNoteRow } from "@/components/notes/SavedNoteRow";
 import { EmptyState } from "@/components/shared/EmptyState";
@@ -10,6 +12,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
+import { useClassFeed } from "@/hooks/useClassGroups";
 import { useNotes } from "@/hooks/useNotes";
 import { useSavedSharedNotes, useSharedWithMe, useUnsaveSharedNote } from "@/hooks/useSharing";
 import { useSubjects } from "@/hooks/useSubjects";
@@ -17,12 +20,14 @@ import { dateLocale, getLocale, useT } from "@/i18n";
 import { capitalize } from "@/lib/date";
 import type { Note, SavedSharedNote, SharedWithMeNote } from "@/types";
 
-// A row of the list: one of your notes, or a shared note you added (by the note's date, or the day
-// you added it once it can no longer be opened).
-type ListItem = { kind: "own"; note: Note } | { kind: "shared"; note: SavedSharedNote };
+// A row of the list: one of your notes, a shared note you added (by the note's date, or the day
+// you added it once it can no longer be opened), or a note a classmate shared with your class or
+// group (under your subject with the same code).
+type ListItem = { kind: "own"; note: Note } | { kind: "shared"; note: SavedSharedNote } | { kind: "class"; note: ClassFeedNote };
 
 function itemDate(item: ListItem): string {
-  return item.kind === "own" ? item.note.date : (item.note.date ?? item.note.addedAt.slice(0, 10));
+  if (item.kind === "shared") return item.note.date ?? item.note.addedAt.slice(0, 10);
+  return item.note.date;
 }
 
 // The month as a group heading. Slovak needs the nominative month name ("december"), capitalised.
@@ -78,6 +83,7 @@ export function NotesListPage() {
   const { data: notes, isLoading } = useNotes(subjectId === "all" ? {} : { subjectId });
   const { data: sharedWithMe } = useSharedWithMe();
   const { data: savedShared } = useSavedSharedNotes();
+  const { data: classFeed } = useClassFeed();
   const unsave = useUnsaveSharedNote();
 
   const subjectById = new Map((subjects || []).map((s) => [s.id, s]));
@@ -85,14 +91,19 @@ export function NotesListPage() {
   const visible = (notes || []).filter((n) => !needle || n.title.toLowerCase().includes(needle));
   // Shared notes you added have no subject: they are listed only under "All subjects".
   const visibleShared = subjectId === "all" ? (savedShared || []).filter((n) => !needle || n.title.toLowerCase().includes(needle)) : [];
+  // Classmates' notes for your classes and groups: under the subject chosen, if they match it; ones
+  // you added to your list already show as those.
+  const savedNoteIds = new Set((savedShared || []).map((n) => n.noteId));
+  const visibleClass = (classFeed?.notes || []).filter(
+    (n) => !savedNoteIds.has(n.id) && (subjectId === "all" || n.subjectId === subjectId) && (!needle || n.title.toLowerCase().includes(needle))
+  );
   const items: ListItem[] = [
     ...visible.map((note) => ({ kind: "own" as const, note })),
-    ...visibleShared
-      .map((note) => ({ kind: "shared" as const, note }))
-      .sort((a, b) => itemDate(b).localeCompare(itemDate(a))),
-  ];
+    ...visibleShared.map((note) => ({ kind: "shared" as const, note })),
+    ...visibleClass.map((note) => ({ kind: "class" as const, note })),
+  ].sort((a, b) => itemDate(b).localeCompare(itemDate(a)));
   const groups = groupByMonth(items);
-  const hasShared = (savedShared?.length ?? 0) > 0 && subjectId === "all";
+  const hasShared = ((savedShared?.length ?? 0) > 0 && subjectId === "all") || visibleClass.length > 0;
   // Notes shared with you by email that you haven't added yet.
   const savedIds = new Set((savedShared || []).map((n) => n.noteId));
   const notAdded = (sharedWithMe || []).filter((n) => !savedIds.has(n.id));
@@ -169,6 +180,13 @@ export function NotesListPage() {
                 item.kind === "own" ? (
                   <NoteRow
                     key={item.note.id}
+                    note={item.note}
+                    subject={item.note.subjectId ? subjectById.get(item.note.subjectId) : undefined}
+                    showSubject={subjectId === "all"}
+                  />
+                ) : item.kind === "class" ? (
+                  <ClassNoteRow
+                    key={`class-${item.note.id}`}
                     note={item.note}
                     subject={item.note.subjectId ? subjectById.get(item.note.subjectId) : undefined}
                     showSubject={subjectId === "all"}

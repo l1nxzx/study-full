@@ -7,6 +7,8 @@ import { answersSchema, classQuestionsSchema, createClassGroupSchema, transferAd
 const router = Router();
 
 router.get("/", controller.listMine);
+// What classmates shared with your classes and groups, matched to your subjects (classFeed.service.ts).
+router.get("/feed", controller.feed);
 router.post("/", validateBody(createClassGroupSchema), controller.create);
 router.get("/:id", controller.getOne);
 router.patch("/:id", validateBody(updateClassGroupSchema), controller.update);

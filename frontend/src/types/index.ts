@@ -34,6 +34,8 @@ export interface Subject {
   name: string;
   icon: string | null;
   color: string | null;
+  /** Its EduPage code ("MAT"), kept after a rename; classmates' notes and tests are matched by it (or the name). */
+  code?: string | null;
   createdAt: string;
   updatedAt: string;
 }
