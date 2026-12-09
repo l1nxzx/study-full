@@ -5,6 +5,7 @@ import { useEffect, useId, useMemo, useRef, useState, type CSSProperties, type P
 import { FigureContent } from "@/components/notes/figure/Figure";
 import { FigureEditDialog } from "@/components/notes/figure/FigureEditDialog";
 import { FigureStyleControls } from "@/components/notes/figure/FigureStyleControls";
+import { useT } from "@/i18n";
 import { NO_TEST_TITLE } from "@/lib/aiMarkup";
 import {
   clampWidth,
@@ -27,14 +28,16 @@ declare module "@tiptap/core" {
   }
 }
 
-const ALIGN_BUTTONS: { value: FigureAlign; label: string; icon: typeof AlignLeft }[] = [
-  { value: "left", label: "Float left, text on the right", icon: AlignLeft },
-  { value: "right", label: "Float right, text on the left", icon: AlignRight },
-  { value: "center", label: "Own row, centred", icon: AlignCenter },
-  { value: "full", label: "Own row, full width", icon: StretchHorizontal },
+const ALIGN_BUTTONS: { value: FigureAlign; icon: typeof AlignLeft }[] = [
+  { value: "left", icon: AlignLeft },
+  { value: "right", icon: AlignRight },
+  { value: "center", icon: AlignCenter },
+  { value: "full", icon: StretchHorizontal },
 ];
 
 function FigureNodeView({ node, updateAttributes, deleteNode, selected }: ReactNodeViewProps) {
+  const t = useT();
+  const tn = t.editor.figureNode;
   const spec = useMemo(() => normalizeFigure(node.attrs), [node.attrs]);
   const [editing, setEditing] = useState(false);
   const [styleOpen, setStyleOpen] = useState(false);
@@ -170,17 +173,17 @@ function FigureNodeView({ node, updateAttributes, deleteNode, selected }: ReactN
       >
         <span
           data-drag-handle
-          title="Drag to move the figure"
+          title={tn.dragToMove}
           className="flex size-7 cursor-grab items-center justify-center rounded-sm text-fg-faint hover:text-fg"
         >
           <GripVertical className="size-3.5" />
         </span>
-        {ALIGN_BUTTONS.map(({ value, label, icon: Icon }) => (
+        {ALIGN_BUTTONS.map(({ value, icon: Icon }) => (
           <button
             key={value}
             type="button"
-            title={label}
-            aria-label={label}
+            title={tn.alignButtons[value]}
+            aria-label={tn.alignButtons[value]}
             aria-pressed={spec.align === value}
             onClick={() => setAlign(value)}
             className={cn(toolButton, spec.align === value && "bg-accent/12 text-accent")}
@@ -193,8 +196,8 @@ function FigureNodeView({ node, updateAttributes, deleteNode, selected }: ReactN
           <button
             type="button"
             data-figure-style-toggle
-            title="Size and colour of the labels and arrows"
-            aria-label="Size and colour of the labels and arrows"
+            title={tn.style}
+            aria-label={tn.style}
             aria-expanded={styleOpen}
             onClick={() => setStyleOpen((open) => !open)}
             className={cn(toolButton, styleOpen && "bg-accent/12 text-accent")}
@@ -202,13 +205,13 @@ function FigureNodeView({ node, updateAttributes, deleteNode, selected }: ReactN
             <SlidersHorizontal className="size-3.5" />
           </button>
         )}
-        <button type="button" title="Edit the figure" aria-label="Edit the figure" onClick={() => setEditing(true)} className={toolButton}>
+        <button type="button" title={tn.edit} aria-label={tn.edit} onClick={() => setEditing(true)} className={toolButton}>
           <Pencil className="size-3.5" />
         </button>
         <button
           type="button"
-          title="Delete the figure"
-          aria-label="Delete the figure"
+          title={tn.delete}
+          aria-label={tn.delete}
           onClick={deleteNode}
           className={cn(toolButton, "hover:bg-bad/10 hover:text-bad")}
         >
@@ -221,7 +224,7 @@ function FigureNodeView({ node, updateAttributes, deleteNode, selected }: ReactN
           ref={panelRef}
           contentEditable={false}
           role="group"
-          aria-label="Label and arrow style"
+          aria-label={tn.stylePanel}
           className={cn(
             "absolute top-full z-20 mt-2 w-64 max-w-[calc(100vw-2rem)] rounded-md border border-rule bg-raised p-3 font-sans shadow-md",
             // Below the figure, so its changes stay in view while you adjust them.
@@ -237,8 +240,8 @@ function FigureNodeView({ node, updateAttributes, deleteNode, selected }: ReactN
         draggable={false}
         role="separator"
         aria-orientation="vertical"
-        aria-label="Drag to resize the figure"
-        title="Drag to resize"
+        aria-label={tn.resizeAria}
+        title={tn.resizeTitle}
         onPointerDown={startResize}
         onMouseDown={(e) => e.preventDefault()}
         className={cn(
@@ -253,7 +256,7 @@ function FigureNodeView({ node, updateAttributes, deleteNode, selected }: ReactN
         </svg>
         {dragWidth !== null && (
           <span className="pointer-events-none absolute -top-6 whitespace-nowrap rounded-sm bg-raised px-1.5 py-0.5 text-meta tabular text-fg shadow-sm">
-            {dragWidth}%
+            {tn.percent(dragWidth)}
           </span>
         )}
       </div>

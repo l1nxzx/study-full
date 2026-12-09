@@ -1,4 +1,5 @@
 import { RotateCcw } from "lucide-react";
+import { formatNumber, useT } from "@/i18n";
 import { colorToCss, colorToHex, FIGURE_COLORS } from "@/lib/figure/colors";
 import {
   clampArrowSize,
@@ -23,6 +24,7 @@ interface FigureStyleControlsProps {
 function SliderRow({
   id,
   label,
+  resetLabel,
   value,
   display,
   min,
@@ -34,6 +36,7 @@ function SliderRow({
 }: {
   id: string;
   label: string;
+  resetLabel: string;
   value: number;
   display: string;
   min: number;
@@ -43,6 +46,7 @@ function SliderRow({
   onChange: (value: number) => void;
   onReset: () => void;
 }) {
+  const t = useT();
   return (
     <div>
       <div className="mb-1 flex items-center justify-between">
@@ -52,8 +56,8 @@ function SliderRow({
         {!isDefault && (
           <button
             type="button"
-            title="Back to the default"
-            aria-label={`Reset ${label.toLowerCase()}`}
+            title={t.editor.figureStyle.backToDefault}
+            aria-label={resetLabel}
             onClick={onReset}
             className="flex size-6 items-center justify-center rounded-sm text-fg-faint transition-colors hover:bg-tint hover:text-fg"
           >
@@ -76,6 +80,7 @@ function SliderRow({
 }
 
 function ColorRow({ label, value, onChange }: { label: string; value: string | null; onChange: (color: string | null) => void }) {
+  const t = useT();
   const custom = value !== null && !FIGURE_COLORS.some((c) => c.name === value);
   return (
     <div>
@@ -85,8 +90,8 @@ function ColorRow({ label, value, onChange }: { label: string; value: string | n
           type="button"
           role="radio"
           aria-checked={value === null}
-          title="Default"
-          aria-label={`${label}: default`}
+          title={t.editor.figureStyle.defaultColor}
+          aria-label={t.editor.figureStyle.defaultColorAria(label)}
           onClick={() => onChange(null)}
           className={cn(
             "flex size-6 items-center justify-center rounded-full border text-[0.6875rem] font-medium text-fg-muted transition-colors hover:text-fg",
@@ -112,7 +117,7 @@ function ColorRow({ label, value, onChange }: { label: string; value: string | n
           />
         ))}
         <label
-          title="Any colour"
+          title={t.editor.figureStyle.anyColor}
           className={cn(
             "relative size-6 cursor-pointer overflow-hidden rounded-full border transition-shadow",
             custom ? "border-canvas ring-2 ring-accent-fill" : "border-rule-strong"
@@ -121,7 +126,7 @@ function ColorRow({ label, value, onChange }: { label: string; value: string | n
         >
           <input
             type="color"
-            aria-label={`${label}: pick a colour`}
+            aria-label={t.editor.figureStyle.pickColor(label)}
             value={colorToHex(value)}
             onChange={(e) => onChange(e.target.value.toLowerCase())}
             className="absolute inset-0 size-full cursor-pointer opacity-0"
@@ -135,15 +140,18 @@ function ColorRow({ label, value, onChange }: { label: string; value: string | n
 // The size and colour of a figure's label text and arrows, each set on its own. Used in the
 // editor's dialog and in the small panel that opens from a figure's own toolbar.
 export function FigureStyleControls({ spec, onChange, idPrefix }: FigureStyleControlsProps) {
+  const t = useT();
+  const ts = t.editor.figureStyle;
   const textSize = spec.textSize ?? DEFAULT_TEXT_SIZE;
   const arrowSize = spec.arrowSize ?? DEFAULT_ARROW_SIZE;
   return (
     <div className="space-y-3.5">
       <SliderRow
         id={`${idPrefix}-text-size`}
-        label="Label text size"
+        label={ts.textSize}
+        resetLabel={ts.resetTextSize}
         value={textSize}
-        display={`${textSize} px`}
+        display={ts.pixels(formatNumber(textSize))}
         min={MIN_TEXT_SIZE}
         max={MAX_TEXT_SIZE}
         step={0.5}
@@ -151,12 +159,13 @@ export function FigureStyleControls({ spec, onChange, idPrefix }: FigureStyleCon
         onChange={(v) => onChange({ textSize: clampTextSize(v) })}
         onReset={() => onChange({ textSize: null })}
       />
-      <ColorRow label="Label text colour" value={spec.textColor} onChange={(textColor) => onChange({ textColor })} />
+      <ColorRow label={ts.textColor} value={spec.textColor} onChange={(textColor) => onChange({ textColor })} />
       <SliderRow
         id={`${idPrefix}-arrow-size`}
-        label="Arrow thickness"
+        label={ts.arrowSize}
+        resetLabel={ts.resetArrowSize}
         value={arrowSize}
-        display={`${arrowSize} px`}
+        display={ts.pixels(formatNumber(arrowSize))}
         min={MIN_ARROW_SIZE}
         max={MAX_ARROW_SIZE}
         step={0.1}
@@ -164,7 +173,7 @@ export function FigureStyleControls({ spec, onChange, idPrefix }: FigureStyleCon
         onChange={(v) => onChange({ arrowSize: clampArrowSize(v) })}
         onReset={() => onChange({ arrowSize: null })}
       />
-      <ColorRow label="Arrow colour" value={spec.arrowColor} onChange={(arrowColor) => onChange({ arrowColor })} />
+      <ColorRow label={ts.arrowColor} value={spec.arrowColor} onChange={(arrowColor) => onChange({ arrowColor })} />
     </div>
   );
 }

@@ -1,15 +1,18 @@
+import { tr } from "@/i18n";
+
 // Colours for a figure's label text and arrows. A named colour follows the theme (it is one of
 // the app's own colours, so it reads on light, dark and both notebook papers); any other colour
 // is a fixed #hex the author picked. null means the default (the muted text colour).
 
+// The labels are getters, so they are read in the current language each time they are shown.
 export const FIGURE_COLORS = [
-  { name: "strong", label: "Text", css: "var(--color-fg)" },
-  { name: "muted", label: "Muted", css: "var(--color-fg-muted)" },
-  { name: "accent", label: "Lilac", css: "var(--color-accent)" },
-  { name: "red", label: "Red", css: "var(--color-bad)" },
-  { name: "green", label: "Green", css: "var(--color-ok)" },
-  { name: "yellow", label: "Yellow", css: "var(--color-warn)" },
-  { name: "violet", label: "Pink", css: "var(--color-violet)" },
+  { name: "strong", get label() { return tr().editor.figureColors.strong; }, css: "var(--color-fg)" },
+  { name: "muted", get label() { return tr().editor.figureColors.muted; }, css: "var(--color-fg-muted)" },
+  { name: "accent", get label() { return tr().editor.figureColors.accent; }, css: "var(--color-accent)" },
+  { name: "red", get label() { return tr().editor.figureColors.red; }, css: "var(--color-bad)" },
+  { name: "green", get label() { return tr().editor.figureColors.green; }, css: "var(--color-ok)" },
+  { name: "yellow", get label() { return tr().editor.figureColors.yellow; }, css: "var(--color-warn)" },
+  { name: "violet", get label() { return tr().editor.figureColors.violet; }, css: "var(--color-violet)" },
 ] as const;
 
 const NAMED = new Map<string, string>(FIGURE_COLORS.map((c) => [c.name, c.css]));

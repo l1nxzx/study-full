@@ -9,6 +9,7 @@ import { ConversationHistory } from "@/components/ai-panel/ConversationHistory";
 import { Composer } from "@/components/ai-panel/Composer";
 import { chatHintFor, useAiContextSummary } from "@/hooks/useAiContext";
 import { useAiPanel, type AiChatMessage } from "@/hooks/useAiPanel";
+import { useT } from "@/i18n";
 import { cn } from "@/lib/utils";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
 import { useCloseOnBack } from "@/lib/closeOnBack";
@@ -25,14 +26,12 @@ function historyFor(messages: AiChatMessage[], excludeId?: string) {
     .map((m) => ({ role: m.role, content: m.content.length > HISTORY_CHARS ? `${m.content.slice(0, HISTORY_CHARS)}...` : m.content }));
 }
 
-const GENERAL_SUGGESTIONS = ["What's due this week?", "What does my next school day look like?", "Help me plan revision for my next exam"];
-const NOTE_SUGGESTIONS = ["What are the key ideas I need to remember?", "What would a test on this probably ask?", "Give me a worked example"];
-
 const quickActionButton =
   "inline-flex h-7 items-center gap-1.5 rounded-md border border-rule px-2.5 text-meta text-fg-muted transition-colors hover:border-rule-strong hover:text-fg disabled:opacity-45";
 
 /** The conversation: a general study chat, or questions answered from the open note. */
 export function AskView() {
+  const t = useT();
   const { isOpen, activeNote, messages, appendMessage, updateMessage, clearMessages, saveState } = useAiPanel();
   const [input, setInput] = useState("");
   const [showHistory, setShowHistory] = useState(false);
@@ -68,7 +67,7 @@ export function AskView() {
       else appendMessage({ role: "assistant", ...patch });
     },
     onError: (err, variables) => {
-      const content = getErrorMessage(err, "Could not get an answer");
+      const content = getErrorMessage(err, t.assistant.ask.couldNotAnswer);
       if (variables.regenerateId) updateMessage(variables.regenerateId, { content, isRegenerating: false, isError: true });
       else appendMessage({ role: "assistant", content, isError: true });
     },
@@ -81,12 +80,12 @@ export function AskView() {
     },
     onSuccess: ({ result, regenerateId }) => {
       const points = result.keyPoints.map((p) => `- ${p}`).join("\n");
-      const content = `### Quick Summary\n\n${result.quickSummary}\n\n### Key Points\n\n${points}`;
+      const content = `### ${t.assistant.ask.quickSummary}\n\n${result.quickSummary}\n\n### ${t.assistant.ask.keyPoints}\n\n${points}`;
       if (regenerateId) updateMessage(regenerateId, { content, isRegenerating: false, isError: false });
       else appendMessage({ role: "assistant", label: "Summary", content });
     },
     onError: (err, variables) => {
-      const content = getErrorMessage(err, "Could not summarize this note");
+      const content = getErrorMessage(err, t.assistant.ask.couldNotSummarize);
       if (variables?.regenerateId) updateMessage(variables.regenerateId, { content, isRegenerating: false, isError: true });
       else appendMessage({ role: "assistant", label: "Summary", content, isError: true });
     },
@@ -102,7 +101,7 @@ export function AskView() {
       else appendMessage({ role: "assistant", label: "Explanation", content: result.explanation });
     },
     onError: (err, variables) => {
-      const content = getErrorMessage(err, "Could not explain this");
+      const content = getErrorMessage(err, t.assistant.ask.couldNotExplain);
       if (variables.regenerateId) updateMessage(variables.regenerateId, { content, isRegenerating: false, isError: true });
       else appendMessage({ role: "assistant", label: "Explanation", content, isError: true });
     },
@@ -121,7 +120,7 @@ export function AskView() {
 
   function handleSummaryClick() {
     if (!activeNote || isPending) return;
-    appendMessage({ role: "user", label: "Summary", content: "Summarize this note" });
+    appendMessage({ role: "user", label: "Summary", content: t.assistant.ask.summarizeRequest });
     summaryMutation.mutate({});
   }
 
@@ -132,7 +131,7 @@ export function AskView() {
       appendMessage({
         role: "assistant",
         label: "Explain",
-        content: "Select a passage in the note first, then choose **Explain selection**.",
+        content: t.assistant.ask.selectFirst,
       });
       return;
     }
@@ -172,7 +171,7 @@ export function AskView() {
     }
   }
 
-  const suggestions = activeNote ? NOTE_SUGGESTIONS : GENERAL_SUGGESTIONS;
+  const suggestions = activeNote ? t.assistant.ask.noteSuggestions : t.assistant.ask.generalSuggestions;
 
   const toolbarButton =
     "flex size-8 items-center justify-center rounded-md text-fg-faint transition-colors hover:bg-tint hover:text-fg disabled:opacity-40";
@@ -190,13 +189,13 @@ export function AskView() {
       <div className="flex h-11 shrink-0 items-center justify-between gap-2 px-3.5">
         {/* Only say something about saving when it isn't simply saved. */}
         <p className={cn("truncate pl-1.5 text-meta", saveState === "error" ? "text-warn" : "text-fg-faint")}>
-          {messages.length > 0 && saveState === "saving" ? "Saving..." : messages.length > 0 && saveState === "error" ? "Not saved yet - will retry" : ""}
+          {messages.length > 0 && saveState === "saving" ? t.common.saving : messages.length > 0 && saveState === "error" ? t.assistant.ask.notSaved : ""}
         </p>
         <div className="flex shrink-0 items-center gap-0.5">
-          <button type="button" onClick={() => setShowHistory(true)} className={toolbarButton} aria-label="Past chats" title="Past chats">
+          <button type="button" onClick={() => setShowHistory(true)} className={toolbarButton} aria-label={t.assistant.ask.pastChats} title={t.assistant.ask.pastChats}>
             <History className="size-4" />
           </button>
-          <button type="button" onClick={clearMessages} className={toolbarButton} disabled={isPending || messages.length === 0} aria-label="New chat" title="New chat">
+          <button type="button" onClick={clearMessages} className={toolbarButton} disabled={isPending || messages.length === 0} aria-label={t.assistant.ask.newChat} title={t.assistant.ask.newChat}>
             <PenLine className="size-4" />
           </button>
         </div>
@@ -205,12 +204,12 @@ export function AskView() {
         {messages.length === 0 ? (
           <div className="flex min-h-full flex-col justify-end pb-2">
             <p className="font-serif text-[1.1875rem] font-medium leading-snug text-fg">
-              {activeNote ? <>What would you like to know about "{activeNote.title}"?</> : "What can I help you with?"}
+              {activeNote ? t.assistant.ask.noteHeading(activeNote.title) : t.assistant.ask.generalHeading}
             </p>
             <p className="mt-1.5 text-sm leading-relaxed text-fg-muted">
               {activeNote
-                ? "Ask anything, including what the note assumes you already know."
-                : `${chatHintFor(location.pathname)} I can see your subjects, timetable, tasks and note titles.`}
+                ? t.assistant.ask.noteHint
+                : t.assistant.ask.generalHint(chatHintFor(location.pathname))}
             </p>
             <ul className="mt-6 space-y-2">
               {suggestions.map((s) => (
@@ -243,13 +242,13 @@ export function AskView() {
         onChange={setInput}
         onSubmit={() => ask(input)}
         disabled={isPending}
-        placeholder={activeNote ? "Ask about this note" : "Ask anything about your studies"}
+        placeholder={activeNote ? t.assistant.ask.notePlaceholder : t.assistant.ask.generalPlaceholder}
         actions={
           activeNote && (
             <>
               <button type="button" onClick={handleSummaryClick} disabled={isPending} className={quickActionButton}>
                 <FileText className="size-3.5" />
-                Summarize
+                {t.assistant.ask.summarize}
               </button>
               <button
                 type="button"
@@ -257,10 +256,10 @@ export function AskView() {
                 onClick={handleExplainClick}
                 disabled={isPending}
                 className={quickActionButton}
-                title="Select a passage in the note, then press this"
+                title={t.assistant.ask.explainTitle}
               >
                 <TextSelect className="size-3.5" />
-                Explain selection
+                {t.assistant.ask.explainSelection}
               </button>
             </>
           )

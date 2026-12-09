@@ -10,6 +10,8 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useDeleteTask, useTasks, useUpdateTask } from "@/hooks/useTasks";
 import { useSubjects } from "@/hooks/useSubjects";
+import { useT } from "@/i18n";
+import { addDaysISO, todayISO } from "@/lib/date";
 import { groupChronologically } from "@/lib/taskGroups";
 import { cn } from "@/lib/utils";
 import type { Subject, Task, TaskType } from "@/types";
@@ -52,6 +54,8 @@ function TaskList({
 }
 
 export function TasksPage() {
+  const t = useT();
+  const tp = t.planner.tasksPage;
   const { data: tasks, isLoading } = useTasks();
   const { data: subjects } = useSubjects();
   const [typeFilter, setTypeFilter] = useState<"all" | TaskType>("all");
@@ -67,10 +71,12 @@ export function TasksPage() {
   const openCount = groups.reduce((sum, g) => sum + g.tasks.length, 0);
   const completed = filtered.filter((t) => t.completed);
   const hasTasks = !isLoading && tasks && tasks.length > 0;
+  const today = todayISO();
+  const tomorrow = addDaysISO(today, 1);
 
   return (
     <Page width="wide">
-      <PageHeader title="Tasks" description="Homework and exams, in the order they're due." actions={<TaskFormDialog />} />
+      <PageHeader title={tp.title} description={tp.description} actions={<TaskFormDialog />} />
 
       {isLoading && (
         <div className="max-w-[46rem] divide-y divide-rule">
@@ -88,8 +94,8 @@ export function TasksPage() {
 
       {!isLoading && tasks?.length === 0 && (
         <EmptyState
-          title="No tasks yet"
-          description="Add homework and exams as they're set, and they'll show up here, on your overview and alongside your timetable."
+          title={tp.emptyTitle}
+          description={tp.emptyDescription}
           action={<TaskFormDialog />}
         />
       )}
@@ -99,22 +105,22 @@ export function TasksPage() {
           <div className="min-w-0 max-w-[46rem]">
             <div className="mb-6 flex flex-wrap items-center gap-2">
               <Segmented
-                label="Kind"
+                label={tp.kind}
                 size="sm"
                 value={typeFilter}
                 onChange={setTypeFilter}
                 options={[
-                  { value: "all", label: "All" },
-                  { value: "homework", label: "Homework" },
-                  { value: "exam", label: "Exams" },
+                  { value: "all", label: t.common.all },
+                  { value: "homework", label: tp.homework },
+                  { value: "exam", label: tp.exams },
                 ]}
               />
               <Select value={subjectFilter} onValueChange={setSubjectFilter}>
-                <SelectTrigger className="h-9 w-48 sm:h-8" aria-label="Subject">
+                <SelectTrigger className="h-9 w-48 sm:h-8" aria-label={t.planner.fields.subject}>
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="all">All subjects</SelectItem>
+                  <SelectItem value="all">{tp.allSubjects}</SelectItem>
                   {subjects?.map((subject) => (
                     <SelectItem key={subject.id} value={subject.id}>
                       {subject.name}
@@ -127,18 +133,20 @@ export function TasksPage() {
             <Tabs defaultValue="open">
               <TabsList>
                 <TabsTrigger value="open">
-                  Open <span className="tabular text-fg-faint">{openCount}</span>
+                  {tp.open} <span className="tabular text-fg-faint">{openCount}</span>
                 </TabsTrigger>
                 <TabsTrigger value="completed">
-                  Done <span className="tabular text-fg-faint">{completed.length}</span>
+                  {tp.done} <span className="tabular text-fg-faint">{completed.length}</span>
                 </TabsTrigger>
               </TabsList>
 
               <TabsContent value="open" className="space-y-8">
-                {openCount === 0 && <p className="py-2 text-sm text-fg-muted">Nothing open. You're all caught up.</p>}
+                {openCount === 0 && <p className="py-2 text-sm text-fg-muted">{tp.allCaughtUp}</p>}
                 {groups.map((group) => {
                   // Groups that name a single day already say the date; the rows don't repeat it.
-                  const singleDay = group.label === "Today" || group.label === "Tomorrow";
+                  // Read from the tasks, not the (translated) group label: such a group holds only that day.
+                  const firstDue = group.tasks[0]?.dueDate;
+                  const singleDay = firstDue === today || firstDue === tomorrow;
                   return (
                     <section key={group.label}>
                       <h2
@@ -164,7 +172,7 @@ export function TasksPage() {
               </TabsContent>
 
               <TabsContent value="completed">
-                <TaskList tasks={completed} subjectById={subjectById} emptyLabel="Nothing marked as done yet." />
+                <TaskList tasks={completed} subjectById={subjectById} emptyLabel={tp.nothingDone} />
               </TabsContent>
             </Tabs>
           </div>

@@ -14,7 +14,8 @@ export interface SearchResult {
 // Plain substring search across the user's own data. Firestore has no full-text search,
 // and this app's data volume is small enough that fetching-then-filtering is fine.
 // Swap for a real search index (Algolia, Typesense) or embeddings if that ever changes.
-export async function search(userId: string, rawQuery: string): Promise<SearchResult[]> {
+// `sessionFallbackTitle` names a class session that has neither a title nor a subject.
+export async function search(userId: string, rawQuery: string, sessionFallbackTitle = "Class session"): Promise<SearchResult[]> {
   const q = rawQuery.trim().toLowerCase();
   if (!q) return [];
 
@@ -56,7 +57,7 @@ export async function search(userId: string, rawQuery: string): Promise<SearchRe
 
   for (const doc of sessionsSnap.docs) {
     const data = doc.data();
-    const title = data.title || subjectNameById.get(data.subjectId) || "Class session";
+    const title = data.title || subjectNameById.get(data.subjectId) || sessionFallbackTitle;
     if (title.toLowerCase().includes(q) || data.date?.includes(q)) {
       results.push({
         type: "class_session",

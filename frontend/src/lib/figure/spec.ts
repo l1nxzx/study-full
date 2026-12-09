@@ -17,6 +17,7 @@
 // width and height (the only form for pictures), or `#id` for a part of the SVG that has that id.
 // This file is the one place that reads and writes that block.
 
+import { tr } from "@/i18n";
 import { parseColor } from "@/lib/figure/colors";
 
 export type FigureAlign = "left" | "right" | "center" | "full";
@@ -296,10 +297,11 @@ export function normalizeFigure(data: Partial<Record<keyof FigureSpec, unknown>>
 
 /** What a figure says in words: its caption and the names of its labelled parts. */
 export function describeFigure(spec: FigureSpec): string {
-  const what = spec.image ? "Image" : "Figure";
+  const words = tr().editor.figureDescription;
+  const what = spec.image ? words.image : words.figure;
   const title = spec.caption || spec.alt;
   const parts = spec.labels.map((l) => l.text);
-  return `[${what}${title ? `: ${title}` : ""}${parts.length ? `. Labelled parts: ${parts.join(", ")}` : ""}]`;
+  return `[${what}${title ? `: ${title}` : ""}${parts.length ? `. ${words.labelledParts}: ${parts.join(", ")}` : ""}]`;
 }
 
 /** The note's text with every figure block left out (for word counts and previews). */

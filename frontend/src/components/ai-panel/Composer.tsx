@@ -1,5 +1,6 @@
 import { ArrowUp } from "lucide-react";
 import { type FormEvent, type KeyboardEvent, type ReactNode, useEffect, useRef } from "react";
+import { useT } from "@/i18n";
 import { cn } from "@/lib/utils";
 
 interface ComposerProps {
@@ -16,6 +17,7 @@ interface ComposerProps {
 // the workspace, not a floating widget. It grows with the text up to a few lines.
 // It never takes focus by itself: opening the assistant must not bring up the keyboard.
 export function Composer({ value, onChange, onSubmit, disabled, placeholder, actions }: ComposerProps) {
+  const t = useT();
   const ref = useRef<HTMLTextAreaElement>(null);
 
   useEffect(() => {
@@ -55,7 +57,7 @@ export function Composer({ value, onChange, onSubmit, disabled, placeholder, act
         <button
           type="submit"
           disabled={!canSend}
-          aria-label="Send"
+          aria-label={t.assistant.composer.send}
           className={cn(
             "flex size-8 shrink-0 items-center justify-center rounded-md transition-colors",
             canSend ? "bg-accent-fill text-on-accent hover:bg-accent-fill/88" : "bg-tint text-fg-faint"

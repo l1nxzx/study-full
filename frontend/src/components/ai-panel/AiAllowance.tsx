@@ -1,4 +1,5 @@
 import { useAiUsage } from "@/hooks/useAiUsage";
+import { useT } from "@/i18n";
 import { cn } from "@/lib/utils";
 
 /**
@@ -16,21 +17,29 @@ export function AiAllowance({
   /** Why the action costs what it does, added to the tooltip. */
   costHint?: string;
 }) {
+  const t = useT();
   const { data } = useAiUsage();
   if (!data?.costs) return null; // not loaded, or an older server without this answer
   const low = data.remainingToday <= Math.max(5, data.perDay * 0.1);
   const empty = data.remainingToday === 0 || (cost !== undefined && data.remainingToday < cost);
   const { test, grading, rewrite, other } = data.costs;
   const title =
-    `AI credits today: ${data.usedToday} of ${data.perDay} used. A test uses ${test.min} to ${test.max}, grading ${grading.min} to ` +
-    `${grading.max} (multiple choice is free), a rewrite ${rewrite}, anything else ${other}. It resets at midnight.` +
-    (costHint ? ` ${costHint}` : "");
+    t.assistant.allowance.title({
+      used: data.usedToday,
+      perDay: data.perDay,
+      testMin: test.min,
+      testMax: test.max,
+      gradingMin: grading.min,
+      gradingMax: grading.max,
+      rewrite,
+      other,
+    }) + (costHint ? ` ${costHint}` : "");
   return (
     <span title={title} className={cn("tabular text-meta", empty ? "text-bad" : low ? "text-warn" : "text-fg-faint", className)}>
       {empty && cost !== undefined && data.remainingToday > 0
-        ? `${data.remainingToday} AI credits left today; this needs ${cost}`
-        : `${data.remainingToday} of ${data.perDay} AI credits left today`}
-      {cost !== undefined && !empty && (cost === 0 ? " · this uses none" : ` · this uses ${cost}`)}
+        ? t.assistant.allowance.leftNeeds(data.remainingToday, cost)
+        : t.assistant.allowance.left(data.remainingToday, data.perDay)}
+      {cost !== undefined && !empty && (cost === 0 ? t.assistant.allowance.usesNone : t.assistant.allowance.uses(cost))}
     </span>
   );
 }

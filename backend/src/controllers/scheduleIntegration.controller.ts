@@ -3,6 +3,7 @@ import { asyncHandler } from "../utils/asyncHandler";
 import { AppError } from "../utils/AppError";
 import * as scheduleIntegrationService from "../services/scheduleIntegration.service";
 import { syncUserSchedule } from "../services/icsSync.service";
+import { translateMessage } from "../i18n/errors";
 
 function toFetchableUrl(icsUrl: string): string {
   return icsUrl.replace(/^webcal:\/\//i, "https://");
@@ -27,7 +28,8 @@ export const getStatus = asyncHandler(async (req: Request, res: Response) => {
     sourceHost,
     lastSyncAt: integration.lastSyncAt ? integration.lastSyncAt.toDate().toISOString() : null,
     lastSyncStatus: integration.lastSyncStatus ?? null,
-    lastSyncError: integration.lastSyncError ?? null,
+    // Stored in English; shown in the request's language (the stored text is left as it is).
+    lastSyncError: integration.lastSyncError ? translateMessage(integration.lastSyncError, req) : null,
   });
 });
 

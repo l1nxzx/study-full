@@ -8,6 +8,7 @@ import { EditorToolbar } from "@/components/notes/rich-editor/EditorToolbar";
 import { InlineError } from "@/components/shared/EmptyState";
 import { Button } from "@/components/ui/button";
 import { useAutosave } from "@/hooks/useAutosave";
+import { useT } from "@/i18n";
 import { usePauseRefresh } from "@/hooks/usePauseRefresh";
 import { useCloseOnBack } from "@/lib/closeOnBack";
 import { emptyFigure, FIGURE_BLOCK_PATTERN } from "@/lib/figure/spec";
@@ -54,6 +55,7 @@ function pictureIds(markdown: string): string[] {
 }
 
 function RichNoteEditor({ content, onAutosave, onDone, attachments = [], onUploadImage, scrollAnchor }: RichNoteEditorProps) {
+  const t = useT();
   const extensions = useMemo(() => buildRichEditorExtensions(), []);
   // The note changes under us as it is saved; the editor holds its own text from here on.
   const [initialDoc] = useState(() => markdownToTiptap(content));
@@ -164,7 +166,7 @@ function RichNoteEditor({ content, onAutosave, onDone, attachments = [], onUploa
         }
       }
     } catch (err) {
-      setImageError(getErrorMessage(err, "Could not upload the picture"));
+      setImageError(getErrorMessage(err, t.editor.richEditor.uploadFailed));
     } finally {
       setImageBusy(false);
     }
@@ -190,10 +192,10 @@ function RichNoteEditor({ content, onAutosave, onDone, attachments = [], onUploa
     <div>
       <div ref={toolbarRef} className="sticky top-0 z-20 -mx-5 -mt-6 border-b border-rule bg-canvas sm:-mx-8 lg:-mx-12 lg:-mt-11">
         <div className="flex items-center gap-3 px-5 pb-1 pt-3 sm:px-8 lg:px-12">
-          <p className="min-w-0 flex-1 truncate text-sm font-medium text-fg-muted">Formatting this note</p>
+          <p className="min-w-0 flex-1 truncate text-sm font-medium text-fg-muted">{t.editor.richEditor.formattingThisNote}</p>
           <SaveStatus status={autosave.status} onRetry={() => void autosave.flush()} className="shrink-0" />
           <Button size="sm" onClick={finish} disabled={!editor}>
-            Done
+            {t.editor.richEditor.done}
           </Button>
         </div>
         {editor && (

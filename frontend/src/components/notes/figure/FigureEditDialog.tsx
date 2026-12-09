@@ -8,6 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Field } from "@/components/ui/label";
 import { Segmented } from "@/components/ui/segmented";
 import { Textarea } from "@/components/ui/textarea";
+import { useT } from "@/i18n";
 import {
   clampWidth,
   DEFAULT_WIDTH,
@@ -37,25 +38,8 @@ interface FigureEditDialogProps {
   onSave: (spec: FigureSpec) => void;
 }
 
-const ALIGN_OPTIONS: { value: FigureAlign; label: string }[] = [
-  { value: "left", label: "Left" },
-  { value: "right", label: "Right" },
-  { value: "center", label: "Centre" },
-  { value: "full", label: "Full" },
-];
-
-const SIDE_OPTIONS: { value: "auto" | LabelSide; label: string }[] = [
-  { value: "auto", label: "Auto" },
-  { value: "left", label: "Left" },
-  { value: "right", label: "Right" },
-];
-
-const ALIGN_HINT: Record<FigureAlign, string> = {
-  left: "Floats to the left; the text flows around it.",
-  right: "Floats to the right; the text flows around it.",
-  center: "On a row of its own, centred.",
-  full: "On a row of its own, the full width.",
-};
+const ALIGNS: FigureAlign[] = ["left", "right", "center", "full"];
+const SIDES: ("auto" | LabelSide)[] = ["auto", "left", "right"];
 
 function oneDecimal(n: number): number {
   return Math.round(n * 10) / 10;
@@ -69,6 +53,10 @@ function cloneSpec(spec: FigureSpec): FigureSpec {
 // its labels (placed by clicking on the preview). Drawings also show their SVG source, which is
 // where AI-written code is pasted. Nothing is applied until Done.
 export function FigureEditDialog({ open, onOpenChange, initial, mode, onSave }: FigureEditDialogProps) {
+  const t = useT();
+  const td = t.editor.figureDialog;
+  const alignOptions = ALIGNS.map((value) => ({ value, label: td.alignOptions[value] }));
+  const sideOptions = SIDES.map((value) => ({ value, label: td.sideOptions[value] }));
   const [draft, setDraft] = useState<FigureSpec>(() => cloneSpec(initial));
   const [placing, setPlacing] = useState<number | "new" | null>(null);
   const [focusLabel, setFocusLabel] = useState<number | null>(null);
@@ -156,7 +144,7 @@ export function FigureEditDialog({ open, onOpenChange, initial, mode, onSave }: 
     const body = unfence(text);
     if (!body.trim()) return setCodeError(null);
     const parsed = parseFigure(body);
-    if (!parsed) return setCodeError("Not a figure yet: it needs an <svg> with a viewBox, or an image: line.");
+    if (!parsed) return setCodeError(td.codeError);
     setCodeError(null);
     setPlacing(null);
     if (hasFigureSettings(body)) setDraft((d) => ({ ...parsed, ...(d.noTest ? { noTest: true } : {}) }));
@@ -189,11 +177,9 @@ export function FigureEditDialog({ open, onOpenChange, initial, mode, onSave }: 
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:top-[4dvh] sm:max-h-[92dvh] sm:max-w-3xl" onOpenAutoFocus={(e) => e.preventDefault()}>
         <DialogHeader>
-          <DialogTitle>{mode === "new" ? "Add a drawing" : isImage ? "Edit picture" : "Edit drawing"}</DialogTitle>
+          <DialogTitle>{mode === "new" ? td.titleNew : isImage ? td.titleEditPicture : td.titleEditDrawing}</DialogTitle>
           <DialogDescription>
-            {isImage
-              ? "Choose where it sits in the text, and point labels at parts of the picture."
-              : "Choose where it sits in the text, and point labels at parts of the drawing."}
+            {isImage ? td.descriptionPicture : td.descriptionDrawing}
           </DialogDescription>
         </DialogHeader>
 
@@ -208,14 +194,14 @@ export function FigureEditDialog({ open, onOpenChange, initial, mode, onSave }: 
             </figure>
           ) : (
             <p className="py-8 text-center text-sm text-fg-faint">
-              {draft.svg.trim() ? "That code can't be drawn. It needs one <svg> with a viewBox." : "Paste the figure code below to see the drawing."}
+              {draft.svg.trim() ? td.cantDraw : td.pasteCode}
             </p>
           )}
           {placing !== null && (
             <div className="mt-3 flex items-center justify-between gap-3 border-t border-rule pt-3 text-[0.8125rem] text-accent">
-              <span>Click the figure where the arrow should point.</span>
+              <span>{td.placingHint}</span>
               <button type="button" onClick={() => setPlacing(null)} className="text-fg-muted underline-offset-4 hover:text-fg hover:underline">
-                Cancel
+                {td.cancel}
               </button>
             </div>
           )}
@@ -223,11 +209,11 @@ export function FigureEditDialog({ open, onOpenChange, initial, mode, onSave }: 
 
         <div className="grid gap-6 sm:grid-cols-2">
           <div className="space-y-4">
-            <Field label="Position" hint={ALIGN_HINT[draft.align]}>
-              <Segmented label="Position" value={draft.align} onChange={setAlign} options={ALIGN_OPTIONS} className="w-full" />
+            <Field label={td.position} hint={td.alignHints[draft.align]}>
+              <Segmented label={td.position} value={draft.align} onChange={setAlign} options={alignOptions} className="w-full" />
             </Field>
 
-            <Field label={`Width: ${draft.width}% of the text`} htmlFor="figure-width" hint="Labels are included in the width.">
+            <Field label={td.width(draft.width)} htmlFor="figure-width" hint={td.widthHint}>
               <input
                 id="figure-width"
                 type="range"
@@ -240,18 +226,18 @@ export function FigureEditDialog({ open, onOpenChange, initial, mode, onSave }: 
               />
             </Field>
 
-            <Field label="Caption" htmlFor="figure-caption">
-              <Input id="figure-caption" value={draft.caption} onChange={(e) => update({ caption: e.target.value })} placeholder="Shown under the figure" />
+            <Field label={td.caption} htmlFor="figure-caption">
+              <Input id="figure-caption" value={draft.caption} onChange={(e) => update({ caption: e.target.value })} placeholder={td.captionPlaceholder} />
             </Field>
 
-            <Field label="Description for screen readers" htmlFor="figure-alt">
-              <Input id="figure-alt" value={draft.alt} onChange={(e) => update({ alt: e.target.value })} placeholder="What the figure shows" />
+            <Field label={td.alt} htmlFor="figure-alt">
+              <Input id="figure-alt" value={draft.alt} onChange={(e) => update({ alt: e.target.value })} placeholder={td.altPlaceholder} />
             </Field>
           </div>
 
           <div>
             <div className="mb-1.5 flex items-center justify-between">
-              <p className="text-[0.8125rem] font-medium text-fg-muted">Labels</p>
+              <p className="text-[0.8125rem] font-medium text-fg-muted">{td.labels}</p>
               <Button
                 type="button"
                 variant="ghost"
@@ -260,12 +246,12 @@ export function FigureEditDialog({ open, onOpenChange, initial, mode, onSave }: 
                 disabled={!valid || draft.labels.length >= MAX_LABELS}
                 onClick={() => setPlacing("new")}
               >
-                <Plus /> Add label
+                <Plus /> {td.addLabel}
               </Button>
             </div>
             {draft.labels.length === 0 ? (
               <p className="text-[0.8125rem] leading-relaxed text-fg-faint">
-                A label is a name beside the figure with an arrow to one of its parts. Press Add label, then click the part.
+                {td.labelsEmpty}
               </p>
             ) : (
               <ul className="space-y-2.5">
@@ -276,17 +262,17 @@ export function FigureEditDialog({ open, onOpenChange, initial, mode, onSave }: 
                         ref={(el) => {
                           labelInputs.current[i] = el;
                         }}
-                        aria-label={`Label ${i + 1}`}
+                        aria-label={td.labelN(i + 1)}
                         value={label.text}
                         maxLength={MAX_LABEL_LENGTH}
                         onChange={(e) => updateLabel(i, { text: e.target.value })}
-                        placeholder="Name of the part"
+                        placeholder={td.labelPlaceholder}
                         className="min-w-0 flex-1"
                       />
                       <button
                         type="button"
-                        title="Point at another spot"
-                        aria-label={`Move the arrow of label ${i + 1}`}
+                        title={td.pointElsewhere}
+                        aria-label={td.moveArrow(i + 1)}
                         onClick={() => setPlacing(i)}
                         className="flex size-9 shrink-0 items-center justify-center rounded-md text-fg-faint transition-colors hover:bg-tint hover:text-fg sm:size-8"
                       >
@@ -294,8 +280,8 @@ export function FigureEditDialog({ open, onOpenChange, initial, mode, onSave }: 
                       </button>
                       <button
                         type="button"
-                        title="Remove the label"
-                        aria-label={`Remove label ${i + 1}`}
+                        title={td.removeLabelTitle}
+                        aria-label={td.removeLabel(i + 1)}
                         onClick={() => removeLabel(i)}
                         className="flex size-9 shrink-0 items-center justify-center rounded-md text-fg-faint transition-colors hover:bg-bad/10 hover:text-bad sm:size-8"
                       >
@@ -303,11 +289,11 @@ export function FigureEditDialog({ open, onOpenChange, initial, mode, onSave }: 
                       </button>
                     </div>
                     <Segmented
-                      label={`Side of label ${i + 1}`}
+                      label={td.sideOfLabel(i + 1)}
                       size="sm"
                       value={label.side ?? "auto"}
                       onChange={(value) => updateLabel(i, { side: value === "auto" ? null : value })}
-                      options={SIDE_OPTIONS}
+                      options={sideOptions}
                     />
                   </li>
                 ))}
@@ -318,7 +304,7 @@ export function FigureEditDialog({ open, onOpenChange, initial, mode, onSave }: 
 
         {draft.labels.length > 0 && (
           <div>
-            <p className="mb-2 text-[0.8125rem] font-medium text-fg-muted">Labels and arrows</p>
+            <p className="mb-2 text-[0.8125rem] font-medium text-fg-muted">{td.labelsAndArrows}</p>
             <div className="max-w-md">
               <FigureStyleControls spec={draft} idPrefix="dialog" onChange={update} />
             </div>
@@ -328,14 +314,14 @@ export function FigureEditDialog({ open, onOpenChange, initial, mode, onSave }: 
         <div className="space-y-1.5">
           <div className="flex flex-wrap items-center justify-between gap-x-2">
             <label htmlFor="figure-code" className="text-[0.8125rem] font-medium text-fg-muted">
-              Figure code
+              {td.figureCode}
             </label>
             <div className="-mr-2.5 flex flex-wrap items-center">
               <Button type="button" variant="ghost" size="sm" onClick={() => void copy("code")}>
-                {copied === "code" ? <Check /> : <ClipboardCopy />} {copied === "code" ? "Copied" : "Copy code"}
+                {copied === "code" ? <Check /> : <ClipboardCopy />} {copied === "code" ? td.copied : td.copyCode}
               </Button>
               <Button type="button" variant="ghost" size="sm" onClick={() => void copy("prompt")}>
-                {copied === "prompt" ? <Check /> : <ClipboardCopy />} {copied === "prompt" ? "Copied" : "Copy prompt for ChatGPT or Claude"}
+                {copied === "prompt" ? <Check /> : <ClipboardCopy />} {copied === "prompt" ? td.copied : td.copyPrompt}
               </Button>
             </div>
           </div>
@@ -351,7 +337,7 @@ export function FigureEditDialog({ open, onOpenChange, initial, mode, onSave }: 
             onChange={(e) => applyCode(e.target.value)}
             spellCheck={false}
             aria-invalid={codeError ? true : undefined}
-            placeholder={"align: right\nwidth: 45%\ncaption: ...\nName of a part -> 100,80\n<svg viewBox=\"0 0 200 160\"> ... </svg>"}
+            placeholder={td.codePlaceholder}
             className="min-h-40 max-h-72 resize-y font-mono text-[0.75rem] leading-[1.55]"
           />
           {codeError ? (
@@ -359,19 +345,16 @@ export function FigureEditDialog({ open, onOpenChange, initial, mode, onSave }: 
               {codeError}
             </p>
           ) : (
-            <p className="text-meta text-fg-faint">
-              The whole figure in one piece: settings, labels and drawing. Paste a complete block from ChatGPT or Claude to replace everything, or just an
-              &lt;svg&gt; to replace only the drawing.
-            </p>
+            <p className="text-meta text-fg-faint">{td.codeHint}</p>
           )}
         </div>
 
         <DialogFooter>
           <Button type="button" variant="ghost" onClick={() => onOpenChange(false)}>
-            Cancel
+            {td.cancel}
           </Button>
           <Button type="button" onClick={save} disabled={!valid}>
-            {mode === "new" ? "Add to the note" : "Done"}
+            {mode === "new" ? td.addToNote : td.done}
           </Button>
         </DialogFooter>
       </DialogContent>

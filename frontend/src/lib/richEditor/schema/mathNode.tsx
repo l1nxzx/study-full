@@ -2,6 +2,7 @@ import { mergeAttributes, Node } from "@tiptap/core";
 import { NodeViewWrapper, ReactNodeViewRenderer, type ReactNodeViewProps } from "@tiptap/react";
 import katex from "katex";
 import { useEffect, useRef, useState } from "react";
+import { useT } from "@/i18n";
 import { cn } from "@/lib/utils";
 
 interface MathAttrs {
@@ -23,6 +24,7 @@ function renderKatex(latex: string, displayMode: boolean): string {
 // Enter/blur - the same pattern Notion/Obsidian use for inline equations. A brand-new
 // node (empty latex) opens straight into edit mode.
 function MathNodeView({ node, updateAttributes, deleteNode, displayMode }: ReactNodeViewProps & { displayMode: boolean }) {
+  const t = useT();
   const attrs = node.attrs as MathAttrs;
   const [isEditing, setIsEditing] = useState(!attrs.latex);
   const [draft, setDraft] = useState(attrs.latex);
@@ -68,7 +70,7 @@ function MathNodeView({ node, updateAttributes, deleteNode, displayMode }: React
               cancel();
             }
           }}
-          placeholder={displayMode ? "LaTeX, e.g. E = mc^2 (Ctrl+Enter to confirm)" : "LaTeX, e.g. x^2"}
+          placeholder={displayMode ? t.editor.math.placeholderBlock : t.editor.math.placeholderInline}
           className={cn(
             "rounded-sm border border-accent bg-canvas px-1.5 py-1 font-mono text-[0.8125rem] text-fg focus:outline-none",
             displayMode ? "block w-full resize-none" : "inline-block"
@@ -91,7 +93,7 @@ function MathNodeView({ node, updateAttributes, deleteNode, displayMode }: React
       onClick={() => setIsEditing(true)}
       dangerouslySetInnerHTML={html ? { __html: html } : undefined}
     >
-      {html ? undefined : <span className="font-sans text-meta text-fg-faint">Click to add an equation</span>}
+      {html ? undefined : <span className="font-sans text-meta text-fg-faint">{t.editor.math.empty}</span>}
     </NodeViewWrapper>
   );
 }
