@@ -91,6 +91,9 @@ export const planner: Messages["planner"] = {
 
   period: {
     room: (room: string) => `Učebňa ${room}`,
+    roomChanged: (room: string, was: string) => `Učebňa ${room} (pôvodne ${was})`,
+    substitute: (teacher: string, was: string) => `Supluje ${teacher} za ${was}`,
+    insteadOf: (was: string) => `Namiesto ${was}`,
     ariaLabel: (title: string, time: string, room: string | null) => `${title}, ${time}${room ? `, učebňa ${room}` : ""}`,
     cancelled: "Zrušená",
     changed: "Zmenená",

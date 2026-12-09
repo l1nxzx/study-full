@@ -149,6 +149,10 @@ export interface ScheduleEvent {
   teacher: string | null;
   status: ScheduleEventStatus;
   changeNote: string | null;
+  /** The group the lesson is for (EduPage's "J1 1. skupina"), or null for the whole class. */
+  group?: string | null;
+  /** What EduPage says changed, with what it was before; null when nothing did. */
+  changes?: LessonChanges | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -336,4 +340,11 @@ export interface InvitePreview {
   unavailable: "off" | "full" | null;
   canSignUp: boolean;
   alreadyMember: boolean;
+}
+
+/** A lesson's changes as EduPage lists them: what the subject, room or teacher was before. */
+export interface LessonChanges {
+  title?: string;
+  room?: string;
+  teacher?: string;
 }

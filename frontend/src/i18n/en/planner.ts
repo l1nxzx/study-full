@@ -86,6 +86,9 @@ export const planner = {
 
   period: {
     room: (room: string) => `Room ${room}`,
+    roomChanged: (room: string, was: string) => `Room ${room} (was ${was})`,
+    substitute: (teacher: string, was: string) => `${teacher} subs for ${was}`,
+    insteadOf: (was: string) => `Instead of ${was}`,
     ariaLabel: (title: string, time: string, room: string | null) => `${title}, ${time}${room ? `, room ${room}` : ""}`,
     cancelled: "Cancelled",
     changed: "Changed",

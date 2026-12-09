@@ -15,6 +15,10 @@ export interface ScheduleEventInput {
   teacher: string | null;
   status: ScheduleEventStatus;
   changeNote: string | null;
+  /** The group the lesson is for ("J1 1. skupina"), or null for the whole class (utils/edupage.ts). */
+  group: string | null;
+  /** What EduPage says changed, with what it was before (subject, room, teacher); null when nothing did. */
+  changes: { title?: string; room?: string; teacher?: string } | null;
 }
 
 // The imported timetable only changes when the calendar sync writes it, so the server keeps a
@@ -86,7 +90,8 @@ export async function batchUpsertScheduleEvents(
 
     const prev = existing.data();
     const comparedFields = ["title", "date", "startTime", "endTime", "room", "teacher"] as const;
-    const changed = comparedFields.some((field) => prev[field] !== data[field]);
+    // Lessons synced before teachers were read have none: gaining one isn't a change to the lesson.
+    const changed = comparedFields.some((field) => prev[field] !== data[field] && !(field === "teacher" && (prev.teacher ?? null) === null));
     const nextStatus: ScheduleEventStatus = data.status === "cancelled" ? "cancelled" : changed ? "changed" : data.status;
 
     const isIdentical =
@@ -94,6 +99,8 @@ export async function batchUpsertScheduleEvents(
       prev.status === nextStatus &&
       prev.subjectId === data.subjectId &&
       prev.changeNote === data.changeNote &&
+      (prev.group ?? null) === data.group &&
+      JSON.stringify(prev.changes ?? null) === JSON.stringify(data.changes) &&
       prev.source === data.source;
     if (isIdentical) continue;
 

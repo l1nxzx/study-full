@@ -42,6 +42,15 @@ function StatusText({ state }: { state: ReturnType<typeof useOccurrenceState> })
 // happening now, a change, or a cancellation.
 export function PeriodCard({ occurrence, periodNumber, timeState, nowMinutes, onClick, layout = "cell" }: PeriodCardProps) {
   const t = useT().planner.period;
+  // What EduPage changed, in words: a different room, a substitute, another subject.
+  const changes = occurrence.changes;
+  const roomText = occurrence.room ? (changes?.room ? t.roomChanged(occurrence.room, changes.room) : t.room(occurrence.room)) : null;
+  const details = [
+    roomText,
+    changes?.title && t.insteadOf(changes.title),
+    changes?.teacher && occurrence.teacher && t.substitute(occurrence.teacher, changes.teacher),
+    occurrence.changeNote,
+  ].filter(Boolean) as string[];
   const state = useOccurrenceState(occurrence, timeState, nowMinutes);
   const Comp = onClick ? "button" : "div";
   const status = <StatusText state={state} />;
@@ -68,8 +77,8 @@ export function PeriodCard({ occurrence, periodNumber, timeState, nowMinutes, on
             <SubjectSwatch color={occurrence.color} />
             <span className={cn("truncate text-sm font-medium text-fg", state.cancelled && "text-fg-muted line-through")}>{occurrence.title}</span>
           </span>
-          <span className="mt-0.5 block truncate pl-4 text-meta text-fg-muted">
-            {[occurrence.room && t.room(occurrence.room), occurrence.changeNote].filter(Boolean).join(" · ") || " "}
+          <span className="mt-0.5 block line-clamp-2 pl-4 text-meta text-fg-muted">
+            {details.join(" · ") || " "}
           </span>
         </span>
         <span className="shrink-0 pr-2.5 pt-px text-meta font-medium">{status}</span>
@@ -80,7 +89,7 @@ export function PeriodCard({ occurrence, periodNumber, timeState, nowMinutes, on
   return (
     <Comp
       {...(onClick ? { type: "button" as const, onClick, "aria-label": label } : {})}
-      title={occurrence.changeNote || undefined}
+      title={details.join(" · ") || undefined}
       className={cn(
         "relative flex min-h-[6.75rem] min-w-0 flex-col items-stretch gap-1 border-t-2 px-3 pb-2.5 pt-2 text-left",
         state.cancelled ? "border-t-bad" : state.changed ? "border-t-warn" : state.isNow ? "border-t-accent" : "border-t-transparent",
@@ -99,7 +108,10 @@ export function PeriodCard({ occurrence, periodNumber, timeState, nowMinutes, on
           {occurrence.title}
         </span>
       </span>
-      {occurrence.room && <span className="pl-3.5 text-meta text-fg-muted">{t.room(occurrence.room)}</span>}
+      {occurrence.room && <span className="pl-3.5 text-meta text-fg-muted">{roomText}</span>}
+      {(changes?.title || changes?.teacher) && (
+        <span className="pl-3.5 text-meta text-warn">{changes.title ? t.insteadOf(changes.title) : t.substitute(occurrence.teacher ?? "", changes.teacher!)}</span>
+      )}
       <span className="mt-auto pl-3.5 text-meta font-medium">{status}</span>
       {state.isNow && (
         <span aria-hidden className="absolute inset-x-0 bottom-0 h-0.5 bg-rule">

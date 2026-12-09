@@ -1,7 +1,7 @@
 import { tr } from "@/i18n";
 import { addDaysISO, todayISO, weekdayOf } from "@/lib/date";
 import { colorForTitle } from "@/lib/scheduleColors";
-import type { ClassEntity, ScheduleEvent, Subject } from "@/types";
+import type { ClassEntity, LessonChanges, ScheduleEvent, Subject } from "@/types";
 
 export type OccurrenceStatus = "scheduled" | "cancelled" | "changed";
 export type OccurrenceTimeState = "past" | "now" | "next" | "upcoming";
@@ -18,6 +18,8 @@ export interface ScheduleOccurrence {
   teacher: string | null;
   status: OccurrenceStatus;
   changeNote: string | null;
+  /** What changed (subject, room, teacher) and what it was before; null when nothing did. */
+  changes: LessonChanges | null;
   isImported: boolean;
   sourceClassId: string | null;
 }
@@ -40,6 +42,7 @@ function fromScheduleEvent(event: ScheduleEvent, subjectById: Map<string, Subjec
     teacher: event.teacher,
     status: event.status,
     changeNote: event.changeNote,
+    changes: event.changes ?? null,
     isImported: true,
     sourceClassId: null,
   };
@@ -61,6 +64,7 @@ function fromClass(classItem: ClassEntity, date: string, subjectById: Map<string
     teacher: classItem.teacher,
     status: "scheduled",
     changeNote: null,
+    changes: null,
     isImported: false,
     sourceClassId: classItem.id,
   };
