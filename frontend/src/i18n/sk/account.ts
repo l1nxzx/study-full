@@ -251,6 +251,7 @@ export const account: Messages["account"] = {
     wholeClass: "Celá trieda",
     whoIsWhere: "Kto je v ktorej skupine",
     nobodyYet: "Zatiaľ nikto",
+    wholeClassSuffix: "(celá trieda)",
     yourGroups: "Tvoje skupiny",
     noQuestions: "Správca triedy zatiaľ nenastavil skupiny.",
     setup: "Otázky pre členov",
