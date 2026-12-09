@@ -14,6 +14,7 @@ import { TaskItem } from "@/components/tasks/TaskItem";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useClassFeed } from "@/hooks/useClassGroups";
+import { usePreferences } from "@/hooks/usePreferences";
 import { useSubject } from "@/hooks/useSubjects";
 import { useDeleteTask, useUpdateTask } from "@/hooks/useTasks";
 import { useT } from "@/i18n";
@@ -26,7 +27,9 @@ export function SubjectPage() {
   const { data: subject, isLoading } = useSubject(id);
   // Classmates' notes and tests in this subject (theirs with the same code), from your classes and groups.
   const { data: classFeed } = useClassFeed();
-  const classNotes = (classFeed?.notes ?? []).filter((n) => n.subjectId === id);
+  const { preferences } = usePreferences();
+  const hiddenIds = new Set(preferences.hiddenClassNotes ?? []);
+  const classNotes = preferences.showClassNotes === false ? [] : (classFeed?.notes ?? []).filter((n) => n.subjectId === id && !hiddenIds.has(n.id));
   const classTests = (classFeed?.tests ?? []).filter((x) => x.subjectId === id);
   const updateTask = useUpdateTask();
   const deleteTask = useDeleteTask();

@@ -21,6 +21,10 @@ export const notes: Messages["notes"] = {
     viewOnly: "Čitateľ",
   },
   list: {
+    hideClassNote: (title: string) => `Skryť ${title} z mojich poznámok`,
+    hideClassNoteTitle: "Skryť z mojich poznámok (zostane na stránke triedy)",
+    hiddenClassNotes: (n: number) => (n === 1 ? "1 poznámka triedy je skrytá." : n <= 4 ? `${n} poznámky triedy sú skryté.` : `${n} poznámok triedy je skrytých.`),
+    showHidden: "Znova ich zobraziť",
     title: "Poznámky",
     noteCount: (n: number) => `${n} ${sk3(n, "poznámka", "poznámky", "poznámok")}`,
     description: "Tvoje poznámky z hodín, upravené a ľahko vyhľadateľné.",

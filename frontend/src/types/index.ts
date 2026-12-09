@@ -15,6 +15,10 @@ export interface Preferences {
   pinnedSubjects?: string[];
   /** How many subjects the sidebar shows before "Show more"; 0 shows all. */
   sidebarSubjectCount?: number;
+  /** Notes classmates share with your classes or groups show in Notes (default true). */
+  showClassNotes?: boolean;
+  /** Class notes you hid from Notes one by one (note ids). */
+  hiddenClassNotes?: string[];
 }
 
 export interface User {

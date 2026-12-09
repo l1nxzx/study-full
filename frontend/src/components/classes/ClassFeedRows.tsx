@@ -1,7 +1,8 @@
-import { Users } from "lucide-react";
+import { EyeOff, Users } from "lucide-react";
 import { Link } from "react-router-dom";
 import type { ClassFeedNote, ClassFeedTest } from "@/api/classGroups";
 import { SubjectLabel } from "@/components/shared/SubjectSwatch";
+import { Button } from "@/components/ui/button";
 import { useT } from "@/i18n";
 import { formatDateShort } from "@/lib/date";
 import type { Subject } from "@/types";
@@ -22,10 +23,22 @@ function From({ className, groupName, author }: { className: string; groupName: 
   );
 }
 
-export function ClassNoteRow({ note, subject, showSubject = true }: { note: ClassFeedNote; subject?: Subject; showSubject?: boolean }) {
+export function ClassNoteRow({
+  note,
+  subject,
+  showSubject = true,
+  onHide,
+}: {
+  note: ClassFeedNote;
+  subject?: Subject;
+  showSubject?: boolean;
+  /** Hide this one from your notes (e.g. you have your own notes on it). */
+  onHide?: () => void;
+}) {
   const c = useT().account.classPage;
-  return (
-    <Link to={`/shared/${note.token}`} className="group flex gap-6 py-3.5 transition-opacity active:opacity-60">
+  const t = useT().notes.list;
+  const row = (
+    <Link to={`/shared/${note.token}`} className="group flex min-w-0 flex-1 gap-6 py-3.5 transition-opacity active:opacity-60">
       <div className="min-w-0 flex-1">
         <p className="truncate font-serif text-[1.0625rem] font-medium leading-snug text-fg transition-colors [font-variation-settings:'opsz'_20] group-hover:text-accent">
           {note.title}
@@ -38,6 +51,15 @@ export function ClassNoteRow({ note, subject, showSubject = true }: { note: Clas
       </div>
       <div className="shrink-0 pt-1 text-meta text-fg-faint tabular">{formatDateShort(note.date)}</div>
     </Link>
+  );
+  if (!onHide) return row;
+  return (
+    <div className="flex items-start gap-1">
+      {row}
+      <Button variant="ghost" size="icon-sm" className="mt-2.5 shrink-0 text-fg-faint" onClick={onHide} aria-label={t.hideClassNote(note.title)} title={t.hideClassNoteTitle}>
+        <EyeOff />
+      </Button>
+    </div>
   );
 }
 
