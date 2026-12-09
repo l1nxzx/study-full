@@ -25,7 +25,7 @@ function itemDate(item: ListItem): string {
   return item.kind === "own" ? item.note.date : (item.note.date ?? item.note.addedAt.slice(0, 10));
 }
 
-// "December 2026" / "December 2026" (Slovak uses the nominative month name, capitalised as a heading).
+// The month as a group heading. Slovak needs the nominative month name ("december"), capitalised.
 function monthLabel(dateStr: string): string {
   if (getLocale() === "sk") return capitalize(format(parseISO(dateStr), "LLLL yyyy", { locale: dateLocale() }));
   return format(parseISO(dateStr), "MMMM yyyy", { locale: dateLocale() });

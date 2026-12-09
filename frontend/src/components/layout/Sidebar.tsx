@@ -15,6 +15,7 @@ import { modKey } from "@/lib/platform";
 import { sectionReturnPath } from "@/lib/sectionMemory";
 import { useMyClasses } from "@/hooks/useClassGroups";
 import { useAuth } from "@/hooks/useAuth";
+import { useT } from "@/i18n";
 import { cn } from "@/lib/utils";
 import type { Subject } from "@/types";
 
@@ -34,11 +35,12 @@ export function NavigationList({ onNavigate }: { onNavigate?: (to: string) => vo
   // Classes are shown to people in one, or allowed to create one; nobody else sees the section.
   const { user } = useAuth();
   const { data: classes } = useMyClasses(Boolean(user));
+  const t = useT();
   const showClasses = Boolean(user?.canCreateClasses || (classes?.classes.length ?? 0) > 0);
 
   return (
     <>
-      <nav aria-label="Sections" className="space-y-px">
+      <nav aria-label={t.shell.layout.sections} className="space-y-px">
         {mainNavItems.map((item) => (
           <NavLink
             key={item.to}
@@ -67,7 +69,7 @@ export function NavigationList({ onNavigate }: { onNavigate?: (to: string) => vo
             {({ isActive }) => (
               <>
                 <Users className={navIconClasses(isActive)} strokeWidth={1.75} />
-                Classes
+                {t.shell.layout.classes}
               </>
             )}
           </NavLink>
@@ -76,14 +78,14 @@ export function NavigationList({ onNavigate }: { onNavigate?: (to: string) => vo
 
       <div className="mt-7">
         <div className="mb-1 flex h-6 items-center justify-between pl-2.5">
-          <p className="group-label text-[0.8125rem]">Subjects</p>
+          <p className="group-label text-[0.8125rem]">{t.shell.layout.subjects}</p>
           <SubjectFormDialog
             trigger={
               <button
                 type="button"
                 className="flex size-7 items-center justify-center rounded-sm text-fg-faint transition-colors hover:bg-tint hover:text-fg lg:size-6"
-                aria-label="New subject"
-                title="New subject"
+                aria-label={t.shell.layout.newSubject}
+                title={t.shell.layout.newSubject}
               >
                 <Plus className="size-3.5" />
               </button>
@@ -116,18 +118,19 @@ function SubjectRow({
   onMove: (delta: -1 | 1) => void;
 }) {
   const navigate = useNavigate();
+  const t = useT();
   const to = `/subjects/${subject.id}`;
   const { handlers, menu } = usePressMenu([
     {
-      label: "Open",
+      label: t.common.open,
       onSelect: () => {
         navigate(to);
         onNavigate?.(to);
       },
     },
-    { label: pinned ? "Unpin" : "Pin to the top", onSelect: () => onPin(!pinned) },
-    pinned && canMoveUp && { label: "Move up", onSelect: () => onMove(-1) },
-    pinned && canMoveDown && { label: "Move down", onSelect: () => onMove(1) },
+    { label: pinned ? t.shell.layout.unpin : t.shell.layout.pinToTop, onSelect: () => onPin(!pinned) },
+    pinned && canMoveUp && { label: t.shell.layout.moveUp, onSelect: () => onMove(-1) },
+    pinned && canMoveDown && { label: t.shell.layout.moveDown, onSelect: () => onMove(1) },
   ]);
   return (
     <>
@@ -141,7 +144,7 @@ function SubjectRow({
           <SubjectSwatch color={subject.color} />
         </span>
         <span className="flex-1 truncate">{subject.name}</span>
-        {pinned && <Pin className="size-3 shrink-0 text-fg-faint" aria-label="Pinned" />}
+        {pinned && <Pin className="size-3 shrink-0 text-fg-faint" aria-label={t.shell.layout.pinned} />}
       </NavLink>
       {menu}
     </>
@@ -157,8 +160,9 @@ function SubjectList({ subjects, onNavigate }: { subjects: Subject[] | undefined
   const { preferences, updatePreferences } = usePreferences();
   const [expanded, setExpanded] = useState(false);
   const { pathname } = useLocation();
+  const t = useT();
   if (!subjects) return null;
-  if (subjects.length === 0) return <p className="px-2.5 py-1 text-[0.8125rem] text-fg-faint">No subjects yet.</p>;
+  if (subjects.length === 0) return <p className="px-2.5 py-1 text-[0.8125rem] text-fg-faint">{t.shell.layout.noSubjects}</p>;
 
   const byId = new Map(subjects.map((s) => [s.id, s]));
   const pinnedIds = (preferences.pinnedSubjects ?? []).filter((id) => byId.has(id));
@@ -202,7 +206,7 @@ function SubjectList({ subjects, onNavigate }: { subjects: Subject[] | undefined
           className="flex h-10 w-full items-center gap-3 rounded-md px-2.5 text-sm text-fg-faint transition-colors hover:bg-tint/60 hover:text-fg lg:h-8"
         >
           <ChevronDown className={cn("size-[1.125rem] transition-transform", expanded && "rotate-180")} strokeWidth={1.75} />
-          {expanded ? "Show less" : `Show ${hidden} more`}
+          {expanded ? t.common.showLess : t.shell.layout.showMoreCount(hidden)}
         </button>
       )}
     </div>
@@ -210,13 +214,14 @@ function SubjectList({ subjects, onNavigate }: { subjects: Subject[] | undefined
 }
 
 export function AccountRows({ onNavigate }: { onNavigate?: (to: string) => void }) {
+  const t = useT();
   return (
     <div className="space-y-px">
       <NavLink to="/profile" onClick={() => onNavigate?.("/profile")} className={({ isActive }) => navRowClasses(isActive)}>
         {({ isActive }) => (
           <>
             <ChartNoAxesColumn className={navIconClasses(isActive)} strokeWidth={1.75} />
-            Profile and statistics
+            {t.shell.layout.profileAndStats}
           </>
         )}
       </NavLink>
@@ -224,7 +229,7 @@ export function AccountRows({ onNavigate }: { onNavigate?: (to: string) => void 
         {({ isActive }) => (
           <>
             <Settings className={navIconClasses(isActive)} strokeWidth={1.75} />
-            Settings
+            {t.shell.layout.settings}
           </>
         )}
       </NavLink>
@@ -246,6 +251,7 @@ export function Brand() {
 export function Sidebar() {
   const { openSearch } = useShell();
   const { isOpen: assistantOpen, toggle: toggleAssistant } = useAiPanel();
+  const t = useT();
 
   return (
     <aside className="hidden h-full w-64 shrink-0 flex-col border-r border-rule bg-panel lg:flex">
@@ -263,7 +269,7 @@ export function Sidebar() {
           className="flex h-9 w-full items-center gap-3 rounded-md border border-rule px-2.5 text-[0.9375rem] text-fg-faint transition-colors hover:border-rule-strong hover:text-fg-muted"
         >
           <Search className="size-[1.125rem]" strokeWidth={1.75} />
-          <span className="flex-1 text-left">Search</span>
+          <span className="flex-1 text-left">{t.shell.layout.search}</span>
           <Kbd>{modKey} K</Kbd>
         </button>
         <button
@@ -273,7 +279,7 @@ export function Sidebar() {
           className={cn(navRowClasses(assistantOpen), "mt-1 w-full")}
         >
           <MessagesSquare className={navIconClasses(assistantOpen)} strokeWidth={1.75} />
-          <span className="flex-1 text-left">Assistant</span>
+          <span className="flex-1 text-left">{t.shell.layout.assistant}</span>
           <Kbd>{modKey} J</Kbd>
         </button>
       </div>

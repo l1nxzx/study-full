@@ -77,42 +77,42 @@ export function TestsPage() {
       {tests && tests.length > 0 && (
         <ul className="divide-y divide-rule border-t border-rule">
           {tests.map((test) => {
-            const subject = t.subjectId ? subjectById.get(t.subjectId) : undefined;
+            const subject = test.subjectId ? subjectById.get(test.subjectId) : undefined;
             return (
-              <li key={t.id}>
-                <Link to={`/tests/${t.id}`} className="group flex gap-6 py-4">
+              <li key={test.id}>
+                <Link to={`/tests/${test.id}`} className="group flex gap-6 py-4">
                   <div className="min-w-0 flex-1">
-                    <p className="truncate font-serif text-[1.0625rem] font-medium text-fg transition-colors group-hover:text-accent">{testTitle(t)}</p>
+                    <p className="truncate font-serif text-[1.0625rem] font-medium text-fg transition-colors group-hover:text-accent">{testTitle(test)}</p>
                     <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-meta text-fg-muted">
                       {subject && <SubjectLabel name={subject.name} color={subject.color} />}
                       {subject && <span aria-hidden>·</span>}
                       <span>
-                        {t.fromClass && "Class test · "}
-                        {t.status === "ready"
-                          ? `${t.questionCount} questions · ${t.totalPoints} points · ~${t.estimatedMinutes} min`
-                          : `${t.plannedQuestionCount} questions · ~${t.estimatedMinutes} min`}
+                        {test.fromClass && t.tests.list.classTest}
+                        {test.status === "ready"
+                          ? t.tests.list.readyMeta(test.questionCount, test.totalPoints, test.estimatedMinutes)
+                          : t.tests.list.plannedMeta(test.plannedQuestionCount, test.estimatedMinutes)}
                       </span>
                     </p>
-                    <p className="mt-0.5 text-meta text-fg-faint">{describeSettings(t.settings)}</p>
+                    <p className="mt-0.5 text-meta text-fg-faint">{describeSettings(test.settings)}</p>
                   </div>
                   <div className="shrink-0 text-right text-[0.8125rem]">
-                    {t.status === "generating" ? (
-                      <span className="text-accent">Being written</span>
-                    ) : t.status === "failed" ? (
-                      <span className="text-bad">Couldn't be written</span>
-                    ) : t.openAttemptId ? (
-                      <span className="text-accent">In progress</span>
-                    ) : t.lastPercent !== null ? (
+                    {test.status === "generating" ? (
+                      <span className="text-accent">{t.tests.list.beingWritten}</span>
+                    ) : test.status === "failed" ? (
+                      <span className="text-bad">{t.tests.list.failed}</span>
+                    ) : test.openAttemptId ? (
+                      <span className="text-accent">{t.common.inProgress}</span>
+                    ) : test.lastPercent !== null ? (
                       <span className="text-fg-muted">
-                        Last <ScoreText percent={t.lastPercent} />
-                        {t.gradedCount > 1 && t.bestPercent !== null && (
-                          <span className="block text-meta text-fg-faint">best {Math.round(t.bestPercent)}%</span>
+                        {t.tests.list.last}<ScoreText percent={test.lastPercent} />
+                        {test.gradedCount > 1 && test.bestPercent !== null && (
+                          <span className="block text-meta text-fg-faint">{t.tests.list.best(Math.round(test.bestPercent))}</span>
                         )}
                       </span>
                     ) : (
-                      <span className="text-fg-faint">Not taken</span>
+                      <span className="text-fg-faint">{t.tests.list.notTaken}</span>
                     )}
-                    <span className="mt-0.5 block text-meta text-fg-faint">{formatDistanceToNow(parseISO(t.lastActivityAt), { addSuffix: true })}</span>
+                    <span className="mt-0.5 block text-meta text-fg-faint">{formatDistanceToNow(parseISO(test.lastActivityAt), { addSuffix: true, locale: dateLocale() })}</span>
                   </div>
                 </Link>
               </li>

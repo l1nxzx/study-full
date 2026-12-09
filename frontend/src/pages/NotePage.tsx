@@ -30,6 +30,7 @@ import { useAiPanel } from "@/hooks/useAiPanel";
 import { useAutosaveNote, useDeleteNote, useNote, useUpdateNote, useUploadAttachment } from "@/hooks/useNotes";
 import { useSubject } from "@/hooks/useSubjects";
 import { useToast } from "@/hooks/useToast";
+import { dateLocale, useT } from "@/i18n";
 import { findAdditions, findAlterations, removeAddition, resolveAlteration, resolveAllAlterations } from "@/lib/aiMarkup";
 import { formatDateLong, toDate } from "@/lib/date";
 import { withoutFigures } from "@/lib/figure/spec";
@@ -65,6 +66,7 @@ function isBlankSpace(target: EventTarget | null): boolean {
 
 export function NotePage() {
   const { id } = useParams<{ id: string }>();
+  const t = useT();
   const navigate = useNavigate();
   const { data: note, isLoading } = useNote(id);
   const { data: subject } = useSubject(note?.subjectId ?? undefined);
@@ -87,15 +89,15 @@ export function NotePage() {
   const hasPendingCorrections = note ? findAlterations(note.contentMarkdown).length > 0 : false;
   const { menu: blankSpaceMenu, bind: bindBlankSpaceMenu } = usePressMenu(
     [
-      { label: "Edit Markdown and details", icon: <Pencil />, onSelect: () => setIsEditing(true) },
+      { label: t.notes.note.editMarkdown, icon: <Pencil />, onSelect: () => setIsEditing(true) },
       {
-        label: hasPendingCorrections ? "Format visually (resolve AI corrections first)" : "Format visually",
+        label: hasPendingCorrections ? t.notes.note.formatVisuallyBlocked : t.notes.note.formatVisually,
         icon: <Type />,
         disabled: hasPendingCorrections,
         onSelect: () => openRichEditor(),
       },
-      { label: "Rewrite with AI", icon: <Wand2 />, onSelect: () => setRewriteOpen(true) },
-      { label: "Make a test from it", icon: <ClipboardPen />, onSelect: () => navigate(`/tests/new?noteIds=${id}`) },
+      { label: t.notes.note.rewriteWithAi, icon: <Wand2 />, onSelect: () => setRewriteOpen(true) },
+      { label: t.notes.note.makeTest, icon: <ClipboardPen />, onSelect: () => navigate(`/tests/new?noteIds=${id}`) },
     ],
     { accept: isBlankSpace }
   );
@@ -130,7 +132,7 @@ export function NotePage() {
     setIsRichEditing(false);
     void saved.then((ok) => {
       if (ok) void queryClient.invalidateQueries({ queryKey: ["notes"] });
-      else toast({ title: "Your last changes aren't saved yet", description: "Trying again. Keep this page open until it works.", variant: "destructive" });
+      else toast({ title: t.notes.note.notSavedTitle, description: t.notes.note.notSavedDescription, variant: "destructive" });
     });
   }
   useLayoutEffect(() => {
@@ -165,7 +167,7 @@ export function NotePage() {
     setError(null);
     updateNote.mutate(
       { id: note!.id, input: { contentMarkdown: nextContent } },
-      { onError: (err) => setError(getErrorMessage(err, "Could not save changes")) }
+      { onError: (err) => setError(getErrorMessage(err, t.notes.note.saveFailed)) }
     );
   }
 
@@ -191,7 +193,7 @@ export function NotePage() {
       <NoteAssetsProvider attachments={note.attachments}>
       <Page width="wide">
         <NoteEditor
-          heading="Editing note"
+          heading={t.notes.note.editingHeading}
           initialValues={{
             title: note.title,
             subjectId: note.subjectId ?? "",
@@ -242,13 +244,15 @@ export function NotePage() {
             {subject && <span aria-hidden className="text-fg-faint">·</span>}
             <span>{formatDateLong(note.date)}</span>
             <span aria-hidden className="text-fg-faint">·</span>
-            <span>{readingMinutes(note.contentMarkdown)} min read</span>
+            <span>{t.notes.note.readingTime(readingMinutes(note.contentMarkdown))}</span>
             {editedBySomeoneElse && (
               <>
                 <span aria-hidden className="text-fg-faint">·</span>
-                <Link to={`/notes/${note.id}/history`} className="rounded-sm text-left transition-colors hover:text-fg" title="See version history">
-                  Edited by {note.lastEditedBy?.email ?? "someone"}
-                  {lastEdited && ` ${formatDistanceToNow(lastEdited, { addSuffix: true })}`}
+                <Link to={`/notes/${note.id}/history`} className="rounded-sm text-left transition-colors hover:text-fg" title={t.notes.note.seeHistory}>
+                  {t.notes.note.editedBy(
+                    note.lastEditedBy?.email ?? t.notes.note.someone,
+                    lastEdited ? formatDistanceToNow(lastEdited, { addSuffix: true, locale: dateLocale() }) : null
+                  )}
                 </Link>
               </>
             )}
@@ -256,45 +260,45 @@ export function NotePage() {
 
           <div className="-ml-2.5 flex flex-wrap items-center gap-1 sm:ml-0">
             <Button variant="ghost" size="sm" asChild>
-              <Link to={`/notes/${note.id}/read`} title="Read as a paper notebook">
-                <BookOpenText /> Notebook
+              <Link to={`/notes/${note.id}/read`} title={t.notes.note.notebookTitle}>
+                <BookOpenText /> {t.notes.note.notebook}
               </Link>
             </Button>
             <Button variant="ghost" size="sm" onClick={openStudyTools}>
-              <MessagesSquare /> Study with assistant
+              <MessagesSquare /> {t.notes.note.studyWithAssistant}
             </Button>
-            <Button variant="ghost" size="sm" onClick={() => setShareOpen(true)} title="Share with people or by link">
-              <UserPlus /> Share
+            <Button variant="ghost" size="sm" onClick={() => setShareOpen(true)} title={t.notes.note.shareTitle}>
+              <UserPlus /> {t.notes.note.share}
             </Button>
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <Button variant="ghost" size="sm">
-                  <Pencil /> Edit <ChevronDown className="!size-3.5 text-fg-faint" />
+                  <Pencil /> {t.notes.note.edit} <ChevronDown className="!size-3.5 text-fg-faint" />
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="w-60">
                 <DropdownMenuItem onSelect={() => setIsEditing(true)}>
-                  <Pencil /> Edit Markdown and details
+                  <Pencil /> {t.notes.note.editMarkdown}
                 </DropdownMenuItem>
                 <DropdownMenuItem onSelect={() => openRichEditor()} disabled={hasPendingCorrections}>
                   <Type />
                   <span className="flex-1">
-                    Format visually
-                    {hasPendingCorrections && <span className="block text-meta text-fg-faint">Accept or reject the AI corrections first</span>}
+                    {t.notes.note.formatVisually}
+                    {hasPendingCorrections && <span className="block text-meta text-fg-faint">{t.notes.note.resolveCorrectionsFirst}</span>}
                   </span>
                 </DropdownMenuItem>
                 <DropdownMenuItem onSelect={() => setRewriteOpen(true)}>
-                  <Wand2 /> Rewrite with AI
+                  <Wand2 /> {t.notes.note.rewriteWithAi}
                 </DropdownMenuItem>
                 <DropdownMenuItem onSelect={() => navigate(`/tests/new?noteIds=${note.id}`)}>
-                  <ClipboardPen /> Make a test from it
+                  <ClipboardPen /> {t.notes.note.makeTest}
                 </DropdownMenuItem>
                 <DropdownMenuItem onSelect={() => navigate(`/notes/${note.id}/history`)}>
-                  <History /> Version history
+                  <History /> {t.notes.note.versionHistory}
                 </DropdownMenuItem>
                 <DropdownMenuSeparator />
                 <DropdownMenuItem variant="destructive" onSelect={() => setConfirmDelete(true)}>
-                  <Trash2 /> Delete note
+                  <Trash2 /> {t.notes.note.deleteNote}
                 </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
@@ -322,10 +326,10 @@ export function NotePage() {
         {notesHiddenForQuiz && (
           <div className="absolute inset-0 -mx-3 flex min-h-64 items-start justify-center bg-canvas px-3 pt-16">
             <div className="max-w-xs text-center">
-              <p className="text-sm font-medium text-fg">The note is hidden while you practise</p>
-              <p className="mt-1 text-[0.8125rem] text-fg-muted">So the answers come from memory, not from reading them off the page.</p>
+              <p className="text-sm font-medium text-fg">{t.notes.note.hiddenTitle}</p>
+              <p className="mt-1 text-[0.8125rem] text-fg-muted">{t.notes.note.hiddenText}</p>
               <Button size="sm" variant="outline" className="mt-4" onClick={toggleNotesRevealed}>
-                <Eye /> Show the note
+                <Eye /> {t.notes.note.showNote}
               </Button>
             </div>
           </div>
@@ -340,9 +344,9 @@ export function NotePage() {
       <ConfirmDialog
         open={confirmDelete}
         onOpenChange={setConfirmDelete}
-        title="Delete this note?"
-        description="The note and its source files will be permanently deleted."
-        confirmLabel="Delete note"
+        title={t.notes.note.deleteTitle}
+        description={t.notes.note.deleteDescription}
+        confirmLabel={t.notes.note.deleteNote}
         isLoading={deleteNote.isPending}
         onConfirm={handleDelete}
       />

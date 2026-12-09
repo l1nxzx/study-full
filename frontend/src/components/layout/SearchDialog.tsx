@@ -8,15 +8,23 @@ import * as searchApi from "@/api/search";
 import { Kbd } from "@/components/ui/kbd";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { useShell } from "@/hooks/useShell";
+import { type Messages, useT } from "@/i18n";
 import { cn } from "@/lib/utils";
 import type { SearchResult } from "@/types";
 
-const TYPE_LABEL: Record<SearchResult["type"], string> = {
-  subject: "Subject",
-  note: "Note",
-  class_session: "Class session",
-  task: "Task",
-};
+function typeLabel(type: SearchResult["type"], t: Messages): string {
+  const types = t.shell.searchDialog.types;
+  switch (type) {
+    case "subject":
+      return types.subject;
+    case "note":
+      return types.note;
+    case "class_session":
+      return types.classSession;
+    case "task":
+      return types.task;
+  }
+}
 
 function resultPath(result: SearchResult): string {
   switch (result.type) {
@@ -35,6 +43,7 @@ function resultPath(result: SearchResult): string {
 // the keyboard (arrows + Enter). Opened from the sidebar, the phone header, or Ctrl/Cmd+K.
 export function SearchDialog() {
   const { searchOpen, setSearchOpen } = useShell();
+  const t = useT();
   const [query, setQuery] = useState("");
   const [activeIndex, setActiveIndex] = useState(0);
   const debouncedQuery = useDebouncedValue(query, 200);
@@ -99,7 +108,7 @@ export function SearchDialog() {
           aria-describedby={undefined}
           className="fixed inset-x-0 top-0 z-50 flex max-h-[100dvh] flex-col border-b border-rule bg-raised shadow-lg outline-none sm:inset-x-auto sm:left-1/2 sm:top-[12vh] sm:max-h-[70vh] sm:w-[calc(100%-2rem)] sm:max-w-xl sm:-translate-x-1/2 sm:rounded-lg sm:border"
         >
-          <DialogPrimitive.Title className="sr-only">Search</DialogPrimitive.Title>
+          <DialogPrimitive.Title className="sr-only">{t.shell.searchDialog.title}</DialogPrimitive.Title>
           <div className="flex items-center gap-3 border-b border-rule px-4 pt-[env(safe-area-inset-top)]">
             <Search className="size-4 shrink-0 text-fg-faint" />
             <input
@@ -110,20 +119,20 @@ export function SearchDialog() {
                 setActiveIndex(0);
               }}
               onKeyDown={handleKeyDown}
-              placeholder="Search notes, subjects, tasks..."
+              placeholder={t.shell.searchDialog.placeholder}
               className="h-14 min-w-0 flex-1 bg-transparent text-[0.9375rem] text-fg placeholder:text-fg-faint focus:outline-none"
               aria-controls="search-results"
             />
-            <DialogPrimitive.Close className="text-[0.8125rem] text-fg-muted hover:text-fg sm:hidden">Cancel</DialogPrimitive.Close>
+            <DialogPrimitive.Close className="text-[0.8125rem] text-fg-muted hover:text-fg sm:hidden">{t.common.cancel}</DialogPrimitive.Close>
             <Kbd className="hidden sm:inline-flex">Esc</Kbd>
           </div>
 
           <div ref={listRef} id="search-results" role="listbox" className="overflow-y-auto overscroll-y-contain">
-            {!enabled && <p className="px-4 py-4 text-[0.8125rem] text-fg-faint">Type at least two characters.</p>}
-            {enabled && isFetching && !results && <p className="px-4 py-4 text-[0.8125rem] text-fg-faint">Searching...</p>}
-            {enabled && isError && <p className="px-4 py-4 text-[0.8125rem] text-bad">Search isn't available right now.</p>}
+            {!enabled && <p className="px-4 py-4 text-[0.8125rem] text-fg-faint">{t.shell.searchDialog.typeMore}</p>}
+            {enabled && isFetching && !results && <p className="px-4 py-4 text-[0.8125rem] text-fg-faint">{t.shell.searchDialog.searching}</p>}
+            {enabled && isError && <p className="px-4 py-4 text-[0.8125rem] text-bad">{t.shell.searchDialog.unavailable}</p>}
             {showResults && results.length === 0 && (
-              <p className="px-4 py-4 text-[0.8125rem] text-fg-muted">Nothing matches "{debouncedQuery}".</p>
+              <p className="px-4 py-4 text-[0.8125rem] text-fg-muted">{t.shell.searchDialog.noMatch(debouncedQuery)}</p>
             )}
             {showResults && results.length > 0 && (
               <ul className="py-1.5">
@@ -145,7 +154,7 @@ export function SearchDialog() {
                         <span className="block truncate text-sm font-medium text-fg">{result.title}</span>
                         {result.subtitle && <span className="block truncate text-meta text-fg-muted">{result.subtitle}</span>}
                       </span>
-                      <span className="shrink-0 text-meta text-fg-faint">{TYPE_LABEL[result.type]}</span>
+                      <span className="shrink-0 text-meta text-fg-faint">{typeLabel(result.type, t)}</span>
                     </button>
                   </li>
                 ))}

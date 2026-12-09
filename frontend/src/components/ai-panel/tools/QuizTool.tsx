@@ -10,22 +10,21 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Segmented } from "@/components/ui/segmented";
 import { Textarea } from "@/components/ui/textarea";
 import { useAiPanel } from "@/hooks/useAiPanel";
+import { dateLocale, useT } from "@/i18n";
 import { cn } from "@/lib/utils";
 import { DIFFICULTY_OPTIONS } from "./options";
 import { QuizRunner } from "./QuizRunner";
 import { BeyondNotesOption, GeneratingState, SetupRow, ToolSetup } from "./ToolParts";
 
-const QUESTION_TYPES = [
-  { value: "multiple_choice", label: "Multiple choice" },
-  { value: "true_false", label: "True or false" },
-  { value: "short_answer", label: "Short answer" },
-] as const;
+const QUESTION_TYPES = [{ value: "multiple_choice" }, { value: "true_false" }, { value: "short_answer" }] as const;
 
 const COUNTS = ["5", "10", "15", "20"] as const;
 
 type QuestionType = (typeof QUESTION_TYPES)[number]["value"];
 
 function QuizHistory({ noteId, onOpen, opening }: { noteId: string; onOpen: (id: string) => void; opening: boolean }) {
+  const t = useT();
+  const q = t.assistant.quiz;
   const { data } = useQuery({ queryKey: ["quizzes", noteId], queryFn: () => quizzesApi.listQuizzes(noteId) });
   if (!data || data.length === 0) return null;
 
@@ -36,32 +35,33 @@ function QuizHistory({ noteId, onOpen, opening }: { noteId: string; onOpen: (id:
   return (
     <section className="mt-10">
       <div className="flex items-baseline justify-between border-b border-rule pb-2">
-        <h3 className="group-label">Earlier quizzes on this note</h3>
+        <h3 className="group-label">{q.earlier}</h3>
         {asked > 0 && (
           <span className="text-meta text-fg-faint">
-            {Math.round((correct / asked) * 100)}% right overall
+            {q.rightOverall(Math.round((correct / asked) * 100))}
           </span>
         )}
       </div>
       <ul className="divide-y divide-rule">
-        {data.slice(0, 12).map((q) => (
-          <li key={q.id}>
+        {data.slice(0, 12).map((quiz) => (
+          <li key={quiz.id}>
             <button
               type="button"
-              onClick={() => onOpen(q.id)}
+              onClick={() => onOpen(quiz.id)}
               disabled={opening}
               className="group flex w-full items-baseline justify-between gap-3 py-2.5 text-left"
             >
               <span className="min-w-0">
                 <span className="block text-sm text-fg group-hover:text-accent">
-                  {q.status === "completed" ? `${q.score} of ${q.total} correct` : `In progress · ${q.answered} of ${q.total} answered`}
+                  {quiz.status === "completed" ? q.scoreCorrect(quiz.score, quiz.total) : q.inProgress(quiz.answered, quiz.total)}
                 </span>
                 <span className="block text-meta text-fg-faint">
-                  {q.settings.difficulty[0].toUpperCase() + q.settings.difficulty.slice(1)}
-                  {q.retryOf ? " · retry" : ""}
+                  {t.assistant.difficulty[quiz.settings.difficulty] ??
+                    quiz.settings.difficulty[0].toUpperCase() + quiz.settings.difficulty.slice(1)}
+                  {quiz.retryOf ? q.retrySuffix : ""}
                 </span>
               </span>
-              <span className="shrink-0 text-meta text-fg-faint">{formatDistanceToNow(parseISO(q.createdAt), { addSuffix: true })}</span>
+              <span className="shrink-0 text-meta text-fg-faint">{formatDistanceToNow(parseISO(quiz.createdAt), { addSuffix: true, locale: dateLocale() })}</span>
             </button>
           </li>
         ))}
@@ -71,6 +71,8 @@ function QuizHistory({ noteId, onOpen, opening }: { noteId: string; onOpen: (id:
 }
 
 export function QuizTool({ noteId, noteTitle, active }: { noteId: string; noteTitle: string; active: boolean }) {
+  const t = useT();
+  const q = t.assistant.quiz;
   const shared = useAiPanel().activeNote?.shared ?? false;
   const queryClient = useQueryClient();
   const [numQuestions, setNumQuestions] = useState<5 | 10 | 15 | 20>(10);
@@ -137,13 +139,13 @@ export function QuizTool({ noteId, noteTitle, active }: { noteId: string; noteTi
     setQuestionTypes((prev) => (prev.includes(type) ? prev.filter((t) => t !== type) : [...prev, type]));
   }
 
-  if (generate.isPending) return <GeneratingState label={`Writing ${numQuestions} questions from "${noteTitle}"...`} />;
+  if (generate.isPending) return <GeneratingState label={q.generating(numQuestions, noteTitle)} />;
 
   if (attempt) {
     return (
       <>
-        {!attempt.id && <p className="mb-4 text-meta text-warn">This quiz couldn't be saved, so it won't appear in your history.</p>}
-        <InlineError className="mb-4">{retry.isError ? getErrorMessage(retry.error, "Couldn't start the retry") : null}</InlineError>
+        {!attempt.id && <p className="mb-4 text-meta text-warn">{q.notSaved}</p>}
+        <InlineError className="mb-4">{retry.isError ? getErrorMessage(retry.error, q.retryError) : null}</InlineError>
         <div className="copyable">
           <QuizRunner
             key={attempt.id || attempt.createdAt}
@@ -164,42 +166,42 @@ export function QuizTool({ noteId, noteTitle, active }: { noteId: string; noteTi
   return (
     <div>
       <ToolSetup
-        intro="Answer questions written from this note, one at a time, with an explanation after each. The note is hidden while you work, and every quiz is saved."
-        error={generate.error ? getErrorMessage(generate.error, "Could not generate quiz") : openExisting.error ? getErrorMessage(openExisting.error, "Couldn't open that quiz") : null}
-        submitLabel="Start quiz"
+        intro={q.intro}
+        error={generate.error ? getErrorMessage(generate.error, q.generateError) : openExisting.error ? getErrorMessage(openExisting.error, q.openError) : null}
+        submitLabel={q.start}
         onSubmit={() => generate.mutate()}
         disabled={questionTypes.length === 0}
       >
-        <SetupRow label="Questions">
+        <SetupRow label={q.questions}>
           <Segmented
-            label="Number of questions"
+            label={q.numberOfQuestions}
             value={String(numQuestions) as (typeof COUNTS)[number]}
             onChange={(v) => setNumQuestions(Number(v) as 5 | 10 | 15 | 20)}
             options={COUNTS.map((n) => ({ value: n, label: n }))}
             className="w-full"
           />
         </SetupRow>
-        <SetupRow label="Difficulty">
-          <Segmented label="Difficulty" value={difficulty} onChange={setDifficulty} options={[...DIFFICULTY_OPTIONS]} className="w-full" />
+        <SetupRow label={q.difficulty}>
+          <Segmented label={q.difficulty} value={difficulty} onChange={setDifficulty} options={[...DIFFICULTY_OPTIONS]} className="w-full" />
         </SetupRow>
-        <SetupRow label="Question types">
+        <SetupRow label={q.questionTypes}>
           <div className="space-y-2.5">
-            {QUESTION_TYPES.map((t) => (
-              <label key={t.value} className="flex cursor-pointer items-center gap-3 text-sm text-fg">
-                <Checkbox checked={questionTypes.includes(t.value)} onCheckedChange={() => toggleType(t.value)} />
-                {t.label}
+            {QUESTION_TYPES.map((type) => (
+              <label key={type.value} className="flex cursor-pointer items-center gap-3 text-sm text-fg">
+                <Checkbox checked={questionTypes.includes(type.value)} onCheckedChange={() => toggleType(type.value)} />
+                {t.assistant.questionTypes[type.value]}
               </label>
             ))}
-            {questionTypes.length === 0 && <p className="text-meta text-warn">Choose at least one type.</p>}
+            {questionTypes.length === 0 && <p className="text-meta text-warn">{q.chooseOneType}</p>}
           </div>
         </SetupRow>
-        <SetupRow label="Anything specific? (optional)">
+        <SetupRow label={q.specific}>
           <Textarea
             value={instructions}
             onChange={(e) => setInstructions(e.target.value)}
             maxLength={1000}
             rows={3}
-            placeholder="e.g. focus on the formulas, skip the history part, make the questions like our teacher's"
+            placeholder={q.specificPlaceholder}
             className={cn("resize-none text-[0.8125rem]")}
           />
         </SetupRow>
@@ -208,9 +210,9 @@ export function QuizTool({ noteId, noteTitle, active }: { noteId: string; noteTi
 
       {!shared && (
         <p className="mt-4 text-meta text-fg-faint">
-          Want a long written test instead?{" "}
+          {q.wantTest}{" "}
           <Link to={`/tests/new?noteIds=${noteId}`} className="text-accent underline-offset-4 hover:underline">
-            Create a test from this note
+            {q.createTest}
           </Link>
         </p>
       )}
