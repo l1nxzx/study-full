@@ -1,3 +1,4 @@
+import { tr } from "@/i18n";
 import { addDaysISO, todayISO } from "@/lib/date";
 import type { Task } from "@/types";
 
@@ -28,6 +29,8 @@ export function bucketUpNext(tasks: Task[]): UpNextBuckets {
 }
 
 export interface TaskGroup {
+  /** Stable name of the group; `label` is its text in the current language. */
+  key: "overdue" | "today" | "tomorrow" | "thisWeek" | "nextWeek" | "later" | "noDate";
   label: string;
   tasks: Task[];
   emphasis?: "overdue" | "tomorrow";
@@ -43,18 +46,20 @@ export function groupChronologically(tasks: Task[]): TaskGroup[] {
   const twoWeekEnd = addDaysISO(today, 14);
 
   const open = tasks.filter((t) => !t.completed);
+  const text = tr();
 
   const groups: TaskGroup[] = [
-    { label: "Overdue", tasks: open.filter((t) => t.dueDate && t.dueDate < today).sort(byDueDate), emphasis: "overdue" },
-    { label: "Today", tasks: open.filter((t) => t.dueDate === today).sort(byDueDate) },
-    { label: "Tomorrow", tasks: open.filter((t) => t.dueDate === tomorrow).sort(byDueDate), emphasis: "tomorrow" },
-    { label: "This week", tasks: open.filter((t) => t.dueDate && t.dueDate > tomorrow && t.dueDate <= weekEnd).sort(byDueDate) },
+    { key: "overdue", label: text.shell.taskGroups.overdue, tasks: open.filter((t) => t.dueDate && t.dueDate < today).sort(byDueDate), emphasis: "overdue" },
+    { key: "today", label: text.common.today, tasks: open.filter((t) => t.dueDate === today).sort(byDueDate) },
+    { key: "tomorrow", label: text.common.tomorrow, tasks: open.filter((t) => t.dueDate === tomorrow).sort(byDueDate), emphasis: "tomorrow" },
+    { key: "thisWeek", label: text.shell.taskGroups.thisWeek, tasks: open.filter((t) => t.dueDate && t.dueDate > tomorrow && t.dueDate <= weekEnd).sort(byDueDate) },
     {
-      label: "Next week",
+      key: "nextWeek",
+      label: text.shell.taskGroups.nextWeek,
       tasks: open.filter((t) => t.dueDate && t.dueDate > weekEnd && t.dueDate <= twoWeekEnd).sort(byDueDate),
     },
-    { label: "Later", tasks: open.filter((t) => t.dueDate && t.dueDate > twoWeekEnd).sort(byDueDate) },
-    { label: "No date", tasks: open.filter((t) => !t.dueDate) },
+    { key: "later", label: text.shell.taskGroups.later, tasks: open.filter((t) => t.dueDate && t.dueDate > twoWeekEnd).sort(byDueDate) },
+    { key: "noDate", label: text.shell.taskGroups.noDate, tasks: open.filter((t) => !t.dueDate) },
   ];
 
   return groups.filter((g) => g.tasks.length > 0);

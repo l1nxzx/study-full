@@ -3,7 +3,7 @@ import * as authApi from "@/api/auth";
 import { getErrorMessage } from "@/api/client";
 import { useAuth } from "@/hooks/useAuth";
 import { useToast } from "@/hooks/useToast";
-import { setLocale } from "@/i18n";
+import { setLocale, tr } from "@/i18n";
 import { applyPreferences, cachePreferences, readCachedPreferences } from "@/lib/preferences";
 import type { Preferences, User } from "@/types";
 
@@ -33,7 +33,7 @@ export function usePreferences() {
         applyPreferences(restored);
         cachePreferences(restored);
       }
-      toast({ title: "Couldn't save your preference", description: getErrorMessage(err), variant: "destructive" });
+      toast({ title: tr().shell.toasts.preferenceSaveFailed, description: getErrorMessage(err), variant: "destructive" });
     },
     onSuccess: (updated) => {
       queryClient.setQueryData(["auth", "me"], updated);

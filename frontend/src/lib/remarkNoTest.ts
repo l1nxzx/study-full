@@ -1,4 +1,4 @@
-import { NO_TEST_OPEN_SENTINEL, NO_TEST_SENTINEL_PATTERN, NO_TEST_TITLE } from "./aiMarkup";
+import { NO_TEST_OPEN_SENTINEL, NO_TEST_SENTINEL_PATTERN, noTestTitle } from "./aiMarkup";
 
 const INLINE_LEAVES = new Set(["inlineCode", "inlineMath"]);
 const BLOCK_LEAVES = new Set(["code", "math"]);
@@ -6,7 +6,7 @@ const BLOCK_LEAVES = new Set(["code", "math"]);
 function inlineWrapper(children: any[]) {
   return {
     type: "noTest",
-    data: { hName: "span", hProperties: { className: ["study-untested"], title: NO_TEST_TITLE } },
+    data: { hName: "span", hProperties: { className: ["study-untested"], title: noTestTitle() } },
     children,
   };
 }
@@ -14,7 +14,7 @@ function inlineWrapper(children: any[]) {
 function blockWrapper(children: any[]) {
   return {
     type: "noTestBlock",
-    data: { hName: "div", hProperties: { className: ["study-untested-block"], title: NO_TEST_TITLE } },
+    data: { hName: "div", hProperties: { className: ["study-untested-block"], title: noTestTitle() } },
     children,
   };
 }

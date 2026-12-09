@@ -9,6 +9,7 @@ import { InlineError } from "@/components/shared/EmptyState";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Field } from "@/components/ui/label";
 import { SkeletonLines } from "@/components/ui/skeleton";
+import { useT } from "@/i18n";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
 
@@ -28,18 +29,12 @@ interface AiRewriteDialogProps {
   onApply: (newContent: string) => void;
 }
 
-const SCOPES: { value: Scope; label: string; description: string }[] = [
-  { value: "full", label: "The whole note", description: "Rewrites it section by section." },
-  { value: "selection", label: "Just one passage", description: "Select the part to rewrite in the next step." },
-];
-
-const INSTRUCTION_EXAMPLES = [
-  'e.g. "make it more concise"',
-  'e.g. "add a real-world example"',
-  'e.g. "explain the formula step by step"',
-];
-
 export function AiRewriteDialog({ open, onOpenChange, noteId, contentMarkdown, onApply }: AiRewriteDialogProps) {
+  const { common: tc, notes: { rewrite: t } } = useT();
+  const scopes: { value: Scope; label: string; description: string }[] = [
+    { value: "full", label: t.scopeFull, description: t.scopeFullDescription },
+    { value: "selection", label: t.scopeSelection, description: t.scopeSelectionDescription },
+  ];
   const [step, setStep] = useState<Step>("config");
   const [scope, setScope] = useState<Scope>("full");
   const [instructions, setInstructions] = useState("");
@@ -77,7 +72,7 @@ export function AiRewriteDialog({ open, onOpenChange, noteId, contentMarkdown, o
       setStep("result");
     },
     onError: (err) => {
-      setError(getErrorMessage(err, "Could not rewrite this note"));
+      setError(getErrorMessage(err, t.failed));
       setStep("config");
     },
   });
@@ -114,11 +109,10 @@ export function AiRewriteDialog({ open, onOpenChange, noteId, contentMarkdown, o
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-2xl">
         <DialogHeader>
-          <DialogTitle>Rewrite with AI</DialogTitle>
+          <DialogTitle>{t.title}</DialogTitle>
           {step === "config" && (
             <DialogDescription>
-              Rewrites the wording and structure to read more clearly - useful for notes typed quickly in class. Nothing is removed, but
-              it isn't limited to small corrections either. You'll compare before anything changes.
+              {t.description}
             </DialogDescription>
           )}
         </DialogHeader>
@@ -128,9 +122,9 @@ export function AiRewriteDialog({ open, onOpenChange, noteId, contentMarkdown, o
             <InlineError>{error}</InlineError>
 
             <fieldset className="space-y-2">
-              <legend className="mb-2 text-[0.8125rem] font-medium text-fg-muted">What should it rewrite?</legend>
+              <legend className="mb-2 text-[0.8125rem] font-medium text-fg-muted">{t.whatToRewrite}</legend>
               <div role="radiogroup" className="divide-y divide-rule border-y border-rule">
-                {SCOPES.map((option) => {
+                {scopes.map((option) => {
                   const selected = scope === option.value;
                   return (
                     <button
@@ -162,10 +156,10 @@ export function AiRewriteDialog({ open, onOpenChange, noteId, contentMarkdown, o
 
             {scope === "selection" && (
               <Field
-                label="Select the passage to rewrite"
+                label={t.selectPassage}
                 hint={
                   <span className={cn(!selection && "text-warn")}>
-                    {selection ? `${selection.end - selection.start} characters selected.` : "Click and drag inside the box to select some text."}
+                    {selection ? t.charactersSelected(selection.end - selection.start) : t.selectHint}
                   </span>
                 }
               >
@@ -178,12 +172,12 @@ export function AiRewriteDialog({ open, onOpenChange, noteId, contentMarkdown, o
               </Field>
             )}
 
-            <Field label="Anything specific to change or add? (optional)" htmlFor="rewrite-instructions">
+            <Field label={t.instructions} htmlFor="rewrite-instructions">
               <Textarea
                 id="rewrite-instructions"
                 value={instructions}
                 onChange={(e) => setInstructions(e.target.value)}
-                placeholder={INSTRUCTION_EXAMPLES.join(", ")}
+                placeholder={t.examples}
                 className="h-20 resize-none"
               />
             </Field>
@@ -192,7 +186,7 @@ export function AiRewriteDialog({ open, onOpenChange, noteId, contentMarkdown, o
 
         {step === "loading" && (
           <div className="space-y-4 py-2" aria-live="polite">
-            <p className="text-sm text-fg-muted">Rewriting {scope === "selection" ? "the selected passage" : "your note"}. This can take a few seconds.</p>
+            <p className="text-sm text-fg-muted">{scope === "selection" ? t.loadingSelection : t.loadingNote}</p>
             <SkeletonLines lines={5} />
           </div>
         )}
@@ -201,20 +195,20 @@ export function AiRewriteDialog({ open, onOpenChange, noteId, contentMarkdown, o
           <div className="space-y-3">
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div className="min-w-0 space-y-2">
-                <p className="text-[0.8125rem] font-medium text-fg-muted">Original</p>
+                <p className="text-[0.8125rem] font-medium text-fg-muted">{t.original}</p>
                 <div className="h-72 overflow-y-auto rounded-md border border-rule px-4 py-3">
                   <MarkdownRenderer content={originalSnippet} variant="compact" />
                 </div>
               </div>
               <div className="min-w-0 space-y-2">
-                <p className="text-[0.8125rem] font-medium text-accent">Rewritten</p>
+                <p className="text-[0.8125rem] font-medium text-accent">{t.rewritten}</p>
                 <div className="h-72 overflow-y-auto rounded-md border border-accent/40 px-4 py-3">
                   <MarkdownRenderer content={result} variant="compact" />
                 </div>
               </div>
             </div>
             <p className="text-meta text-fg-faint">
-              Using this replaces {scope === "selection" ? "just the selected passage" : "the whole note"}. You can still edit it afterwards.
+              {scope === "selection" ? t.replacesSelection : t.replacesNote}
             </p>
           </div>
         )}
@@ -223,19 +217,19 @@ export function AiRewriteDialog({ open, onOpenChange, noteId, contentMarkdown, o
           {step === "config" && (
             <>
               <Button variant="ghost" onClick={() => onOpenChange(false)}>
-                Cancel
+                {tc.cancel}
               </Button>
               <Button onClick={handleGenerate} disabled={rewriteMutation.isPending || (scope === "selection" && !selection)}>
-                Rewrite
+                {t.rewrite}
               </Button>
             </>
           )}
           {step === "result" && (
             <>
               <Button variant="ghost" onClick={() => setStep("config")}>
-                <ArrowLeft /> Change and retry
+                <ArrowLeft /> {t.changeAndRetry}
               </Button>
-              <Button onClick={handleApply}>Use this version</Button>
+              <Button onClick={handleApply}>{t.useVersion}</Button>
             </>
           )}
         </DialogFooter>

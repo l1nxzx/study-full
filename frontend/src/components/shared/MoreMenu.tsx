@@ -1,6 +1,7 @@
 import { MoreHorizontal } from "lucide-react";
 import type { ReactNode } from "react";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { useT } from "@/i18n";
 import { cn } from "@/lib/utils";
 
 export interface MoreMenuItem {
@@ -13,7 +14,9 @@ export interface MoreMenuItem {
 
 // The "more" button: a quiet three-dot icon that opens the less frequent actions of a page or a
 // row. Destructive actions go last, below a separator.
-export function MoreMenu({ items, label = "More actions", className }: { items: (MoreMenuItem | false | null | undefined)[]; label?: string; className?: string }) {
+export function MoreMenu({ items, label: labelProp, className }: { items: (MoreMenuItem | false | null | undefined)[]; label?: string; className?: string }) {
+  const t = useT();
+  const label = labelProp ?? t.shell.moreActions;
   const actions = items.filter(Boolean) as MoreMenuItem[];
   const plain = actions.filter((a) => !a.destructive);
   const destructive = actions.filter((a) => a.destructive);

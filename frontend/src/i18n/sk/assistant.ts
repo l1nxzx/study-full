@@ -121,7 +121,7 @@ export const assistant: Messages["assistant"] = {
   },
   quiz: {
     earlier: "Predchádzajúce kvízy z tejto poznámky",
-    rightOverall: (pct) => `celkovo ${pct} % správne`,
+    rightOverall: (pct) => `Celkovo ${pct} % správne`,
     scoreCorrect: (score, total) => `${score} z ${total} správne`,
     inProgress: (answered, total) => `Prebieha · zodpovedané ${answered} z ${total}`,
     retrySuffix: " · opakovanie",

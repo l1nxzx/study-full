@@ -17,6 +17,7 @@ import { useAiPanel } from "@/hooks/useAiPanel";
 import { useAuth } from "@/hooks/useAuth";
 import { useAutosaveSharedNote, useSavedSharedNotes, useSaveSharedNote, useSharedNote, useUnsaveSharedNote } from "@/hooks/useSharing";
 import { useToast } from "@/hooks/useToast";
+import { dateLocale, useT } from "@/i18n";
 import { getErrorMessage } from "@/api/client";
 import { findAlterations } from "@/lib/aiMarkup";
 import { formatDateLong } from "@/lib/date";
@@ -39,13 +40,15 @@ function ownerLabel(owner: SharedNote["owner"]) {
 }
 
 function Meta({ data }: { data: SharedNote }) {
+  const t = useT();
+  const ts = t.notes.sharedNote;
   const owner = ownerLabel(data.owner);
-  const updated = data.note.updatedAt ? formatDistanceToNow(parseISO(data.note.updatedAt), { addSuffix: true }) : null;
+  const updated = data.note.updatedAt ? formatDistanceToNow(parseISO(data.note.updatedAt), { addSuffix: true, locale: dateLocale() }) : null;
   return (
     <p className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1 text-[0.8125rem] text-fg-muted">
       {owner && (
         <>
-          <span>Shared by {owner}</span>
+          <span>{ts.sharedBy(owner)}</span>
           <span aria-hidden className="text-fg-faint">·</span>
         </>
       )}
@@ -53,15 +56,15 @@ function Meta({ data }: { data: SharedNote }) {
       {data.showing === "published" && data.published ? (
         <>
           <span aria-hidden className="text-fg-faint">·</span>
-          <span title="The owner published this version of the note; later changes appear when they publish again">
-            Version {data.published.version}, published {formatDistanceToNow(parseISO(data.published.publishedAt), { addSuffix: true })}
+          <span title={ts.publishedTitle}>
+            {ts.publishedVersion(data.published.version, formatDistanceToNow(parseISO(data.published.publishedAt), { addSuffix: true, locale: dateLocale() }))}
           </span>
         </>
       ) : (
         updated && (
           <>
             <span aria-hidden className="text-fg-faint">·</span>
-            <span>Updated {updated}</span>
+            <span>{ts.updated(updated)}</span>
           </>
         )
       )}
@@ -70,14 +73,15 @@ function Meta({ data }: { data: SharedNote }) {
 }
 
 function AccessBadge({ role }: { role: SharedNote["role"] }) {
+  const t = useT();
   const canEdit = role === "editor" || role === "owner";
   return (
     <span
       className="inline-flex h-8 items-center gap-1.5 rounded-md px-2.5 text-[0.8125rem] text-fg-muted"
-      title={canEdit ? "You can edit this note" : "You can read this note but not change it"}
+      title={canEdit ? t.notes.sharedNote.canEditTitle : t.notes.sharedNote.viewOnlyTitle}
     >
       {canEdit ? <Pencil className="size-3.5" /> : <Eye className="size-3.5" />}
-      {canEdit ? "Can edit" : "View only"}
+      {canEdit ? t.notes.shared.canEdit : t.notes.shared.viewOnly}
     </span>
   );
 }
@@ -89,6 +93,7 @@ function blockEvent(e: { preventDefault: () => void }) {
 }
 
 function NoteBody({ data }: { data: SharedNote }) {
+  const t = useT();
   const locked = !data.allowCopy;
   return (
     <NoteAssetsProvider attachments={data.note.attachments}>
@@ -103,7 +108,7 @@ function NoteBody({ data }: { data: SharedNote }) {
       >
         <MarkdownRenderer content={data.note.contentMarkdown} />
       </article>
-      {locked && <p className="hidden text-sm print:block">The owner of this note turned printing off.</p>}
+      {locked && <p className="hidden text-sm print:block">{t.notes.sharedNote.printingOff}</p>}
     </NoteAssetsProvider>
   );
 }
@@ -126,35 +131,37 @@ function Problem({ error, token }: { error: unknown; token: string }) {
   const { data: savedNotes } = useSavedSharedNotes(isAuthenticated);
   const savedEntry = savedNotes?.find((n) => n.token === token);
   const unsave = useUnsaveSharedNote();
+  const ts = useT().notes.sharedNote;
 
-  let title = "This note couldn't be loaded";
-  let text: ReactNode = "Check your connection and try again.";
+  let title = ts.loadFailedTitle;
+  let text: ReactNode = ts.loadFailedText;
   let action: ReactNode = (
     <Button variant="outline" onClick={() => window.location.reload()}>
-      Try again
+      {ts.tryAgain}
     </Button>
   );
 
   if (code === "SIGN_IN_REQUIRED") {
-    title = "Sign in to open this note";
-    text = "It is shared only with specific people. Sign in with the email address it was shared with.";
+    title = ts.signInTitle;
+    text = ts.signInText;
     action = (
       <Button asChild>
-        <Link to={`/login?next=${next}`}>Sign in</Link>
+        <Link to={`/login?next=${next}`}>{ts.signIn}</Link>
       </Button>
     );
   } else if (code === "NO_ACCESS") {
-    title = "You don't have access to this note";
+    title = ts.noAccessTitle;
     text = (
       <>
-        You're signed in as <span className="font-medium text-fg">{user?.email}</span>. Ask the owner to share it with this address, or sign in with the
-        account it was shared with.
+        {ts.signedInAsBefore}
+        <span className="font-medium text-fg">{user?.email}</span>
+        {ts.signedInAsAfter}
       </>
     );
     action = (
       <div className="flex flex-wrap gap-2">
         <Button asChild variant="outline">
-          <Link to="/dashboard">Go to your notes</Link>
+          <Link to="/dashboard">{ts.goToNotes}</Link>
         </Button>
         <Button
           variant="ghost"
@@ -163,16 +170,16 @@ function Problem({ error, token }: { error: unknown; token: string }) {
             window.location.href = `/login?next=${next}`;
           }}
         >
-          Switch account
+          {ts.switchAccount}
         </Button>
       </div>
     );
   } else if (code === "NOTE_NOT_FOUND" || code === "HTTP_404") {
-    title = "This link doesn't work";
-    text = "The note may have been deleted, or the link was copied incompletely. Ask the person who sent it for a new link.";
+    title = ts.notFoundTitle;
+    text = ts.notFoundText;
     action = isAuthenticated ? (
       <Button asChild variant="outline">
-        <Link to="/dashboard">Go to your notes</Link>
+        <Link to="/dashboard">{ts.goToNotes}</Link>
       </Button>
     ) : null;
   }
@@ -185,14 +192,14 @@ function Problem({ error, token }: { error: unknown; token: string }) {
       {action && <div className="mt-5">{action}</div>}
       {savedEntry && (
         <p className="mt-6 border-t border-rule pt-4 text-[0.8125rem] text-fg-muted">
-          It's still in your notes list.{" "}
+          {ts.stillInList}{" "}
           <button
             type="button"
             className="font-medium text-accent underline-offset-4 hover:underline"
             onClick={() => unsave.mutate(savedEntry.noteId, { onSuccess: () => (window.location.href = "/notes") })}
             disabled={unsave.isPending}
           >
-            Remove it from my notes
+            {ts.removeFromMyNotesLink}
           </button>
         </p>
       )}
@@ -211,6 +218,7 @@ export function SharedLinkPage() {
 
 function PublicSharedNote({ token }: { token: string }) {
   const { data, isLoading, error } = useSharedNote(token);
+  const ts = useT().notes.sharedNote;
   const [assistantInfo, setAssistantInfo] = useState(false);
   const next = encodeURIComponent(`/s/${token}`);
 
@@ -224,7 +232,7 @@ function PublicSharedNote({ token }: { token: string }) {
         <div className="mx-auto flex h-14 max-w-[46rem] items-center justify-between gap-4 px-5">
           <span className="text-[0.9375rem] font-semibold tracking-[-0.01em] text-fg">Study</span>
           <Button asChild variant="outline" size="sm">
-            <Link to={`/login?next=${next}`}>Sign in</Link>
+            <Link to={`/login?next=${next}`}>{ts.signIn}</Link>
           </Button>
         </div>
       </header>
@@ -240,7 +248,7 @@ function PublicSharedNote({ token }: { token: string }) {
               <div className="-ml-2.5 mt-3 flex flex-wrap items-center gap-1">
                 <AccessBadge role="viewer" />
                 <Button variant="ghost" size="sm" onClick={() => setAssistantInfo(true)}>
-                  <Lock className="text-fg-faint" /> Study with assistant
+                  <Lock className="text-fg-faint" /> {ts.studyWithAssistant}
                 </Button>
               </div>
             </header>
@@ -252,24 +260,23 @@ function PublicSharedNote({ token }: { token: string }) {
       <Dialog open={assistantInfo} onOpenChange={setAssistantInfo}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>The study assistant needs an account</DialogTitle>
+            <DialogTitle>{ts.assistantTitle}</DialogTitle>
             <DialogDescription>
-              The assistant summarises, explains, quizzes you and answers questions about this note. It runs on AI with a limit per account, so it's only
-              available when you're signed in.
+              {ts.assistantDescription}
             </DialogDescription>
           </DialogHeader>
           <p className="text-[0.8125rem] text-fg-muted">
-            No account? Accounts are made with a referral code.{" "}
+            {ts.noAccount}{" "}
             <Link to={`/register?next=${next}`} className="font-medium text-accent underline-offset-4 hover:underline">
-              Create one
+              {ts.createOne}
             </Link>
           </p>
           <DialogFooter>
             <Button variant="ghost" onClick={() => setAssistantInfo(false)}>
-              Not now
+              {ts.notNow}
             </Button>
             <Button asChild>
-              <Link to={`/login?next=${next}`}>Sign in</Link>
+              <Link to={`/login?next=${next}`}>{ts.signIn}</Link>
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -282,6 +289,7 @@ function PublicSharedNote({ token }: { token: string }) {
 export function SharedNotePage() {
   const { token = "" } = useParams<{ token: string }>();
   const { data, isLoading, error } = useSharedNote(token);
+  const ts = useT().notes.sharedNote;
   const autosave = useAutosaveSharedNote(token);
   const queryClient = useQueryClient();
   const { setActiveNote, open: openAiPanel, toolMode, setToolMode } = useAiPanel();
@@ -333,7 +341,7 @@ export function SharedNotePage() {
               // Loaded again once the last change is stored, so an earlier load can't bring back older text.
               void saved.then((ok) => {
                 if (ok) void queryClient.invalidateQueries({ queryKey: ["shared", token] });
-                else toast({ title: "Your last changes aren't saved yet", description: "Trying again. Keep this page open until it works.", variant: "destructive" });
+                else toast({ title: ts.notSavedTitle, description: ts.notSavedDescription, variant: "destructive" });
               });
             }}
           />
@@ -357,7 +365,7 @@ export function SharedNotePage() {
               openAiPanel();
             }}
           >
-            <MessagesSquare /> Study with assistant
+            <MessagesSquare /> {ts.studyWithAssistant}
           </Button>
           {canEdit && (
             <Button
@@ -368,9 +376,9 @@ export function SharedNotePage() {
                 setIsEditing(true);
               }}
               disabled={hasPendingCorrections}
-              title={hasPendingCorrections ? "The owner has AI corrections to accept or reject first" : "Edit this note"}
+              title={hasPendingCorrections ? ts.editBlockedTitle : ts.editTitle}
             >
-              <Pencil /> Edit
+              <Pencil /> {ts.edit}
             </Button>
           )}
           {data.saved ? (
@@ -378,42 +386,42 @@ export function SharedNotePage() {
               variant="ghost"
               size="sm"
               disabled={unsave.isPending}
-              title="Take it out of your notes list. The link keeps working."
+              title={ts.removeTitle}
               onClick={() =>
                 unsave.mutate(data.note.id, {
-                  onSuccess: () => toast({ title: "Removed from your notes" }),
-                  onError: (err) => toast({ title: "Couldn't remove it", description: getErrorMessage(err), variant: "destructive" }),
+                  onSuccess: () => toast({ title: ts.removed }),
+                  onError: (err) => toast({ title: ts.removeFailed, description: getErrorMessage(err), variant: "destructive" }),
                 })
               }
             >
-              <BookmarkMinus /> Remove from my notes
+              <BookmarkMinus /> {ts.removeFromMyNotes}
             </Button>
           ) : (
             <Button
               variant="ghost"
               size="sm"
               disabled={save.isPending}
-              title="List it with your own notes. It stays the owner's note and shows only what they share."
+              title={ts.addTitle}
               onClick={() =>
                 save.mutate(token, {
-                  onSuccess: () => toast({ title: "Added to your notes", description: "It stays the owner's note and shows only what they share." }),
-                  onError: (err) => toast({ title: "Couldn't add it", description: getErrorMessage(err), variant: "destructive" }),
+                  onSuccess: () => toast({ title: ts.added, description: ts.addedDescription }),
+                  onError: (err) => toast({ title: ts.addFailed, description: getErrorMessage(err), variant: "destructive" }),
                 })
               }
             >
-              <BookmarkPlus /> Add to my notes
+              <BookmarkPlus /> {ts.addToMyNotes}
             </Button>
           )}
         </div>
         {canEdit && data.published && (
           <p className="mt-3 text-[0.8125rem] text-fg-faint">
-            You're editing the latest version. Viewers see version {data.published.version} until the owner publishes your changes.
+            {ts.editingLatest(data.published.version)}
           </p>
         )}
         {!canEdit && (
           <p className="mt-3 text-[0.8125rem] text-fg-faint">
             <Sparkles className="mr-1 inline size-3.5 align-[-2px]" />
-            You can read this note and study it with the assistant. To change it, ask the owner to make you an editor.
+            {ts.readOnlyHint}
           </p>
         )}
       </header>

@@ -4,6 +4,7 @@ import * as notesApi from "@/api/notes";
 import type { NoteInput } from "@/api/notes";
 import { getErrorMessage } from "@/api/client";
 import { useToast } from "@/hooks/useToast";
+import { tr } from "@/i18n";
 import { FRESHNESS } from "@/lib/freshness";
 
 // Every cached copy of notes: the single-note entries and the lists. Saving and deleting
@@ -104,7 +105,7 @@ export function useDeleteNote() {
     },
     onError: (err, _id, context) => {
       if (context) restoreNotes(queryClient, context.snapshot);
-      toast({ title: "Couldn't delete the note", description: getErrorMessage(err), variant: "destructive" });
+      toast({ title: tr().shell.toasts.noteDeleteFailed, description: getErrorMessage(err), variant: "destructive" });
     },
     onSettled: () => queryClient.invalidateQueries({ queryKey: ["notes"] }),
   });

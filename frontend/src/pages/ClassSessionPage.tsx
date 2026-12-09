@@ -10,9 +10,12 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useClassSession } from "@/hooks/useClassSessions";
 import { useSubject } from "@/hooks/useSubjects";
 import { useDeleteTask, useUpdateTask } from "@/hooks/useTasks";
+import { useT } from "@/i18n";
 import { formatDateLong } from "@/lib/date";
 
 export function ClassSessionPage() {
+  const t = useT();
+  const tp = t.planner.classSessionPage;
   const { id } = useParams<{ id: string }>();
   const { data: session, isLoading } = useClassSession(id);
   const { data: subject } = useSubject(session?.subjectId);
@@ -39,21 +42,21 @@ export function ClassSessionPage() {
   return (
     <Page>
       <PageHeader
-        title={session.title || subject?.name || "Class session"}
+        title={session.title || subject?.name || tp.fallbackTitle}
         description={`${subject && session.title ? `${subject.name} · ` : ""}${formatDateLong(session.date)}`}
         actions={
           <Button asChild>
             <Link to={`/notes/new?subjectId=${session.subjectId}&sessionId=${session.id}&date=${session.date}`}>
-              <Plus /> New note
+              <Plus /> {t.planner.actions.newNote}
             </Link>
           </Button>
         }
       />
 
       <div className="space-y-12">
-        <Section title="Notes">
+        <Section title={tp.notes}>
           {session.notes.length === 0 ? (
-            <EmptyState title="No notes for this lesson yet" description="Notes you add from here are linked to this lesson and its date." />
+            <EmptyState title={tp.noNotesTitle} description={tp.noNotesDescription} />
           ) : (
             <div className="divide-y divide-rule">
               {session.notes.map((note) => (
@@ -64,21 +67,21 @@ export function ClassSessionPage() {
         </Section>
 
         <Section
-          title="Tasks"
+          title={tp.tasks}
           action={
             <TaskFormDialog
               defaultSubjectId={session.subjectId}
               defaultSessionId={session.id}
               trigger={
                 <Button variant="ghost" size="sm" className="-mr-2.5">
-                  <Plus /> Add task
+                  <Plus /> {t.planner.actions.addTask}
                 </Button>
               }
             />
           }
         >
           {session.tasks.length === 0 ? (
-            <p className="py-4 text-sm text-fg-faint">No tasks linked to this lesson.</p>
+            <p className="py-4 text-sm text-fg-faint">{tp.noTasks}</p>
           ) : (
             <div className="divide-y divide-rule">
               {session.tasks.map((task) => (

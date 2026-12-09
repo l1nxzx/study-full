@@ -1,6 +1,8 @@
 // Usage over time, worked out on the device from the days with study time (one record per day,
 // sent by the server). Dates are local calendar dates (YYYY-MM-DD); weeks start on Monday.
 
+import { tr } from "@/i18n";
+
 export interface DayTotal {
   date: string;
   seconds: number;
@@ -38,54 +40,56 @@ const sameDayIn = (month: string, day: string) => {
 
 export type PeriodKey = "today" | "yesterday" | "thisWeek" | "lastWeek" | "thisMonth" | "lastMonth" | "last7" | "last30" | "all";
 
+// Labels are getters, so they are read in the current language each time they are used.
 export const PERIODS: { key: PeriodKey; label: string }[] = [
-  { key: "today", label: "Today" },
-  { key: "yesterday", label: "Yesterday" },
-  { key: "thisWeek", label: "This week" },
-  { key: "lastWeek", label: "Last week" },
-  { key: "thisMonth", label: "This month" },
-  { key: "lastMonth", label: "Last month" },
-  { key: "last7", label: "Last 7 days" },
-  { key: "last30", label: "Last 30 days" },
-  { key: "all", label: "All time" },
+  { key: "today", get label() { return tr().common.today; } },
+  { key: "yesterday", get label() { return tr().common.yesterday; } },
+  { key: "thisWeek", get label() { return tr().shell.periods.thisWeek; } },
+  { key: "lastWeek", get label() { return tr().shell.periods.lastWeek; } },
+  { key: "thisMonth", get label() { return tr().shell.periods.thisMonth; } },
+  { key: "lastMonth", get label() { return tr().shell.periods.lastMonth; } },
+  { key: "last7", get label() { return tr().shell.periods.last7; } },
+  { key: "last30", get label() { return tr().shell.periods.last30; } },
+  { key: "all", get label() { return tr().shell.periods.all; } },
 ];
 
 export interface PeriodRange {
   /** Inclusive; null for all time (then from the first recorded day). */
   from: string | null;
   to: string;
-  /** The equally long earlier period, when a comparison is fair. */
+  /** The equally long earlier period, when a comparison is fair. `label` ends "+12% against ..." (Slovak: dative after "oproti"). */
   previous: { from: string; to: string; label: string } | null;
 }
 
 export function periodRange(key: PeriodKey, today: string): PeriodRange {
   const yesterday = addDays(today, -1);
+  const t = tr().shell.periods;
   switch (key) {
     case "today":
       return { from: today, to: today, previous: null };
     case "yesterday":
-      return { from: yesterday, to: yesterday, previous: { from: addDays(today, -2), to: addDays(today, -2), label: "the day before" } };
+      return { from: yesterday, to: yesterday, previous: { from: addDays(today, -2), to: addDays(today, -2), label: t.previousDay } };
     case "thisWeek": {
       const mon = mondayOf(today);
-      return { from: mon, to: today, previous: { from: addDays(mon, -7), to: addDays(today, -7), label: "the same days last week" } };
+      return { from: mon, to: today, previous: { from: addDays(mon, -7), to: addDays(today, -7), label: t.previousSameDaysLastWeek } };
     }
     case "lastWeek": {
       const mon = addDays(mondayOf(today), -7);
-      return { from: mon, to: addDays(mon, 6), previous: { from: addDays(mon, -7), to: addDays(mon, -1), label: "the week before" } };
+      return { from: mon, to: addDays(mon, 6), previous: { from: addDays(mon, -7), to: addDays(mon, -1), label: t.previousWeek } };
     }
     case "thisMonth": {
       const prev = monthBefore(today);
-      return { from: monthStart(today), to: today, previous: { from: monthStart(prev), to: sameDayIn(monthStart(prev), today), label: "the same days last month" } };
+      return { from: monthStart(today), to: today, previous: { from: monthStart(prev), to: sameDayIn(monthStart(prev), today), label: t.previousSameDaysLastMonth } };
     }
     case "lastMonth": {
       const last = monthBefore(today);
       const before = monthBefore(last);
-      return { from: monthStart(last), to: monthEnd(last), previous: { from: monthStart(before), to: monthEnd(before), label: "the month before" } };
+      return { from: monthStart(last), to: monthEnd(last), previous: { from: monthStart(before), to: monthEnd(before), label: t.previousMonth } };
     }
     case "last7":
-      return { from: addDays(today, -6), to: today, previous: { from: addDays(today, -13), to: addDays(today, -7), label: "the 7 days before" } };
+      return { from: addDays(today, -6), to: today, previous: { from: addDays(today, -13), to: addDays(today, -7), label: t.previous7 } };
     case "last30":
-      return { from: addDays(today, -29), to: today, previous: { from: addDays(today, -59), to: addDays(today, -30), label: "the 30 days before" } };
+      return { from: addDays(today, -29), to: today, previous: { from: addDays(today, -59), to: addDays(today, -30), label: t.previous30 } };
     case "all":
       return { from: null, to: today, previous: null };
   }
@@ -106,10 +110,11 @@ export function sumBetween(days: DayTotal[], from: string, to: string) {
 
 /** "+12%", "−40%", "new", "same", or null when there is nothing to compare. */
 export function changeLabel(now: number, before: number): string | null {
-  if (before <= 0) return now > 0 ? "new" : null;
+  const t = tr().shell.periods;
+  if (before <= 0) return now > 0 ? t.changeNew : null;
   const pct = Math.round(((now - before) / before) * 100);
-  if (pct === 0) return "same";
-  return pct > 0 ? `+${pct}%` : `−${Math.abs(pct)}%`;
+  if (pct === 0) return t.changeSame;
+  return pct > 0 ? t.changeUp(pct) : t.changeDown(Math.abs(pct));
 }
 
 /** Every day from `from` to `to`, with its time (0 when none). */

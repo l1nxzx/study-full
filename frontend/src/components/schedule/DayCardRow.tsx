@@ -2,6 +2,7 @@ import { useNavigate } from "react-router-dom";
 import { DayStatusBadge } from "@/components/schedule/DayStatusBadge";
 import { PeriodCard } from "@/components/schedule/PeriodCard";
 import { DueTaskChip } from "@/components/tasks/DueTaskChip";
+import { useT } from "@/i18n";
 import { formatDateShort, formatMonthDay, relativeDayLabel, todayISO, weekdayOf } from "@/lib/date";
 import { computeTimeStates, occurrencesForDate, type ScheduleOccurrence } from "@/lib/scheduleOccurrence";
 import { computeDayStatus } from "@/lib/scheduleStatus";
@@ -35,6 +36,7 @@ export function DayCardRow({
   onSelectClass,
   tasks,
 }: DayCardRowProps) {
+  const t = useT();
   const navigate = useNavigate();
   const occurrences = occurrencesForDate(date, weekdayOf(date), importedEvents, classes, subjectById);
   const dueTasks = tasksDueOn(tasks || [], date);
@@ -67,7 +69,7 @@ export function DayCardRow({
 
   const lessons =
     occurrences.length === 0 ? (
-      <p className="py-3 text-sm text-fg-faint">No classes.</p>
+      <p className="py-3 text-sm text-fg-faint">{t.planner.day.noClasses}</p>
     ) : (
       <>
         <div className="divide-y divide-rule border-y border-rule @3xl:hidden">
@@ -103,7 +105,7 @@ export function DayCardRow({
 
   const due = dueTasks.length > 0 && (
     <div className="mt-3 flex flex-wrap items-center gap-2">
-      <span className="text-meta text-fg-faint">Due</span>
+      <span className="text-meta text-fg-faint">{t.planner.day.due}</span>
       {dueTasks.map((task) => (
         <DueTaskChip key={task.id} task={task} subject={task.subjectId ? subjectById.get(task.subjectId) : undefined} />
       ))}

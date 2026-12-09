@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import * as testsApi from "@/api/tests";
 import { useToast } from "@/hooks/useToast";
+import { tr } from "@/i18n";
 
 // Tests are written in the background, which takes a minute or more. This device remembers the
 // ones it started; while any is being written, the app checks on it and says when it's ready (or
@@ -88,11 +89,12 @@ export function useTestWritingWatcher() {
       queryClient.invalidateQueries({ queryKey: ["tests"] });
       // The test's own page shows the result already.
       if (pathname === `/tests/${test.id}`) continue;
-      const open = { label: "Open the test", onClick: () => navigate(`/tests/${test.id}`) };
+      const t = tr().shell.toasts;
+      const open = { label: t.openTest, onClick: () => navigate(`/tests/${test.id}`) };
       if (test.status === "ready") {
-        toast({ title: "Your test is ready", description: `${test.title} · ${test.questionCount} questions`, action: open, duration: 10000 });
+        toast({ title: t.testReady, description: t.testReadyDetail(test.title, test.questionCount), action: open, duration: 10000 });
       } else {
-        toast({ title: "The test couldn't be written", description: test.generationError ?? undefined, variant: "destructive", action: open, duration: 10000 });
+        toast({ title: t.testFailed, description: test.generationError ?? undefined, variant: "destructive", action: open, duration: 10000 });
       }
     }
   }, [data, pathname, queryClient, toast, navigate]);

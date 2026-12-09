@@ -20,12 +20,13 @@ import { useUpdateProfile } from "@/hooks/useUpdateProfile";
 import { READING_FONTS, UI_FONTS } from "@/lib/preferences";
 import { cn } from "@/lib/utils";
 import type { ReadingFont, UiFont } from "@/types";
-import { LOCALES, setLocale, useLocale, useT, type Locale } from "@/i18n";
+import { LOCALES, setLocale, tr, useLocale, useT, type Locale } from "@/i18n";
 
 function ProfileNameForm({ initialName }: { initialName: string | null }) {
   const [name, setName] = useState(initialName ?? "");
   const [saved, setSaved] = useState(false);
   const updateProfile = useUpdateProfile();
+  const t = useT();
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
@@ -37,11 +38,11 @@ function ProfileNameForm({ initialName }: { initialName: string | null }) {
 
   return (
     <form onSubmit={handleSubmit} className="flex items-end gap-2">
-      <Field label="Display name" htmlFor="display-name" className="flex-1">
-        <Input id="display-name" placeholder="e.g. Alex" value={name} onChange={(e) => setName(e.target.value)} maxLength={60} />
+      <Field label={t.account.settings.displayName} htmlFor="display-name" className="flex-1">
+        <Input id="display-name" placeholder={t.account.settings.displayNamePlaceholder} value={name} onChange={(e) => setName(e.target.value)} maxLength={60} />
       </Field>
       <Button type="submit" variant="outline" disabled={updateProfile.isPending}>
-        {updateProfile.isPending ? "Saving..." : saved ? "Saved" : "Save"}
+        {updateProfile.isPending ? t.common.saving : saved ? t.common.saved : t.common.save}
       </Button>
     </form>
   );
@@ -51,16 +52,17 @@ function FontSettings() {
   const { preferences, updatePreferences } = usePreferences();
   const reading = preferences.readingFont ?? "literata";
   const ui = preferences.uiFont ?? "instrument";
+  const t = useT().account.settings;
 
   return (
     <SettingsSection
-      title="Fonts"
-      description="The reading font is used for notes, assistant answers, quizzes and tests. Saved to your account, so it follows you to every device."
+      title={t.fonts}
+      description={t.fontsDescription}
     >
       <div className="space-y-6">
         <fieldset>
-          <legend className="mb-2 text-[0.8125rem] font-medium text-fg-muted">Reading font</legend>
-          <div role="radiogroup" aria-label="Reading font" className="divide-y divide-rule border-y border-rule">
+          <legend className="mb-2 text-[0.8125rem] font-medium text-fg-muted">{t.readingFont}</legend>
+          <div role="radiogroup" aria-label={t.readingFont} className="divide-y divide-rule border-y border-rule">
             {(Object.keys(READING_FONTS) as ReadingFont[]).map((key) => {
               const font = READING_FONTS[key];
               const selected = reading === key;
@@ -81,7 +83,7 @@ function FontSettings() {
                   </span>
                   <span className="min-w-0">
                     <span className="block text-[1.0625rem] leading-snug text-fg" style={{ fontFamily: font.stack }}>
-                      {font.label} - the discriminant decides how many roots there are.
+                      {t.fontSample(font.label)}
                     </span>
                     <span className="mt-0.5 block text-meta text-fg-faint">{font.description}</span>
                   </span>
@@ -91,9 +93,9 @@ function FontSettings() {
           </div>
         </fieldset>
         <div>
-          <p className="mb-2 text-[0.8125rem] font-medium text-fg-muted">Interface font</p>
+          <p className="mb-2 text-[0.8125rem] font-medium text-fg-muted">{t.interfaceFont}</p>
           <Segmented
-            label="Interface font"
+            label={t.interfaceFont}
             value={ui}
             onChange={(v) => updatePreferences({ uiFont: v as UiFont })}
             options={(Object.keys(UI_FONTS) as UiFont[]).map((k) => ({ value: k, label: UI_FONTS[k].label }))}
@@ -126,13 +128,14 @@ function LanguageSettings() {
 function SidebarSettings() {
   const { preferences, updatePreferences } = usePreferences();
   const count = String(preferences.sidebarSubjectCount ?? 6);
+  const t = useT();
   return (
     <SettingsSection
-      title="Sidebar"
-      description="How many subjects the sidebar lists before Show more. Right-click or long-press a subject there to pin it to the top or change the order."
+      title={t.account.settings.sidebar}
+      description={t.account.settings.sidebarDescription}
     >
       <Segmented
-        label="Subjects shown"
+        label={t.account.settings.subjectsShown}
         value={count}
         onChange={(v) => updatePreferences({ sidebarSubjectCount: Number(v) })}
         options={[
@@ -140,7 +143,7 @@ function SidebarSettings() {
           { value: "6", label: "6" },
           { value: "8", label: "8" },
           { value: "12", label: "12" },
-          { value: "0", label: "All" },
+          { value: "0", label: t.common.all },
         ]}
       />
     </SettingsSection>
@@ -155,6 +158,8 @@ export function SettingsPage() {
   const [newPassword, setNewPassword] = useState("");
   const [status, setStatus] = useState<{ type: "error" | "success"; message: string } | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const t = useT();
+  const s = t.account.settings;
 
   async function handleChangePassword(e: FormEvent) {
     e.preventDefault();
@@ -162,11 +167,11 @@ export function SettingsPage() {
     setIsSubmitting(true);
     try {
       await authApi.changePassword(currentPassword, newPassword);
-      setStatus({ type: "success", message: "Password updated." });
+      setStatus({ type: "success", message: tr().account.settings.passwordUpdated });
       setCurrentPassword("");
       setNewPassword("");
     } catch (err) {
-      setStatus({ type: "error", message: getErrorMessage(err, "Could not update password") });
+      setStatus({ type: "error", message: getErrorMessage(err, tr().account.settings.couldNotUpdatePassword) });
     } finally {
       setIsSubmitting(false);
     }
@@ -174,38 +179,38 @@ export function SettingsPage() {
 
   return (
     <Page>
-      <PageHeader title="Settings" className="mb-2 lg:mb-4" />
+      <PageHeader title={s.title} className="mb-2 lg:mb-4" />
 
-      <SettingsSection title="Account" description={`Signed in as ${user?.email ?? ""}. Your name is used in the greeting on the overview.`}>
+      <SettingsSection title={s.account} description={s.accountDescription(user?.email ?? "")}>
         {user && <ProfileNameForm initialName={user.name} />}
       </SettingsSection>
 
       <AiAllowanceSection />
 
       {user?.role === "superadmin" && (
-        <SettingsSection title="Admin" description="Referral codes for new people, and the accounts.">
+        <SettingsSection title={s.admin} description={s.adminDescription}>
           <Button variant="outline" asChild>
-            <Link to="/admin">Open the admin panel</Link>
+            <Link to="/admin">{s.openAdmin}</Link>
           </Button>
         </SettingsSection>
       )}
 
-      <SettingsSection title="Appearance" description="How Study looks on this device.">
+      <SettingsSection title={s.appearance} description={s.appearanceDescription}>
         <div className="space-y-5">
         <Segmented
-          label="Theme"
+          label={s.theme}
           value={theme}
           onChange={setTheme}
           options={[
-            { value: "dark", label: "Dark" },
-            { value: "light", label: "Light" },
-            { value: "system", label: "Match system" },
+            { value: "dark", label: s.themeDark },
+            { value: "light", label: s.themeLight },
+            { value: "system", label: s.themeSystem },
           ]}
         />
           {fullscreen.supported && (
             <div>
               <Button variant="outline" onClick={fullscreen.toggle}>
-                {fullscreen.isFull ? "Leave full screen" : "Full screen"}
+                {fullscreen.isFull ? s.leaveFullScreen : s.fullScreen}
               </Button>
             </div>
           )}
@@ -222,9 +227,9 @@ export function SettingsPage() {
 
       <RegularClassesCard />
 
-      <SettingsSection title="Password" description="At least 8 characters.">
+      <SettingsSection title={s.password} description={s.passwordDescription}>
         <form onSubmit={handleChangePassword} className="space-y-4">
-          <Field label="Current password" htmlFor="current-password">
+          <Field label={s.currentPassword} htmlFor="current-password">
             <Input
               id="current-password"
               type="password"
@@ -234,7 +239,7 @@ export function SettingsPage() {
               required
             />
           </Field>
-          <Field label="New password" htmlFor="new-password">
+          <Field label={s.newPassword} htmlFor="new-password">
             <Input
               id="new-password"
               type="password"
@@ -248,15 +253,15 @@ export function SettingsPage() {
           {status?.type === "error" && <InlineError>{status.message}</InlineError>}
           {status?.type === "success" && <p className="text-sm text-ok">{status.message}</p>}
           <Button type="submit" variant="outline" disabled={isSubmitting}>
-            {isSubmitting ? "Updating..." : "Update password"}
+            {isSubmitting ? s.updating : s.updatePassword}
           </Button>
         </form>
       </SettingsSection>
 
-      <SettingsSection title="Log out" description="Signs you out on this device.">
+      <SettingsSection title={s.logOut} description={s.logOutDescription}>
         <div>
           <Button variant="outline" onClick={logout}>
-            Log out
+            {s.logOut}
           </Button>
         </div>
       </SettingsSection>

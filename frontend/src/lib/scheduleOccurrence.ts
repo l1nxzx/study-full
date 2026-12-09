@@ -1,3 +1,4 @@
+import { tr } from "@/i18n";
 import { addDaysISO, todayISO, weekdayOf } from "@/lib/date";
 import { colorForTitle } from "@/lib/scheduleColors";
 import type { ClassEntity, ScheduleEvent, Subject } from "@/types";
@@ -46,12 +47,13 @@ function fromScheduleEvent(event: ScheduleEvent, subjectById: Map<string, Subjec
 
 function fromClass(classItem: ClassEntity, date: string, subjectById: Map<string, Subject>): ScheduleOccurrence {
   const subject = subjectById.get(classItem.subjectId);
-  const title = subject?.name || "Class";
+  const title = subject?.name || tr().planner.occurrence.fallbackTitle;
   return {
     key: `cls-${classItem.id}-${date}`,
     title,
     subjectId: classItem.subjectId,
-    color: resolveColor(classItem.subjectId, title, subjectById),
+    // The fallback colour is seeded with the English word, so it does not change with the language.
+    color: resolveColor(classItem.subjectId, subject?.name || "Class", subjectById),
     date,
     startTime: classItem.startTime,
     endTime: classItem.endTime,

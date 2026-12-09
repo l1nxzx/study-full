@@ -21,7 +21,7 @@ export const planner = {
   },
 
   dashboard: {
-    greeting: (hour: number) => (hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening"),
+    greeting: (hour: number): string => (hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening"),
     summaryNoClasses: "No classes today",
     summaryClasses: (n: number) => `${n} ${en2(n, "class", "classes")} today`,
     summaryNothingDue: "nothing due this week",

@@ -1,5 +1,5 @@
 import axios from "axios";
-import { getLocale } from "@/i18n";
+import { getLocale, tr } from "@/i18n";
 import type { ApiError } from "@/types";
 
 export const TOKEN_STORAGE_KEY = "study.token";
@@ -54,7 +54,7 @@ apiClient.interceptors.response.use(
   }
 );
 
-export function getErrorMessage(error: unknown, fallback = "Something went wrong"): string {
+export function getErrorMessage(error: unknown, fallback = tr().common.somethingWentWrong): string {
   if (axios.isAxiosError<ApiError>(error)) {
     return error.response?.data?.error?.message ?? fallback;
   }

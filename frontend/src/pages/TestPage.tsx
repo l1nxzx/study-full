@@ -18,16 +18,19 @@ import { useMyClasses } from "@/hooks/useClassGroups";
 import { useToast } from "@/hooks/useToast";
 import { Select, SelectContent, SelectItem, SelectTrigger } from "@/components/ui/select";
 import { rememberWritingTest } from "@/hooks/useTestWritingWatcher";
+import { dateLocale, useT } from "@/i18n";
+import { formatDayShort } from "@/lib/date";
 import { describeSettings, formatDuration, formatPoints, testTitle } from "@/lib/testLabels";
 import { cn } from "@/lib/utils";
 
 function AttemptBars({ attempts }: { attempts: testsApi.TestAttemptSummary[] }) {
+  const t = useT();
   const graded = attempts.filter((a) => a.status === "graded").reverse();
   if (graded.length < 2) return null;
   return (
     <div className="mt-6">
-      <p className="mb-2 text-meta text-fg-faint">Score per try, oldest first</p>
-      <div className="flex h-20 items-end gap-1.5" role="img" aria-label={`Scores: ${graded.map((a) => `${Math.round(a.percent ?? 0)}%`).join(", ")}`}>
+      <p className="mb-2 text-meta text-fg-faint">{t.tests.test.scoresPerTry}</p>
+      <div className="flex h-20 items-end gap-1.5" role="img" aria-label={t.tests.test.scoresLabel(graded.map((a) => t.tests.percent(Math.round(a.percent ?? 0))).join(", "))}>
         {graded.map((a) => (
           <div key={a.id} className="flex w-8 flex-col items-center gap-1">
             <span className="text-[0.6875rem] text-fg-faint tabular">{Math.round(a.percent ?? 0)}</span>
@@ -40,6 +43,7 @@ function AttemptBars({ attempts }: { attempts: testsApi.TestAttemptSummary[] }) 
 }
 
 function TryRow({ attempt: a, questionCount }: { attempt: testsApi.TestAttemptSummary; questionCount: number }) {
+  const t = useT();
   const navigate = useNavigate();
   const remove = useRemoveAttempt(a);
   const to = `/tests/attempts/${a.id}`;
@@ -47,32 +51,32 @@ function TryRow({ attempt: a, questionCount }: { attempt: testsApi.TestAttemptSu
     <li className="flex items-center gap-2">
       <Link to={to} className="group flex min-w-0 flex-1 items-baseline justify-between gap-4 py-3">
         <span className="min-w-0">
-          <span className="block text-sm text-fg group-hover:text-accent">{format(parseISO(a.startedAt), "EEE, MMM d, HH:mm")}</span>
+          <span className="block text-sm text-fg group-hover:text-accent">{`${formatDayShort(a.startedAt)}, ${format(parseISO(a.startedAt), "HH:mm", { locale: dateLocale() })}`}</span>
           <span className="block text-meta text-fg-faint">
             {a.status === "graded"
-              ? `${formatDuration(a.elapsedSeconds)} · ${a.answeredCount} of ${questionCount} answered`
+              ? `${formatDuration(a.elapsedSeconds)} · ${t.tests.answeredOf(a.answeredCount, questionCount)}`
               : a.status === "in_progress"
-                ? `In progress · ${a.answeredCount} of ${questionCount} answered`
+                ? `${t.common.inProgress} · ${t.tests.answeredOf(a.answeredCount, questionCount)}`
                 : a.gradingError
-                  ? "Handed in, grading failed - open to try again"
-                  : "Being graded"}
+                  ? t.tests.test.gradingFailedRow
+                  : t.tests.test.beingGraded}
           </span>
         </span>
         {a.status === "graded" && a.percent !== null && (
           <span className="shrink-0 text-right">
             <span className={cn("block text-sm font-medium tabular", a.percent >= 85 ? "text-ok" : a.percent >= 50 ? "text-fg" : "text-bad")}>
-              {Math.round(a.percent)}%
+              {t.tests.percent(Math.round(a.percent))}
             </span>
             <span className="block text-meta text-fg-faint tabular">
-              {formatPoints(a.awardedPoints ?? 0)} / {a.totalPoints} pts
+              {t.tests.test.pointsOf(formatPoints(a.awardedPoints ?? 0), a.totalPoints)}
             </span>
           </span>
         )}
       </Link>
       <MoreMenu
-        label="Actions for this try"
+        label={t.tests.test.tryActions}
         items={[
-          { label: a.status === "in_progress" ? "Continue" : a.status === "graded" ? "See results" : "Open", onSelect: () => navigate(to) },
+          { label: a.status === "in_progress" ? t.tests.test.continue : a.status === "graded" ? t.tests.test.seeResults : t.common.open, onSelect: () => navigate(to) },
           remove.available && { label: remove.label, onSelect: remove.ask, destructive: true },
         ]}
       />
@@ -82,6 +86,7 @@ function TryRow({ attempt: a, questionCount }: { attempt: testsApi.TestAttemptSu
 }
 
 export function TestPage() {
+  const t = useT();
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -104,9 +109,9 @@ export function TestPage() {
     onSuccess: (updated) => {
       queryClient.setQueryData(["tests", id], updated);
       void queryClient.invalidateQueries({ queryKey: ["class-groups"] });
-      toast({ title: "Shared with the class", description: "Everyone in it can take the test; each sees only their own results." });
+      toast({ title: t.tests.test.sharedToast, description: t.tests.test.sharedToastDescription });
     },
-    onError: (err) => toast({ title: "Couldn't share the test", description: getErrorMessage(err), variant: "destructive" }),
+    onError: (err) => toast({ title: t.tests.test.shareError, description: getErrorMessage(err), variant: "destructive" }),
   });
   const unshare = useMutation({
     mutationFn: (classId: string) => testsApi.unshareTest(id!, classId),
@@ -173,13 +178,13 @@ export function TestPage() {
     <ConfirmDialog
       open={confirmDelete}
       onOpenChange={setConfirmDelete}
-      title="Delete this test?"
+      title={t.tests.test.deleteTitle}
       description={
         test.status === "generating"
-          ? "It stops being written and won't appear in your tests."
-          : "The test and all its tries and grades will be permanently deleted."
+          ? t.tests.test.deleteGenerating
+          : t.tests.test.deleteReady
       }
-      confirmLabel="Delete test"
+      confirmLabel={t.tests.test.deleteConfirm}
       onConfirm={() => remove.mutate()}
       isLoading={remove.isPending}
     />
@@ -190,32 +195,33 @@ export function TestPage() {
     return (
       <Page width="reading">
         <PageHeader
-          title={writing ? "Writing your test" : "The test couldn't be written"}
-          description={`${testTitle(test)} · ${test.plannedQuestionCount} questions · about ${test.estimatedMinutes} min`}
-          menu={<MoreMenu items={[{ label: writing ? "Cancel and delete" : "Delete this test", onSelect: () => setConfirmDelete(true), destructive: true }]} />}
+          title={writing ? t.tests.test.writingTitle : t.tests.test.failedTitle}
+          description={t.tests.test.pendingMeta(testTitle(test), test.plannedQuestionCount, test.estimatedMinutes)}
+          menu={<MoreMenu items={[{ label: writing ? t.tests.test.cancelAndDelete : t.tests.test.deleteThis, onSelect: () => setConfirmDelete(true), destructive: true }]} />}
         />
         {writing ? (
           <div role="status">
             <p className="text-[0.9375rem] leading-relaxed text-fg">
-              The AI is planning {test.plannedQuestionCount} questions across your notes and writing them with the answers it will grade against.
-              {test.generationStartedAt && <> Started {formatDistanceToNow(parseISO(test.generationStartedAt), { addSuffix: true })};</>} it usually
-              takes one to three minutes.
+              {t.tests.test.writingBody(test.plannedQuestionCount)}
+              {test.generationStartedAt &&
+                t.tests.test.writingStarted(formatDistanceToNow(parseISO(test.generationStartedAt), { addSuffix: true, locale: dateLocale() }))}
+              {t.tests.test.writingDuration}
             </p>
             <p className="mt-2 text-sm text-fg-muted">
-              You can leave this page. The test keeps being written, you'll be told when it's ready, and it waits in Tests.
+              {t.tests.test.writingLeave}
             </p>
             <SkeletonLines lines={3} className="mt-10" />
             <SkeletonLines lines={4} className="mt-8" />
           </div>
         ) : (
           <div>
-            <p className="text-[0.9375rem] leading-relaxed text-fg-muted">{test.generationError || "Something went wrong while writing it."}</p>
+            <p className="text-[0.9375rem] leading-relaxed text-fg-muted">{test.generationError || t.tests.test.failedFallback}</p>
             <div className="mt-6 flex flex-wrap gap-2">
               <Button onClick={() => retry.mutate()} disabled={retry.isPending}>
-                {retry.isPending ? "Starting..." : "Try again"}
+                {retry.isPending ? t.tests.starting : t.common.retry}
               </Button>
             </div>
-            <InlineError className="mt-3">{retry.error ? getErrorMessage(retry.error, "Couldn't start writing it again") : null}</InlineError>
+            <InlineError className="mt-3">{retry.error ? getErrorMessage(retry.error, t.tests.test.retryError) : null}</InlineError>
           </div>
         )}
         {deleteDialog}
@@ -232,14 +238,14 @@ export function TestPage() {
             {subject && <SubjectLabel name={subject.name} color={subject.color} />}
             {subject && <span aria-hidden>·</span>}
             <span>
-              {test.questionCount} questions · {test.totalPoints} points · about {test.estimatedMinutes} min
+              {t.tests.test.readyMeta(test.questionCount, test.totalPoints, test.estimatedMinutes)}
             </span>
             {!isMine && (
               <>
                 <span aria-hidden>·</span>
                 <span>
-                  Class test by {test.author?.name ?? test.author?.email ?? "a classmate"}
-                  {test.sharedWith?.length ? ` in ${test.sharedWith.map((c) => c.name).join(", ")}` : ""}
+                  {t.tests.test.classTestBy(test.author?.name ?? test.author?.email ?? t.tests.test.classmate)}
+                  {test.sharedWith?.length ? t.tests.test.inClasses(test.sharedWith.map((c) => c.name).join(", ")) : ""}
                 </span>
               </>
             )}
@@ -248,10 +254,10 @@ export function TestPage() {
         menu={
           <MoreMenu
             items={[
-              { label: "New test, same settings", onSelect: () => regenerate.mutate(), disabled: regenerate.isPending },
-              open && { label: open.status === "in_progress" ? "Continue the open try" : "See grading", onSelect: () => navigate(`/tests/attempts/${open.id}`) },
-              cancelOpen.available && { label: "Cancel the open try", onSelect: cancelOpen.ask, destructive: true },
-              isMine && { label: "Delete this test", onSelect: () => setConfirmDelete(true), destructive: true },
+              { label: t.tests.test.newSameSettings, onSelect: () => regenerate.mutate(), disabled: regenerate.isPending },
+              open && { label: open.status === "in_progress" ? t.tests.test.continueOpen : t.tests.test.seeGrading, onSelect: () => navigate(`/tests/attempts/${open.id}`) },
+              cancelOpen.available && { label: t.tests.test.cancelOpen, onSelect: cancelOpen.ask, destructive: true },
+              isMine && { label: t.tests.test.deleteThis, onSelect: () => setConfirmDelete(true), destructive: true },
             ]}
           />
         }
@@ -261,17 +267,17 @@ export function TestPage() {
         <div className="-mt-4 mb-8 flex flex-wrap items-center gap-x-3 gap-y-2 text-[0.8125rem]">
           {(test.sharedWith ?? []).map((c) => (
             <span key={c.id} className="inline-flex items-center gap-1.5 rounded-sm bg-tint px-2 py-1 text-fg-muted">
-              <Users className="size-3.5" /> Shared with {c.name}
-              <button type="button" className="ml-1 text-fg-faint hover:text-fg" onClick={() => unshare.mutate(c.id)} disabled={unshare.isPending} aria-label={`Stop sharing with ${c.name}`} title="Stop sharing (people keep the tries they made)">
+              <Users className="size-3.5" /> {t.tests.test.sharedWith(c.name)}
+              <button type="button" className="ml-1 text-fg-faint hover:text-fg" onClick={() => unshare.mutate(c.id)} disabled={unshare.isPending} aria-label={t.tests.test.stopSharingLabel(c.name)} title={t.tests.test.stopSharingTitle}>
                 <X className="size-3.5" />
               </button>
             </span>
           ))}
           {shareable.length > 0 && (
             <Select value="" onValueChange={(classId) => share.mutate(classId)}>
-              <SelectTrigger className="h-8 w-auto gap-1.5 border-transparent bg-transparent px-2 text-[0.8125rem] text-accent hover:bg-tint sm:h-8 [&>svg]:hidden" aria-label="Share with a class">
+              <SelectTrigger className="h-8 w-auto gap-1.5 border-transparent bg-transparent px-2 text-[0.8125rem] text-accent hover:bg-tint sm:h-8 [&>svg]:hidden" aria-label={t.tests.test.shareWithClass}>
                 <span className="flex items-center gap-1.5">
-                  <Users className="size-3.5" /> Share with a class
+                  <Users className="size-3.5" /> {t.tests.test.shareWithClass}
                 </span>
               </SelectTrigger>
               <SelectContent align="start" className="w-60">
@@ -283,7 +289,7 @@ export function TestPage() {
               </SelectContent>
             </Select>
           )}
-          <span className="text-meta text-fg-faint">Everyone in the class can take it; each sees only their own results.</span>
+          <span className="text-meta text-fg-faint">{t.tests.test.classHint}</span>
         </div>
       )}
 
@@ -291,31 +297,31 @@ export function TestPage() {
         <div className="min-w-0 space-y-12">
           <section>
             <p className="text-sm text-fg-muted">{describeSettings(test.settings)}</p>
-            {test.settings.instructions && <p className="mt-2 text-sm italic text-fg-faint">"{test.settings.instructions}"</p>}
+            {test.settings.instructions && <p className="mt-2 text-sm italic text-fg-faint">{t.tests.test.quote(test.settings.instructions)}</p>}
             <div className="mt-6 flex flex-wrap items-center gap-2">
               {open ? (
                 <Button size="lg" asChild>
                   <Link to={`/tests/attempts/${open.id}`}>
-                    {open.status === "in_progress" ? `Continue (${open.answeredCount} of ${test.questionCount} answered)` : "See grading"}
+                    {open.status === "in_progress" ? t.tests.test.continueAnswered(open.answeredCount, test.questionCount) : t.tests.test.seeGrading}
                   </Link>
                 </Button>
               ) : (
                 <Button size="lg" onClick={() => start.mutate()} disabled={start.isPending}>
-                  {start.isPending ? "Starting..." : graded.length > 0 ? "Take it again" : "Start the test"}
+                  {start.isPending ? t.tests.starting : graded.length > 0 ? t.tests.takeAgain : t.tests.test.start}
                 </Button>
               )}
             </div>
             {!open && graded.length === 0 && (
-              <p className="mt-3 text-meta text-fg-faint">Your answers are saved as you write, so you can stop and come back.</p>
+              <p className="mt-3 text-meta text-fg-faint">{t.tests.test.savedHint}</p>
             )}
             <InlineError className="mt-3">
-              {start.error ? getErrorMessage(start.error, "Couldn't start the test") : regenerate.error ? getErrorMessage(regenerate.error, "Couldn't create a new test") : null}
+              {start.error ? getErrorMessage(start.error, t.tests.test.startError) : regenerate.error ? getErrorMessage(regenerate.error, t.tests.test.regenerateError) : null}
             </InlineError>
           </section>
 
-          <Section title="Tries" description={graded.length > 0 ? `Best ${Math.round(best!)}% · ${graded.length} graded` : undefined}>
+          <Section title={t.tests.test.tries} description={graded.length > 0 ? t.tests.test.triesSummary(Math.round(best!), graded.length) : undefined}>
             {test.attempts.length === 0 ? (
-              <p className="py-4 text-sm text-fg-faint">Not taken yet.</p>
+              <p className="py-4 text-sm text-fg-faint">{t.tests.test.notTakenYet}</p>
             ) : (
               <ul className="divide-y divide-rule">
                 {test.attempts.map((a) => (
@@ -329,12 +335,12 @@ export function TestPage() {
 
         <aside className="space-y-8">
           <section>
-            <h2 className="group-label border-b border-rule pb-2">Covers</h2>
+            <h2 className="group-label border-b border-rule pb-2">{t.tests.test.covers}</h2>
             <ul className="divide-y divide-rule">
               {test.noteIds.map((noteId, i) => (
                 <li key={noteId}>
                   <Link to={`/notes/${noteId}`} className="block truncate py-2 font-serif text-[0.9375rem] text-fg hover:text-accent">
-                    {test.noteTitles[i] ?? "Note"}
+                    {test.noteTitles[i] ?? t.tests.test.noteFallback}
                   </Link>
                 </li>
               ))}

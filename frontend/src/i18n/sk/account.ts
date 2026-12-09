@@ -76,7 +76,7 @@ export const account: Messages["account"] = {
   fromTimetable: {
     title: "Vytvoriť zo školského rozvrhu",
     couldNotCreate: "Nepodarilo sa vytvoriť všetky hodiny. Tie, ktoré sa už vytvorili, zostávajú.",
-    previousWeek: "Predch. týždeň",
+    previousWeek: "Predošlý týždeň",
     nextWeek: "Ďalší týždeň",
     loadingWeek: "Načítava sa týždeň…",
     noLessons: "V tomto týždni nie sú žiadne školské hodiny. Skús iný týždeň.",

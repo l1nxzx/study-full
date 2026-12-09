@@ -3,6 +3,7 @@ import { SubjectLabel } from "@/components/shared/SubjectSwatch";
 import { Checkbox } from "@/components/ui/checkbox";
 import { TaskFormDialog } from "@/components/tasks/TaskFormDialog";
 import { TaskTypeIcon } from "@/components/tasks/TaskTypeIcon";
+import { useT } from "@/i18n";
 import { formatDayShort } from "@/lib/date";
 import { EXAM_KIND_LABELS } from "@/lib/taskMeta";
 import { cn } from "@/lib/utils";
@@ -21,7 +22,9 @@ interface TaskItemProps {
 // A flat list row: checkbox, the task, what kind and which subject, and when it's due.
 // Clicking the title opens it for editing.
 export function TaskItem({ task, subject, onToggle, onDelete, overdue, hideDate }: TaskItemProps) {
-  const typeLabel = task.type === "exam" && task.examKind ? EXAM_KIND_LABELS[task.examKind] : "Homework";
+  const t = useT();
+  const ti = t.planner.taskItem;
+  const typeLabel = task.type === "exam" && task.examKind ? EXAM_KIND_LABELS[task.examKind] : t.planner.taskTypes.homework;
   const late = overdue && !task.completed;
 
   return (
@@ -29,7 +32,7 @@ export function TaskItem({ task, subject, onToggle, onDelete, overdue, hideDate 
       <Checkbox
         checked={task.completed}
         onCheckedChange={(checked) => onToggle(checked === true)}
-        aria-label={task.completed ? `Mark "${task.title}" as not done` : `Mark "${task.title}" as done`}
+        aria-label={task.completed ? ti.markNotDone(task.title) : ti.markDone(task.title)}
         className="mt-[3px]"
       />
 
@@ -61,8 +64,8 @@ export function TaskItem({ task, subject, onToggle, onDelete, overdue, hideDate 
       <button
         type="button"
         onClick={onDelete}
-        aria-label={`Delete "${task.title}"`}
-        title="Delete"
+        aria-label={ti.deleteLabel(task.title)}
+        title={t.common.delete}
         className="-my-1 flex size-8 shrink-0 items-center justify-center rounded-md text-fg-faint transition-colors hover:bg-bad/10 hover:text-bad lg:opacity-0 lg:focus-visible:opacity-100 lg:group-hover:opacity-100"
       >
         <Trash2 className="size-4" strokeWidth={1.75} />

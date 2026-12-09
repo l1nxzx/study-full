@@ -6,18 +6,13 @@ import * as quizzesApi from "@/api/quizzes";
 import { InlineMarkdown } from "@/components/notes/InlineMarkdown";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
+import { type Messages, useT } from "@/i18n";
 import { cn } from "@/lib/utils";
 import { BeyondNotesMark } from "./ToolParts";
 
 type Answer = quizzesApi.QuizAnswer;
 
 const LETTERS = "ABCDEFGH";
-
-const TYPE_LABEL: Record<QuizQuestion["type"], string> = {
-  multiple_choice: "Multiple choice",
-  true_false: "True or false",
-  short_answer: "Short answer",
-};
 
 function isCorrect(question: QuizQuestion, answer: Answer): boolean {
   if (question.type === "multiple_choice") return answer.selectedIndex === question.correctIndex;
@@ -97,9 +92,9 @@ function choiceState(selected: boolean, correct: boolean, checked: boolean): "id
   return "dimmed";
 }
 
-function correctAnswerText(question: QuizQuestion): string {
+function correctAnswerText(question: QuizQuestion, t: Messages): string {
   if (question.type === "multiple_choice") return `${LETTERS[question.correctIndex]}`;
-  if (question.type === "true_false") return question.correctAnswer ? "True" : "False";
+  if (question.type === "true_false") return question.correctAnswer ? t.assistant.runner.true : t.assistant.runner.false;
   return "";
 }
 
@@ -113,6 +108,8 @@ interface QuizRunnerProps {
 }
 
 export function QuizRunner({ attempt, onNewQuiz, onRetry, isRetrying, active }: QuizRunnerProps) {
+  const t = useT();
+  const r = t.assistant.runner;
   const quiz = attempt;
   const queryClient = useQueryClient();
   const [answers, setAnswers] = useState<Answer[]>(() => quiz.questions.map((_, i) => attempt.answers[i] ?? { checked: false }));
@@ -183,9 +180,16 @@ export function QuizRunner({ attempt, onNewQuiz, onRetry, isRetrying, active }: 
           return;
         }
       }
-      if (!answer.checked && question.type === "true_false" && (key === "t" || key === "f" || key === "1" || key === "2")) {
+      // T/F always work; the current language's letters (P/N in Slovak) work too.
+      const trueKey = r.trueKey.toLowerCase();
+      const falseKey = r.falseKey.toLowerCase();
+      if (
+        !answer.checked &&
+        question.type === "true_false" &&
+        (key === "t" || key === "f" || key === trueKey || key === falseKey || key === "1" || key === "2")
+      ) {
         e.preventDefault();
-        updateAnswer({ selectedBool: key === "t" || key === "1" });
+        updateAnswer({ selectedBool: key === "t" || key === trueKey || key === "1" });
         return;
       }
       if (key === "enter") {
@@ -213,19 +217,19 @@ export function QuizRunner({ attempt, onNewQuiz, onRetry, isRetrying, active }: 
     return (
       <div className="space-y-7">
         <div>
-          <p className="text-meta text-fg-faint">Quiz finished</p>
+          <p className="text-meta text-fg-faint">{r.finished}</p>
           <p className="mt-1 text-xl font-semibold text-fg">
-            {score} of {total} correct
+            {t.assistant.quiz.scoreCorrect(score, total)}
           </p>
           <p className="mt-1 text-sm text-fg-muted">
-            {missed === 0 ? "Every answer was right." : `${missed} ${missed === 1 ? "question is" : "questions are"} worth another look - they're marked below.`}
+            {missed === 0 ? r.allRight : r.missed(missed)}
           </p>
           <div className="mt-4 flex flex-wrap gap-2">
             <Button size="sm" variant="outline" onClick={onRetry} disabled={isRetrying}>
-              {isRetrying ? "Starting..." : "Retry these questions"}
+              {isRetrying ? r.starting : r.retry}
             </Button>
             <Button size="sm" variant="ghost" onClick={onNewQuiz}>
-              New quiz
+              {r.newQuiz}
             </Button>
           </div>
         </div>
@@ -238,7 +242,7 @@ export function QuizRunner({ attempt, onNewQuiz, onRetry, isRetrying, active }: 
               <li key={i} className="flex gap-3 py-4">
                 <span
                   className={cn("mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-sm", correct ? "text-ok" : "text-bad")}
-                  aria-label={correct ? "Correct" : "Incorrect"}
+                  aria-label={correct ? r.correct : r.incorrect}
                 >
                   {correct ? <Check className="size-4" strokeWidth={2.5} /> : <X className="size-4" strokeWidth={2.5} />}
                 </span>
@@ -246,27 +250,28 @@ export function QuizRunner({ attempt, onNewQuiz, onRetry, isRetrying, active }: 
                   <InlineMarkdown className="text-[0.9375rem] text-fg" content={q.question} />
                   {q.type !== "short_answer" && !correct && (
                     <p className="text-meta text-fg-muted">
-                      You answered{" "}
-                      {q.type === "multiple_choice"
-                        ? a.selectedIndex !== undefined
-                          ? LETTERS[a.selectedIndex]
-                          : "-"
-                        : a.selectedBool === undefined
-                          ? "-"
-                          : a.selectedBool
-                            ? "True"
-                            : "False"}
-                      ; the answer is {correctAnswerText(q)}.
+                      {r.youAnswered(
+                        q.type === "multiple_choice"
+                          ? a.selectedIndex !== undefined
+                            ? LETTERS[a.selectedIndex]
+                            : "-"
+                          : a.selectedBool === undefined
+                            ? "-"
+                            : a.selectedBool
+                              ? r.true
+                              : r.false,
+                        correctAnswerText(q, t)
+                      )}
                     </p>
                   )}
                   {q.type === "short_answer" && (
-                    <p className="text-meta text-fg-muted">{correct ? "You marked this as right." : "You marked this as missed."}</p>
+                    <p className="text-meta text-fg-muted">{correct ? r.markedRight : r.markedMissed}</p>
                   )}
                   {q.explanation && (
                     <details className="group text-meta">
                       <summary className="cursor-pointer list-none text-fg-faint hover:text-fg [&::-webkit-details-marker]:hidden">
-                        <span className="group-open:hidden">Show explanation</span>
-                        <span className="hidden group-open:inline">Hide explanation</span>
+                        <span className="group-open:hidden">{r.showExplanation}</span>
+                        <span className="hidden group-open:inline">{r.hideExplanation}</span>
                       </summary>
                       <InlineMarkdown className="mt-1.5 text-[0.875rem] text-fg-muted" content={q.explanation} />
                     </details>
@@ -285,14 +290,14 @@ export function QuizRunner({ attempt, onNewQuiz, onRetry, isRetrying, active }: 
 
   return (
     <div className="space-y-6">
-      {saveFailed && <p className="text-meta text-warn">Your answers aren't being saved right now. They'll be saved when the connection is back.</p>}
+      {saveFailed && <p className="text-meta text-warn">{r.saveFailed}</p>}
       {/* Progress: one tick per question, coloured once answered. Answered ones can be revisited. */}
       <div>
         <div className="mb-2 flex items-baseline justify-between text-meta">
           <span className="font-medium text-fg-muted">
-            Question {index + 1} <span className="text-fg-faint">of {total}</span>
+            {r.question(index + 1)} <span className="text-fg-faint">{r.ofTotal(total)}</span>
           </span>
-          <span className="text-fg-faint">{TYPE_LABEL[question.type]}</span>
+          <span className="text-fg-faint">{t.assistant.questionTypes[question.type]}</span>
         </div>
         <div className="flex gap-[3px]">
           {quiz.questions.map((q, i) => {
@@ -304,7 +309,7 @@ export function QuizRunner({ attempt, onNewQuiz, onRetry, isRetrying, active }: 
                 type="button"
                 disabled={i > reachable}
                 onClick={() => setIndex(i)}
-                aria-label={`Question ${i + 1}`}
+                aria-label={r.question(i + 1)}
                 aria-current={i === index ? "step" : undefined}
                 className={cn(
                   "h-1.5 flex-1 rounded-xs transition-colors disabled:cursor-default",
@@ -323,7 +328,7 @@ export function QuizRunner({ attempt, onNewQuiz, onRetry, isRetrying, active }: 
       </div>
 
       {question.type === "multiple_choice" && (
-        <div role="radiogroup" aria-label="Answer choices" className="divide-y divide-rule border-y border-rule">
+        <div role="radiogroup" aria-label={r.answerChoices} className="divide-y divide-rule border-y border-rule">
           {question.options.map((option, i) => (
             <ChoiceRow
               key={i}
@@ -339,16 +344,16 @@ export function QuizRunner({ attempt, onNewQuiz, onRetry, isRetrying, active }: 
       )}
 
       {question.type === "true_false" && (
-        <div role="radiogroup" aria-label="True or false" className="divide-y divide-rule border-y border-rule">
+        <div role="radiogroup" aria-label={t.assistant.questionTypes.true_false} className="divide-y divide-rule border-y border-rule">
           {[true, false].map((value) => (
             <ChoiceRow
               key={String(value)}
-              keyLabel={value ? "T" : "F"}
+              keyLabel={value ? r.trueKey : r.falseKey}
               state={choiceState(answer.selectedBool === value, value === question.correctAnswer, checked)}
               disabled={checked}
               onSelect={() => updateAnswer({ selectedBool: value })}
             >
-              <span className="font-serif text-[0.9375rem] text-fg">{value ? "True" : "False"}</span>
+              <span className="font-serif text-[0.9375rem] text-fg">{value ? r.true : r.false}</span>
             </ChoiceRow>
           ))}
         </div>
@@ -360,13 +365,13 @@ export function QuizRunner({ attempt, onNewQuiz, onRetry, isRetrying, active }: 
             disabled={checked}
             value={answer.shortAnswerText || ""}
             onChange={(e) => updateAnswer({ shortAnswerText: e.target.value })}
-            placeholder="Write your answer"
-            aria-label="Your answer"
+            placeholder={r.answerPlaceholder}
+            aria-label={r.yourAnswer}
             className="min-h-24 font-serif text-[0.9375rem]"
           />
           {checked && (
             <div className="space-y-1 border-l-2 border-rule-strong pl-3">
-              <p className="text-meta font-medium text-fg-faint">Model answer</p>
+              <p className="text-meta font-medium text-fg-faint">{r.modelAnswer}</p>
               <InlineMarkdown className="text-[0.9375rem] text-fg" content={question.sampleAnswer} />
             </div>
           )}
@@ -377,7 +382,7 @@ export function QuizRunner({ attempt, onNewQuiz, onRetry, isRetrying, active }: 
       {checked && question.type !== "short_answer" && (
         <div className={cn("space-y-1 border-l-2 pl-3", correct ? "border-ok" : "border-bad")} aria-live="polite">
           <p className={cn("text-sm font-medium", correct ? "text-ok" : "text-bad")}>
-            {correct ? "Correct." : `Not quite - the answer is ${correctAnswerText(question)}.`}
+            {correct ? r.correctVerdict : r.notQuite(correctAnswerText(question, t))}
           </p>
           {question.explanation && <InlineMarkdown className="text-[0.9375rem] text-fg-muted" content={question.explanation} />}
         </div>
@@ -385,7 +390,7 @@ export function QuizRunner({ attempt, onNewQuiz, onRetry, isRetrying, active }: 
 
       {checked && question.type === "short_answer" && (
         <div className="space-y-2">
-          <p className="text-[0.8125rem] text-fg-muted">How did your answer compare?</p>
+          <p className="text-[0.8125rem] text-fg-muted">{r.compare}</p>
           <div className="flex gap-2">
             <Button
               size="sm"
@@ -393,7 +398,7 @@ export function QuizRunner({ attempt, onNewQuiz, onRetry, isRetrying, active }: 
               className={cn(answer.markedCorrect === true && "border-ok text-ok")}
               onClick={() => updateAnswer({ markedCorrect: true })}
             >
-              <Check /> I had it
+              <Check /> {r.hadIt}
             </Button>
             <Button
               size="sm"
@@ -401,7 +406,7 @@ export function QuizRunner({ attempt, onNewQuiz, onRetry, isRetrying, active }: 
               className={cn(answer.markedCorrect === false && "border-bad text-bad")}
               onClick={() => updateAnswer({ markedCorrect: false })}
             >
-              <X /> I missed something
+              <X /> {r.missedSomething}
             </Button>
           </div>
           {question.explanation && answer.markedCorrect !== undefined && (
@@ -412,22 +417,23 @@ export function QuizRunner({ attempt, onNewQuiz, onRetry, isRetrying, active }: 
 
       <div className="flex items-center justify-between gap-2 pt-1">
         <Button variant="ghost" size="sm" onClick={() => setIndex((i) => i - 1)} disabled={index === 0} className="-ml-2.5">
-          <ChevronLeft /> Previous
+          <ChevronLeft /> {t.common.previous}
         </Button>
         {!checked ? (
           <Button onClick={() => updateAnswer({ checked: true })} disabled={!canCheck(question, answer)}>
-            Check answer
+            {r.check}
           </Button>
         ) : (
           <Button onClick={goNext} disabled={!isSettled(question, answer)}>
-            {index + 1 < total ? "Next question" : "See results"}
+            {index + 1 < total ? r.nextQuestion : r.seeResults}
           </Button>
         )}
       </div>
       {question.type !== "short_answer" && (
         <p className="hidden text-meta text-fg-faint lg:block">
-          {question.type === "multiple_choice" ? `Keys: A-${LETTERS[question.options.length - 1]} to choose` : "Keys: T or F to choose"}, Enter to
-          check and continue.
+          {question.type === "multiple_choice"
+            ? r.keysChoice(LETTERS[question.options.length - 1])
+            : r.keysTrueFalse(r.trueKey, r.falseKey)}
         </p>
       )}
     </div>

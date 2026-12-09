@@ -1,4 +1,5 @@
 import { SubjectSwatch } from "@/components/shared/SubjectSwatch";
+import { useT } from "@/i18n";
 import { formatTimeRange } from "@/lib/date";
 import { weekdayLabel } from "@/lib/nav";
 import { cn } from "@/lib/utils";
@@ -14,6 +15,7 @@ interface ClassCardProps {
 
 /** A weekly class as a list row: day, time, room. */
 export function ClassCard({ classItem, subject, onClick, showWeekday, className }: ClassCardProps) {
+  const t = useT();
   const Comp = onClick ? "button" : "div";
   return (
     <Comp
@@ -26,7 +28,7 @@ export function ClassCard({ classItem, subject, onClick, showWeekday, className 
         <SubjectSwatch color={subject?.color} />
       )}
       <span className="flex-1 whitespace-nowrap tabular text-fg-muted">{formatTimeRange(classItem.startTime, classItem.endTime)}</span>
-      {classItem.room && <span className="shrink-0 whitespace-nowrap text-meta text-fg-faint">Room {classItem.room}</span>}
+      {classItem.room && <span className="shrink-0 whitespace-nowrap text-meta text-fg-faint">{t.planner.period.room(classItem.room)}</span>}
     </Comp>
   );
 }
