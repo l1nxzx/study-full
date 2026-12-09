@@ -1,12 +1,12 @@
 // EduPage's calendar export leaves a cancelled lesson out instead of marking it. So a lesson that is
 // part of the usual week but missing on a school day is shown as probably cancelled. "Usual" comes
-// from the lessons seen in earlier reads (kept with the class's lessons, classTimetable.service.ts):
+// from the lessons seen in earlier syncs (kept on scheduleIntegrations/<userId>.usual, icsSync.service.ts):
 // a slot (weekday, start time, subject, group) seen in at least two different weeks, last seen in
 // the past four weeks.
 //
 // Not flagged:
 //  - a day with no lessons at all (a holiday);
-//  - a group no link covers in this read (a link removed or not read: its lessons are just unknown);
+//  - a group with no lessons at all in this read (its lessons are just unknown);
 //  - a slot missing on two or more school days in the window: the timetable changed, it isn't a
 //    one-off cancellation (the slot is forgotten).
 

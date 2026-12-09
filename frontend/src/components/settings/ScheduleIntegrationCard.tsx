@@ -2,6 +2,7 @@ import { RefreshCw } from "lucide-react";
 import { type FormEvent, useState } from "react";
 import { getErrorMessage } from "@/api/client";
 import { InlineError } from "@/components/shared/EmptyState";
+import { EdupageLinkGuide } from "@/components/shared/EdupageLinkGuide";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Field } from "@/components/ui/label";
@@ -9,10 +10,8 @@ import {
   useConnectSchedule,
   useDisconnectSchedule,
   useScheduleIntegrationStatus,
-  useSetTimetableSource,
   useSyncScheduleNow,
 } from "@/hooks/useScheduleIntegration";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useT } from "@/i18n";
 import { relativeSyncTime } from "@/lib/date";
 import { SettingsSection } from "./SettingsSection";
@@ -22,7 +21,6 @@ export function ScheduleIntegrationCard() {
   const connectMutation = useConnectSchedule();
   const syncMutation = useSyncScheduleNow();
   const disconnectMutation = useDisconnectSchedule();
-  const sourceMutation = useSetTimetableSource();
   const t = useT().account.scheduleImport;
 
   const [icsUrl, setIcsUrl] = useState("");
@@ -39,33 +37,13 @@ export function ScheduleIntegrationCard() {
     }
   }
 
-  // In a class that shares a timetable: which one you see (your own link is kept either way).
-  const tt = useT().account.classTimetable;
-  const options = status?.classOptions ?? [];
-  const sourceSelect = options.length > 0 && (
-    <Field label={tt.sourceTitle} htmlFor="timetable-source" hint={tt.sourceHint} className="mb-6">
-      <Select value={status?.classSource?.classId ?? "personal"} onValueChange={(v) => sourceMutation.mutate(v)} disabled={sourceMutation.isPending}>
-        <SelectTrigger id="timetable-source" className="sm:w-72">
-          <SelectValue />
-        </SelectTrigger>
-        <SelectContent>
-          {options.map((o) => (
-            <SelectItem key={o.id} value={o.id}>
-              {tt.sourceClass(o.name)}
-            </SelectItem>
-          ))}
-          <SelectItem value="personal">{tt.sourceOwn}</SelectItem>
-        </SelectContent>
-      </Select>
-    </Field>
-  );
+  const [showGuide, setShowGuide] = useState(false);
 
   return (
     <SettingsSection
       title={t.title}
       description={t.description}
     >
-      {sourceSelect}
       {isLoading ? null : status?.connected ? (
         <div className="space-y-4">
           <div className="text-sm">
@@ -112,9 +90,20 @@ export function ScheduleIntegrationCard() {
             />
           </Field>
           <InlineError>{error}</InlineError>
-          <Button type="submit" variant="outline" disabled={!icsUrl.trim() || connectMutation.isPending}>
-            {connectMutation.isPending ? t.connecting : t.connect}
-          </Button>
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+            <Button type="submit" variant="outline" disabled={!icsUrl.trim() || connectMutation.isPending}>
+              {connectMutation.isPending ? t.connecting : t.connect}
+            </Button>
+            <Button type="button" variant="link" size="sm" className="px-0" onClick={() => setShowGuide((v) => !v)} aria-expanded={showGuide}>
+              {showGuide ? t.hideGuide : t.howToGet}
+            </Button>
+          </div>
+          {/* Where EduPage gives the link (not in its app), step by step. */}
+          {showGuide && (
+            <div className="rounded-md border border-rule p-4">
+              <EdupageLinkGuide />
+            </div>
+          )}
         </form>
       )}
     </SettingsSection>

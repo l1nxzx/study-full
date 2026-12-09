@@ -1,5 +1,5 @@
 import { apiClient } from "./client";
-import type { ClassDetail, ClassNote, ClassSummary, ClassTimetable, InvitePreview, TimetableQuestion } from "@/types";
+import type { ClassDetail, ClassNote, ClassSummary, ClassGroups, InvitePreview, ClassQuestion } from "@/types";
 import type { TestSummary } from "./tests";
 
 export interface ClassTest extends TestSummary {
@@ -63,32 +63,19 @@ export function inviteUrl(code: string) {
   return `${window.location.origin}/join/${code}`;
 }
 
-// The class's shared timetable.
-export function getTimetable(id: string) {
-  return apiClient.get<ClassTimetable>(`/class-groups/${id}/timetable`).then((r) => r.data);
+// The class's groups: the questions members answer, and the answers.
+export function getGroups(id: string) {
+  return apiClient.get<ClassGroups>(`/class-groups/${id}/groups`).then((r) => r.data);
 }
 
-export function updateTimetable(id: string, input: { enabled: boolean; allowSkip: boolean; welcome: string | null; questions: TimetableQuestion[] }) {
-  return apiClient.put<ClassTimetable>(`/class-groups/${id}/timetable`, input).then((r) => r.data);
-}
-
-/** Your own link (pasted, or the one in Settings), or for the admin a classmate's, with a name. */
-export function addTimetableLink(id: string, input: { icsUrl?: string; fromSettings?: boolean; label?: string }) {
-  return apiClient.post<ClassTimetable>(`/class-groups/${id}/timetable/links`, input).then((r) => r.data);
-}
-
-export function removeTimetableLink(id: string, linkId: string) {
-  return apiClient.delete<ClassTimetable>(`/class-groups/${id}/timetable/links/${linkId}`).then((r) => r.data);
-}
-
-export function syncTimetable(id: string) {
-  return apiClient.post<ClassTimetable>(`/class-groups/${id}/timetable/sync`).then((r) => r.data);
+export function updateGroups(id: string, input: { allowSkip: boolean; welcome: string | null; questions: ClassQuestion[] }) {
+  return apiClient.put<ClassGroups>(`/class-groups/${id}/groups`, input).then((r) => r.data);
 }
 
 export function setMyAnswers(id: string, answers: Record<string, string>) {
-  return apiClient.put<ClassTimetable>(`/class-groups/${id}/answers`, { answers }).then((r) => r.data);
+  return apiClient.put<ClassGroups>(`/class-groups/${id}/answers`, { answers }).then((r) => r.data);
 }
 
 export function setMemberAnswers(id: string, userId: string, answers: Record<string, string>) {
-  return apiClient.put<ClassTimetable>(`/class-groups/${id}/members/${userId}/answers`, { answers }).then((r) => r.data);
+  return apiClient.put<ClassGroups>(`/class-groups/${id}/members/${userId}/answers`, { answers }).then((r) => r.data);
 }

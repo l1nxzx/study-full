@@ -29,6 +29,7 @@ const pages = {
   classes: () => import("@/pages/ClassesPage").then((m) => m.ClassesPage),
   classPage: () => import("@/pages/ClassPage").then((m) => m.ClassPage),
   joinClass: () => import("@/pages/JoinClassPage").then((m) => m.JoinClassPage),
+  timetableSetup: () => import("@/pages/TimetableSetupPage").then((m) => m.TimetableSetupPage),
   sharedLink: () => import("@/pages/SharedNotePage").then((m) => m.SharedLinkPage),
   shared: () => import("@/pages/SharedNotePage").then((m) => m.SharedNotePage),
 };
@@ -48,6 +49,8 @@ export const router = createBrowserRouter([
   { path: "/s/:token", lazy: page(pages.sharedLink), hydrateFallbackElement: null },
   // A class's invite link: open to anyone; joining needs an account (made there if needed).
   { path: "/join/:code", lazy: page(pages.joinClass), hydrateFallbackElement: null },
+  // After signing up or joining a class: adding your own EduPage timetable link (skippable).
+  { path: "/welcome/timetable", lazy: page(pages.timetableSetup), hydrateFallbackElement: null },
   {
     element: <ProtectedRoute />,
     // Only shown for the moment a page chunk is read from the device on a cold launch.

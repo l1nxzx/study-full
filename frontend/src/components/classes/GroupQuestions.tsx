@@ -1,6 +1,6 @@
 import { useT } from "@/i18n";
 import { cn } from "@/lib/utils";
-import type { TimetableQuestion } from "@/types";
+import type { ClassQuestion } from "@/types";
 
 // The questions of a class's shared timetable ("English: Group 1 or Group 2?"), each answered with
 // one tap. Used when joining, on the class page (your groups) and by the admin for anyone.
@@ -11,13 +11,13 @@ export function GroupQuestions({
   disabled,
   compact,
 }: {
-  questions: TimetableQuestion[];
+  questions: ClassQuestion[];
   value: Record<string, string>;
   onChange: (questionId: string, answerId: string) => void;
   disabled?: boolean;
   compact?: boolean;
 }) {
-  const t = useT().account.classTimetable;
+  const t = useT().account.classGroups;
   return (
     <div className={cn(compact ? "space-y-3" : "space-y-5")}>
       {questions.map((q) => (

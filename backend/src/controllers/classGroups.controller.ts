@@ -3,7 +3,7 @@ import { asyncHandler } from "../utils/asyncHandler";
 import * as service from "../services/classGroups.service";
 import * as sharing from "../services/sharing.service";
 import * as tests from "../services/tests.service";
-import * as timetable from "../services/classTimetable.service";
+import * as questions from "../services/classQuestions.service";
 
 const id = (req: Request) => String(req.params.id);
 
@@ -58,32 +58,20 @@ export const join = asyncHandler(async (req: Request, res: Response) => {
   res.json(await service.joinByInvite(req.user!, String(req.params.code)));
 });
 
-// ---- Class timetable ----
+// ---- The class's groups (questions members answer) ----
 
-export const getTimetable = asyncHandler(async (req: Request, res: Response) => {
-  res.json(await timetable.timetableView(req.user!.userId, id(req)));
+export const getGroups = asyncHandler(async (req: Request, res: Response) => {
+  res.json(await questions.questionsView(req.user!.userId, id(req)));
 });
 
-export const updateTimetable = asyncHandler(async (req: Request, res: Response) => {
-  res.json(await timetable.updateConfig(req.user!, id(req), req.body));
-});
-
-export const addTimetableLink = asyncHandler(async (req: Request, res: Response) => {
-  res.status(201).json(await timetable.addLink(req.user!, id(req), req.body));
-});
-
-export const removeTimetableLink = asyncHandler(async (req: Request, res: Response) => {
-  res.json(await timetable.removeLink(req.user!, id(req), String(req.params.linkId)));
-});
-
-export const syncTimetable = asyncHandler(async (req: Request, res: Response) => {
-  res.json(await timetable.syncNow(req.user!, id(req)));
+export const updateGroups = asyncHandler(async (req: Request, res: Response) => {
+  res.json(await questions.updateConfig(req.user!, id(req), req.body));
 });
 
 export const setMyAnswers = asyncHandler(async (req: Request, res: Response) => {
-  res.json(await timetable.setAnswers(req.user!, id(req), req.body.answers));
+  res.json(await questions.setAnswers(req.user!, id(req), req.body.answers));
 });
 
 export const setMemberAnswers = asyncHandler(async (req: Request, res: Response) => {
-  res.json(await timetable.setAnswers(req.user!, id(req), req.body.answers, String(req.params.userId)));
+  res.json(await questions.setAnswers(req.user!, id(req), req.body.answers, String(req.params.userId)));
 });

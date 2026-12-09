@@ -266,16 +266,11 @@ export async function transferAdmin(user: AuthPayload, classId: string, targetId
 }
 
 async function deleteEverything(classId: string) {
-  const [list, links] = await Promise.all([
-    members.where("classId", "==", classId).get(),
-    db.collection("classTimetableLinks").where("classId", "==", classId).get(),
-  ]);
+  const list = await members.where("classId", "==", classId).get();
   const batch = db.batch();
   list.docs.forEach((d) => batch.delete(d.ref));
-  // Its timetable: settings, the lessons read from the links, and the links (they are classmates' private links).
-  links.docs.forEach((d) => batch.delete(d.ref));
-  batch.delete(db.collection("classTimetables").doc(classId));
-  batch.delete(db.collection("classTimetableLessons").doc(classId));
+  // Its groups' questions (services/classQuestions.service.ts).
+  batch.delete(db.collection("classQuestions").doc(classId));
   batch.delete(groups.doc(classId));
   await batch.commit();
   forgetAllMemberships();

@@ -3,11 +3,11 @@ import * as api from "@/api/classGroups";
 import { getErrorMessage } from "@/api/client";
 import { InlineError } from "@/components/shared/EmptyState";
 import { Button } from "@/components/ui/button";
-import { useTimetableAction } from "@/hooks/useClassGroups";
+import { useClassQuestionsAction } from "@/hooks/useClassGroups";
 import { useT } from "@/i18n";
-import { visibleQuestions } from "@/lib/timetableGroups";
+import { treeOrder, visibleQuestions } from "@/lib/classQuestions";
 import { cn } from "@/lib/utils";
-import type { ClassTimetable } from "@/types";
+import type { ClassGroups } from "@/types";
 
 // The setup a class asks for after joining (or later, when there are new questions), one step at a
 // time: the welcome text, if the class has one, then each question on its own screen with Continue
@@ -33,12 +33,12 @@ function readSaved(classId: string): Saved | null {
   }
 }
 
-export function GroupSetup({ classId, timetable, onDone }: { classId: string; timetable: ClassTimetable; onDone: () => void }) {
-  const t = useT().account.classTimetable;
+export function GroupSetup({ classId, groups, onDone }: { classId: string; groups: ClassGroups; onDone: () => void }) {
+  const t = useT().account.classGroups;
   const [saved] = useState(() => readSaved(classId));
-  const [answers, setAnswers] = useState<Record<string, string>>(saved?.answers ?? timetable.myAnswers);
+  const [answers, setAnswers] = useState<Record<string, string>>(saved?.answers ?? groups.myAnswers);
   const [step, setStep] = useState(saved?.step ?? 0);
-  const save = useTimetableAction(classId, (a: Record<string, string>) => api.setMyAnswers(classId, a));
+  const save = useClassQuestionsAction(classId, (a: Record<string, string>) => api.setMyAnswers(classId, a));
 
   useEffect(() => {
     try {
@@ -58,8 +58,8 @@ export function GroupSetup({ classId, timetable, onDone }: { classId: string; ti
   }
 
   // The steps: the welcome text (if any), then the questions asked given the answers so far.
-  const questions = visibleQuestions(timetable.questions, answers);
-  const hasWelcome = Boolean(timetable.welcome);
+  const questions = visibleQuestions(treeOrder(groups.questions), answers);
+  const hasWelcome = Boolean(groups.welcome);
   const total = questions.length + (hasWelcome ? 1 : 0);
   const current = Math.min(step, total - 1);
   const question = hasWelcome ? (current === 0 ? null : questions[current - 1]) : questions[current];
@@ -72,7 +72,7 @@ export function GroupSetup({ classId, timetable, onDone }: { classId: string; ti
       return;
     }
     // Only the answers to questions still asked are kept (a follow-up of an answer changed back is dropped).
-    const kept = Object.fromEntries(visibleQuestions(timetable.questions, answers).map((q) => [q.id, answers[q.id]]).filter(([, a]) => a));
+    const kept = Object.fromEntries(visibleQuestions(treeOrder(groups.questions), answers).map((q) => [q.id, answers[q.id]]).filter(([, a]) => a));
     save.mutate(kept, { onSuccess: finish });
   }
 
@@ -107,7 +107,7 @@ export function GroupSetup({ classId, timetable, onDone }: { classId: string; ti
           </div>
         </div>
       ) : (
-        <p className="whitespace-pre-line text-[0.9375rem] leading-relaxed text-fg">{timetable.welcome}</p>
+        <p className="whitespace-pre-line text-[0.9375rem] leading-relaxed text-fg">{groups.welcome}</p>
       )}
 
       <div className="space-y-2">
@@ -121,7 +121,7 @@ export function GroupSetup({ classId, timetable, onDone }: { classId: string; ti
             {save.isPending ? t.saving : t.continue}
           </Button>
         </div>
-        {timetable.allowSkip && (
+        {groups.allowSkip && (
           <Button variant="ghost" className="w-full" onClick={finish} disabled={save.isPending}>
             {t.skip}
           </Button>
