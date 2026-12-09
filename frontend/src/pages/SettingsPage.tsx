@@ -150,6 +150,34 @@ function SidebarSettings() {
   );
 }
 
+// Notes classmates share with your classes or groups: listed with your own notes, or not.
+function ClassNotesSettings() {
+  const { preferences, updatePreferences } = usePreferences();
+  const t = useT().account.settings;
+  const hidden = preferences.hiddenClassNotes?.length ?? 0;
+  return (
+    <SettingsSection title={t.classNotes} description={t.classNotesDescription}>
+      <Segmented
+        label={t.classNotes}
+        value={preferences.showClassNotes === false ? "off" : "on"}
+        onChange={(v) => updatePreferences({ showClassNotes: v === "on" })}
+        options={[
+          { value: "on", label: t.classNotesShown },
+          { value: "off", label: t.classNotesOff },
+        ]}
+      />
+      {hidden > 0 && (
+        <p className="mt-3 text-[0.8125rem] text-fg-muted">
+          {t.classNotesHidden(hidden)}{" "}
+          <button type="button" className="text-accent hover:underline" onClick={() => updatePreferences({ hiddenClassNotes: [] })}>
+            {t.classNotesShowHidden}
+          </button>
+        </p>
+      )}
+    </SettingsSection>
+  );
+}
+
 export function SettingsPage() {
   const { user, logout } = useAuth();
   const { theme, setTheme } = useTheme();
@@ -222,6 +250,8 @@ export function SettingsPage() {
       <FontSettings />
 
       <SidebarSettings />
+
+      <ClassNotesSettings />
 
       <ScheduleIntegrationCard />
 

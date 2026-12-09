@@ -36,6 +36,10 @@ export const preferencesSchema = z
     // shows before "Show more" (0 shows all).
     pinnedSubjects: z.array(z.string().min(1).max(60)).max(50).optional(),
     sidebarSubjectCount: z.number().int().min(0).max(50).optional(),
+    // Notes classmates share with your classes or groups, listed with your own notes (default on),
+    // and the ones you hid one by one (services/classFeed.service.ts).
+    showClassNotes: z.boolean().optional(),
+    hiddenClassNotes: z.array(z.string().min(1).max(64)).max(500).optional(),
   })
   .strict();
 

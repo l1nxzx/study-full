@@ -11,6 +11,10 @@ export const notes = {
     viewOnly: "View only",
   },
   list: {
+    hideClassNote: (title: string) => `Hide ${title} from my notes`,
+    hideClassNoteTitle: "Hide from my notes (it stays on the class page)",
+    hiddenClassNotes: (n: number) => (n === 1 ? "1 class note is hidden." : `${n} class notes are hidden.`),
+    showHidden: "Show them again",
     title: "Notes",
     noteCount: (n: number) => `${n} ${en2(n, "note", "notes")}`,
     description: "Your class notes, cleaned up and searchable.",

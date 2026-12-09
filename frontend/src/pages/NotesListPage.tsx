@@ -14,6 +14,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Skeleton } from "@/components/ui/skeleton";
 import { useClassFeed } from "@/hooks/useClassGroups";
 import { useNotes } from "@/hooks/useNotes";
+import { usePreferences } from "@/hooks/usePreferences";
 import { useSavedSharedNotes, useSharedWithMe, useUnsaveSharedNote } from "@/hooks/useSharing";
 import { useSubjects } from "@/hooks/useSubjects";
 import { dateLocale, getLocale, useT } from "@/i18n";
@@ -84,29 +85,44 @@ export function NotesListPage() {
   const { data: sharedWithMe } = useSharedWithMe();
   const { data: savedShared } = useSavedSharedNotes();
   const { data: classFeed } = useClassFeed();
+  // Class notes can be turned off (Settings) or hidden one by one.
+  const { preferences, updatePreferences } = usePreferences();
+  const showClassNotes = preferences.showClassNotes !== false;
+  const hiddenIds = new Set(preferences.hiddenClassNotes ?? []);
+  const hide = (id: string) => updatePreferences({ hiddenClassNotes: [...(preferences.hiddenClassNotes ?? []), id].slice(-500) });
   const unsave = useUnsaveSharedNote();
 
   const subjectById = new Map((subjects || []).map((s) => [s.id, s]));
   const needle = filter.trim().toLowerCase();
   const visible = (notes || []).filter((n) => !needle || n.title.toLowerCase().includes(needle));
-  // Shared notes you added have no subject: they are listed only under "All subjects".
-  const visibleShared = subjectId === "all" ? (savedShared || []).filter((n) => !needle || n.title.toLowerCase().includes(needle)) : [];
+  // A note reaching you in several ways (added to your list, shared with you, with your class) is
+  // listed once: one you added stays as yours; it takes the subject a class share gives it.
+  const feedNote = new Map((classFeed?.notes || []).map((n) => [n.id, n]));
+  const sharedSubject = (noteId: string) => feedNote.get(noteId)?.subjectId ?? null;
+  const visibleShared = (savedShared || []).filter(
+    (n) => (subjectId === "all" || sharedSubject(n.noteId) === subjectId) && (!needle || n.title.toLowerCase().includes(needle))
+  );
   // Classmates' notes for your classes and groups: under the subject chosen, if they match it; ones
   // you added to your list already show as those.
   const savedNoteIds = new Set((savedShared || []).map((n) => n.noteId));
-  const visibleClass = (classFeed?.notes || []).filter(
-    (n) => !savedNoteIds.has(n.id) && (subjectId === "all" || n.subjectId === subjectId) && (!needle || n.title.toLowerCase().includes(needle))
-  );
+  const visibleClass = showClassNotes
+    ? (classFeed?.notes || []).filter(
+        (n) => !savedNoteIds.has(n.id) && !hiddenIds.has(n.id) && (subjectId === "all" || n.subjectId === subjectId) && (!needle || n.title.toLowerCase().includes(needle))
+      )
+    : [];
+  const hiddenCount = showClassNotes ? (classFeed?.notes || []).filter((n) => hiddenIds.has(n.id) && !savedNoteIds.has(n.id)).length : 0;
   const items: ListItem[] = [
     ...visible.map((note) => ({ kind: "own" as const, note })),
     ...visibleShared.map((note) => ({ kind: "shared" as const, note })),
     ...visibleClass.map((note) => ({ kind: "class" as const, note })),
   ].sort((a, b) => itemDate(b).localeCompare(itemDate(a)));
   const groups = groupByMonth(items);
-  const hasShared = ((savedShared?.length ?? 0) > 0 && subjectId === "all") || visibleClass.length > 0;
+  const hasShared = visibleShared.length > 0 || visibleClass.length > 0;
   // Notes shared with you by email that you haven't added yet.
   const savedIds = new Set((savedShared || []).map((n) => n.noteId));
-  const notAdded = (sharedWithMe || []).filter((n) => !savedIds.has(n.id));
+  // Not already listed as a class note, nor hidden as one.
+  const listedAsClass = new Set(visibleClass.map((n) => n.id));
+  const notAdded = (sharedWithMe || []).filter((n) => !savedIds.has(n.id) && !listedAsClass.has(n.id) && !hiddenIds.has(n.id));
 
   const newNoteButton = (
     <Button asChild>
@@ -190,6 +206,7 @@ export function NotesListPage() {
                     note={item.note}
                     subject={item.note.subjectId ? subjectById.get(item.note.subjectId) : undefined}
                     showSubject={subjectId === "all"}
+                    onHide={() => hide(item.note.id)}
                   />
                 ) : (
                   <SavedNoteRow
@@ -206,6 +223,15 @@ export function NotesListPage() {
       </div>
 
       {notAdded.length > 0 && subjectId === "all" && !needle && <SharedWithYou notes={notAdded} />}
+
+      {hiddenCount > 0 && subjectId === "all" && !needle && (
+        <p className="mt-10 text-meta text-fg-faint">
+          {t.notes.list.hiddenClassNotes(hiddenCount)}{" "}
+          <button type="button" className="text-accent hover:underline" onClick={() => updatePreferences({ hiddenClassNotes: [] })}>
+            {t.notes.list.showHidden}
+          </button>
+        </p>
+      )}
     </Page>
   );
 }
