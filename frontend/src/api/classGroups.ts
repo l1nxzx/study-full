@@ -116,3 +116,52 @@ export interface ClassFeedTest extends TestSummary {
 export function getClassFeed() {
   return apiClient.get<{ notes: ClassFeedNote[]; tests: ClassFeedTest[] }>("/class-groups/feed").then((r) => r.data);
 }
+
+/** A subject of a class, kept by its admin: its EduPage code and the name shown. */
+export interface ClassSubject {
+  id: string;
+  code: string;
+  name: string;
+}
+
+interface ShelfPlacement {
+  authorId: string;
+  sharedAt: string | null;
+  /** The class subject it's under; null: Other. */
+  classSubjectId: string | null;
+  /** Moved there by its author or the admin. */
+  moved: boolean;
+  /** Shared since you last opened the class. */
+  isNew: boolean;
+  /** You may move it (its author, or the admin). */
+  canMove: boolean;
+}
+export type ShelfNote = ClassNote & ShelfPlacement;
+export type ShelfTest = ClassTest & ShelfPlacement;
+
+/** The class page: its subjects with the notes and tests shared in each. */
+export interface ClassShelf {
+  subjects: ClassSubject[];
+  notes: ShelfNote[];
+  tests: ShelfTest[];
+  seenAt: string | null;
+  /** For the admin: subjects people shared from that aren't class subjects (under Other). */
+  unmatched: { code: string; name: string; count: number }[];
+}
+
+export function getShelf(id: string) {
+  return apiClient.get<ClassShelf>(`/class-groups/${id}/shelf`).then((r) => r.data);
+}
+
+export function setClassSubjects(id: string, subjects: { id?: string | null; code: string; name: string }[]) {
+  return apiClient.put<ClassShelf>(`/class-groups/${id}/subjects`, { subjects }).then((r) => r.data);
+}
+
+/** Moves a note or test to a class subject, "other", or back to "auto". */
+export function placeItem(id: string, input: { kind: "note" | "test"; itemId: string; subjectId: string }) {
+  return apiClient.put<ClassShelf>(`/class-groups/${id}/placement`, input).then((r) => r.data);
+}
+
+export function markClassSeen(id: string) {
+  return apiClient.post(`/class-groups/${id}/seen`);
+}

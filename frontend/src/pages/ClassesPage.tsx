@@ -32,7 +32,7 @@ export function ClassesPage() {
       onSuccess: (cls) => {
         setCreating(false);
         setName("");
-        if (cls) navigate(`/my-classes/${cls.id}?tab=people`);
+        if (cls) navigate(`/my-classes/${cls.id}?view=people`);
       },
     });
   }

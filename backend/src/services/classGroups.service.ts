@@ -158,6 +158,8 @@ export async function getClass(userId: string, classId: string) {
     ...summary(cls, me.role),
     adminId: d.adminId as string,
     suspendedReason: d.suspended ? ((d.suspendedReason as string | undefined) ?? null) : null,
+    // The class's subjects, kept by the admin (classShelf.service.ts).
+    subjects: (d.subjects ?? []) as { id: string; code: string; name: string }[],
     members: list.docs
       .map((m) => ({
         userId: m.data().userId as string,
@@ -266,9 +268,11 @@ export async function transferAdmin(user: AuthPayload, classId: string, targetId
 }
 
 async function deleteEverything(classId: string) {
-  const list = await members.where("classId", "==", classId).get();
+  const [list, placed] = await Promise.all([members.where("classId", "==", classId).get(), db.collection("classPlacements").where("classId", "==", classId).get()]);
   const batch = db.batch();
   list.docs.forEach((d) => batch.delete(d.ref));
+  // Where its notes and tests were moved to (services/classShelf.service.ts).
+  placed.docs.forEach((d) => batch.delete(d.ref));
   // Its groups' questions (services/classQuestions.service.ts).
   batch.delete(db.collection("classQuestions").doc(classId));
   batch.delete(groups.doc(classId));

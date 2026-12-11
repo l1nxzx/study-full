@@ -40,3 +40,16 @@ export const classQuestionsSchema = z.object({
     .max(12),
 });
 export const answersSchema = z.object({ answers: z.record(z.string().max(40), z.string().max(40)) });
+
+// A class's subjects, kept by its admin (services/classShelf.service.ts), in order.
+export const classSubjectsSchema = z.object({
+  subjects: z
+    .array(z.object({ id: z.string().max(40).nullable().optional(), code: z.string().trim().min(1, "Every subject needs a code").max(20), name: z.string().trim().max(60) }))
+    .max(40),
+});
+// Moving a note or test to a class subject, to "other", or back to "auto".
+export const classPlacementSchema = z.object({
+  kind: z.enum(["note", "test"]),
+  itemId: z.string().min(1).max(64),
+  subjectId: z.string().min(1).max(40),
+});

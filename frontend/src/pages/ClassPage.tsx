@@ -1,103 +1,27 @@
-import { format, parseISO } from "date-fns";
-import { dateLocale, useT } from "@/i18n";
-import { ArrowLeft, Check, ClipboardPen, Copy, Crown, Link2, NotebookText, RefreshCw, Users } from "lucide-react";
-import { useEffect, useState } from "react";
-import { Link, Navigate, useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { useT } from "@/i18n";
+import { ArrowLeft, Check, Copy, Crown, RefreshCw } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { Navigate, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import * as api from "@/api/classGroups";
 import { getErrorMessage } from "@/api/client";
 import { Page, PageHeader } from "@/components/layout/PageHeader";
 import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
-import { EmptyState, InlineError } from "@/components/shared/EmptyState";
+import { InlineError } from "@/components/shared/EmptyState";
 import { MoreMenu } from "@/components/shared/MoreMenu";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useAuth } from "@/hooks/useAuth";
 import { forgetClass, rememberClass } from "@/lib/lastClass";
-import { useClass, useClassAction, useClassNotes, useClassTests, useClassQuestions } from "@/hooks/useClassGroups";
+import { useClass, useClassAction, useClassQuestions, useClassShelf } from "@/hooks/useClassGroups";
+import { ShelfList, ShelfSkeleton, ShelfSubject, SubjectsEditor } from "@/components/classes/ClassShelf";
+import { useOwnSubject } from "@/hooks/useOwnSubject";
+import { treeOrder, visibleQuestions } from "@/lib/classQuestions";
+import { cn } from "@/lib/utils";
 import { ClassGroupsTab } from "@/components/classes/ClassGroupsTab";
 import { useToast } from "@/hooks/useToast";
 import type { ClassDetail, ClassMember } from "@/types";
-
-type Tab = "notes" | "tests" | "groups" | "people";
-
-function NotesTab({ classId }: { classId: string }) {
-  const { data, isLoading } = useClassNotes(classId);
-  const c = useT().account.classPage;
-  if (isLoading) return <Skeleton className="h-24 w-full" />;
-  if (!data?.length) {
-    return (
-      <EmptyState
-        title={c.noNotesTitle}
-        description={c.noNotesDescription}
-      />
-    );
-  }
-  return (
-    <ul className="divide-y divide-rule">
-      {data.map((n) => (
-        <li key={n.id}>
-          <Link to={n.mine ? `/notes/${n.id}` : `/shared/${n.token}`} className="group flex items-baseline justify-between gap-4 py-3 transition-opacity active:opacity-60">
-            <span className="min-w-0">
-              <span className="block truncate font-serif text-[1.0625rem] font-medium text-fg group-hover:text-accent">{n.title}</span>
-              <span className="mt-0.5 block truncate text-meta text-fg-muted">
-                {n.mine ? c.yours : (n.owner.name ?? n.owner.email ?? c.aClassmate)} · {format(parseISO(n.date), c.datePattern, { locale: dateLocale() })}
-                {n.group && <span className="text-accent"> · {n.group}</span>}
-              </span>
-            </span>
-            <span className="shrink-0 text-meta text-fg-faint">{n.role === "editor" || n.role === "owner" ? c.canEdit : c.viewOnly}</span>
-          </Link>
-        </li>
-      ))}
-    </ul>
-  );
-}
-
-function TestsTab({ classId }: { classId: string }) {
-  const { data, isLoading } = useClassTests(classId);
-  const c = useT().account.classPage;
-  if (isLoading) return <Skeleton className="h-24 w-full" />;
-  if (!data?.length) {
-    return (
-      <EmptyState
-        title={c.noTestsTitle}
-        description={c.noTestsDescription}
-        action={
-          <Button variant="outline" asChild>
-            <Link to="/tests/new">
-              <ClipboardPen /> {c.makeTest}
-            </Link>
-          </Button>
-        }
-      />
-    );
-  }
-  return (
-    <>
-      <p className="mb-2 text-meta text-fg-faint">{c.resultsPrivate}</p>
-      <ul className="divide-y divide-rule">
-        {data.map((t) => (
-          <li key={t.id}>
-            <Link to={t.openAttemptId ? `/tests/attempts/${t.openAttemptId}` : `/tests/${t.id}`} className="group flex items-baseline justify-between gap-4 py-3 transition-opacity active:opacity-60">
-              <span className="min-w-0">
-                <span className="block truncate text-[0.9375rem] font-medium text-fg group-hover:text-accent">{t.title || c.testFallback}</span>
-                <span className="mt-0.5 block truncate text-meta text-fg-muted">
-                  {c.testMeta(t.mine ? c.yours : t.authorName, t.questionCount, t.estimatedMinutes)}
-                  {t.group && <span className="text-accent"> · {t.group}</span>}
-                </span>
-              </span>
-              <span className="shrink-0 text-meta tabular text-fg-muted">
-                {t.openAttemptId ? c.inProgress : t.bestPercent !== null ? c.best(Math.round(t.bestPercent)) : c.notTaken}
-              </span>
-            </Link>
-          </li>
-        ))}
-      </ul>
-    </>
-  );
-}
 
 function PeopleTab({ cls, isAdmin }: { cls: ClassDetail; isAdmin: boolean }) {
   const { user } = useAuth();
@@ -217,7 +141,8 @@ function PeopleTab({ cls, isAdmin }: { cls: ClassDetail; isAdmin: boolean }) {
   );
 }
 
-// One class: its notes, its tests and its people. The admin also manages the invite link and people.
+// One class: its subjects with the notes and tests shared in each, your groups and its people at
+// the side. A subject, Groups and People open in place (?s=<subject>, ?view=groups|people).
 export function ClassPage() {
   const { id = "" } = useParams<{ id: string }>();
   const [params, setParams] = useSearchParams();
@@ -226,17 +151,25 @@ export function ClassPage() {
   const t = useT();
   const c = t.account.classPage;
   const tt = t.account.classGroups;
+  const ts = t.account.classShelf;
   const { data: cls, isLoading, error } = useClass(id);
+  const { data: shelf, isLoading: shelfLoading } = useClassShelf(id);
+  const own = useOwnSubject();
   // This class opens again the next time you go to Classes, until you use the back button.
   const { user } = useAuth();
   const search = params.toString();
   useEffect(() => {
     if (user && cls) rememberClass(user.id, id, search ? `?${search}` : "");
   }, [user, id, cls, search]);
-  function backToList() {
-    if (user) forgetClass(user.id);
-    navigate("/my-classes");
-  }
+  // Opening the class: what was shared until now stops being new (the marks stay for this visit).
+  const seen = useRef<string | null>(null);
+  useEffect(() => {
+    if (shelf && seen.current !== id) {
+      seen.current = id;
+      void api.markClassSeen(id).catch(() => undefined);
+    }
+  }, [shelf, id]);
+  const [editingSubjects, setEditingSubjects] = useState(false);
   const [renaming, setRenaming] = useState<string | null>(null);
   const [confirm, setConfirm] = useState<"leave" | "delete" | null>(null);
   const rename = useClassAction(id, (name: string) => api.updateClass(id, { name }));
@@ -256,7 +189,16 @@ export function ClassPage() {
   if (error || !cls) return <Navigate to="/my-classes" replace />;
 
   const isAdmin = cls.role === "admin";
-  const tab = (["notes", "tests", "groups", "people"].includes(params.get("tab") ?? "") ? params.get("tab") : "notes") as Tab;
+  const view = params.get("view") === "groups" ? "groups" : params.get("view") === "people" ? "people" : params.get("s") ? "subject" : "home";
+  const subjectId = params.get("s") ?? "";
+  const classSubject = shelf?.subjects.find((x) => x.id === subjectId);
+  const open = (next: Record<string, string>) => setParams(next);
+
+  function back() {
+    if (view !== "home") return setParams({});
+    if (user) forgetClass(user.id);
+    navigate("/my-classes");
+  }
 
   function confirmed() {
     const action = confirm === "leave" ? leave : del;
@@ -269,6 +211,20 @@ export function ClassPage() {
       onError: (err) => toast({ title: c.didNotWork, description: getErrorMessage(err), variant: "destructive" }),
     });
   }
+
+  const heading =
+    view === "groups"
+      ? tt.tab
+      : view === "people"
+        ? c.people
+        : view === "subject"
+          ? subjectId === "other"
+            ? ts.other
+            : classSubject
+              ? (own(classSubject)?.name ?? classSubject.name)
+              : ""
+          : cls.name;
+  const unansweredDot = groups && (groups.unanswered.length > 0 || (isAdmin && (groups.unansweredMembers ?? 0) > 0));
 
   return (
     <Page width="wide">
@@ -292,22 +248,24 @@ export function ClassPage() {
             </form>
           ) : (
             <div className="flex items-center gap-1.5">
-              <Button variant="ghost" size="icon-sm" className="-ml-2 shrink-0" onClick={backToList} aria-label={c.allClasses} title={c.allClasses}>
+              <Button variant="ghost" size="icon-sm" className="-ml-2 shrink-0" onClick={back} aria-label={view === "home" ? c.allClasses : cls.name} title={view === "home" ? c.allClasses : cls.name}>
                 <ArrowLeft />
               </Button>
-              <h1 className="page-title min-w-0 truncate">{cls.name}</h1>
+              <h1 className="page-title min-w-0 truncate">{heading}</h1>
             </div>
           )
         }
-        description={`${c.memberCount(cls.memberCount)}${isAdmin ? c.youAdmin : ""}`}
+        description={view === "home" ? `${c.memberCount(cls.memberCount)}${isAdmin ? c.youAdmin : ""}` : cls.name}
         menu={
-          <MoreMenu
-            items={[
-              isAdmin && { label: t.common.rename, onSelect: () => setRenaming(cls.name) },
-              !isAdmin && { label: c.leaveClass, onSelect: () => setConfirm("leave"), destructive: true },
-              isAdmin && { label: c.deleteClass, onSelect: () => setConfirm("delete"), destructive: true },
-            ]}
-          />
+          view === "home" ? (
+            <MoreMenu
+              items={[
+                isAdmin && { label: t.common.rename, onSelect: () => setRenaming(cls.name) },
+                !isAdmin && { label: c.leaveClass, onSelect: () => setConfirm("leave"), destructive: true },
+                isAdmin && { label: c.deleteClass, onSelect: () => setConfirm("delete"), destructive: true },
+              ]}
+            />
+          ) : undefined
         }
       />
 
@@ -317,41 +275,79 @@ export function ClassPage() {
         </p>
       )}
 
-      {groups && groups.unanswered.length > 0 && tab !== "groups" && !cls.suspended && (
+      {groups && groups.unanswered.length > 0 && view !== "groups" && !cls.suspended && (
         <div className="mb-6 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-md border border-rule bg-tint/40 px-4 py-2.5">
           <p className="text-[0.8125rem] text-fg">{tt.banner(cls.name)}</p>
-          <Button size="sm" onClick={() => setParams({ tab: "groups" }, { replace: true })}>
+          <Button size="sm" onClick={() => open({ view: "groups" })}>
             {tt.bannerAction}
           </Button>
         </div>
       )}
 
-      <Tabs value={tab} onValueChange={(v) => setParams({ tab: v }, { replace: true })}>
-        <TabsList>
-          <TabsTrigger value="notes">
-            <NotebookText className="mr-1.5 inline size-4" /> {c.notes}
-          </TabsTrigger>
-          <TabsTrigger value="tests">
-            <ClipboardPen className="mr-1.5 inline size-4" /> {c.tests}
-          </TabsTrigger>
-          <TabsTrigger value="groups">
-            <Users className="mr-1.5 inline size-4" /> {tt.tab}
-            {/* Groups you or (for the admin) others haven't picked yet. */}
-            {groups && (groups.unanswered.length > 0 || (isAdmin && (groups.unansweredMembers ?? 0) > 0)) && (
-              <span aria-hidden className="ml-1.5 inline-block size-1.5 rounded-full bg-warn align-middle" />
+      {view === "groups" && !cls.suspended && <ClassGroupsTab classId={cls.id} isAdmin={isAdmin} />}
+      {view === "people" && <PeopleTab cls={cls} isAdmin={isAdmin} />}
+      {view === "subject" && !cls.suspended && (shelf ? <ShelfSubject classId={cls.id} shelf={shelf} subjectId={subjectId} isAdmin={isAdmin} /> : <ShelfSkeleton />)}
+
+      {view === "home" && (
+        <div className="grid grid-cols-1 gap-x-14 gap-y-12 @4xl:grid-cols-[minmax(0,1fr)_18rem]">
+          <div className="min-w-0">
+            {cls.suspended ? null : shelfLoading || !shelf ? (
+              <ShelfSkeleton />
+            ) : editingSubjects ? (
+              <SubjectsEditor classId={cls.id} shelf={shelf} onDone={() => setEditingSubjects(false)} />
+            ) : (
+              <ShelfList shelf={shelf} isAdmin={isAdmin} onEdit={() => setEditingSubjects(true)} onOpen={(s) => open({ s })} />
             )}
-          </TabsTrigger>
-          <TabsTrigger value="people">
-            <Link2 className="mr-1.5 inline size-4" /> {c.people}
-          </TabsTrigger>
-        </TabsList>
-        <TabsContent value="notes">{!cls.suspended && <NotesTab classId={cls.id} />}</TabsContent>
-        <TabsContent value="tests">{!cls.suspended && <TestsTab classId={cls.id} />}</TabsContent>
-        <TabsContent value="groups">{!cls.suspended && <ClassGroupsTab classId={cls.id} isAdmin={isAdmin} />}</TabsContent>
-        <TabsContent value="people">
-          <PeopleTab cls={cls} isAdmin={isAdmin} />
-        </TabsContent>
-      </Tabs>
+          </div>
+
+          <aside className="space-y-10">
+            {groups && groups.questions.length > 0 && (
+              <section>
+                <div className="flex items-end justify-between border-b border-rule pb-1">
+                  <h2 className="group-label flex items-center gap-1.5 pb-1">
+                    {tt.yourGroups}
+                    {unansweredDot && <span aria-hidden className="inline-block size-1.5 rounded-full bg-warn" />}
+                  </h2>
+                  <Button variant="ghost" size="sm" className="-mr-2.5" onClick={() => open({ view: "groups" })}>
+                    {ts.allGroups}
+                  </Button>
+                </div>
+                <ul className="divide-y divide-rule">
+                  {visibleQuestions(treeOrder(groups.questions), groups.myAnswers).map((q) => {
+                    const a = q.answers.find((x) => x.id === groups.myAnswers[q.id]);
+                    return (
+                      <li key={q.id} className="flex items-baseline justify-between gap-3 py-2 text-[0.8125rem]">
+                        <span className="truncate text-fg-muted">{q.label}</span>
+                        <span className={cn("shrink-0", a ? "text-fg" : "text-fg-faint")}>{a?.label ?? tt.notPicked}</span>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </section>
+            )}
+            {isAdmin && groups && groups.questions.length === 0 && (
+              <section>
+                <h2 className="group-label border-b border-rule pb-2">{tt.tab}</h2>
+                <Button variant="link" size="sm" className="mt-1 h-auto px-0 text-[0.8125rem]" onClick={() => open({ view: "groups" })}>
+                  {ts.setUpGroups}
+                </Button>
+              </section>
+            )}
+
+            <section>
+              <div className="flex items-end justify-between border-b border-rule pb-1">
+                <h2 className="group-label pb-1">
+                  {c.people} <span className="font-normal text-fg-faint">{c.peopleCount(cls.memberCount, cls.maxMembers)}</span>
+                </h2>
+                <Button variant="ghost" size="sm" className="-mr-2.5" onClick={() => open({ view: "people" })}>
+                  {isAdmin ? ts.managePeople : ts.allPeople}
+                </Button>
+              </div>
+              <p className="py-2 text-[0.8125rem] leading-relaxed text-fg-muted">{cls.members.map((m) => m.name ?? m.email.split("@")[0]).join(", ")}</p>
+            </section>
+          </aside>
+        </div>
+      )}
 
       <InlineError className="mt-4">{rename.error ? getErrorMessage(rename.error, c.couldNotRename) : null}</InlineError>
 
@@ -359,11 +355,7 @@ export function ClassPage() {
         open={confirm !== null}
         onOpenChange={(o) => !o && setConfirm(null)}
         title={confirm === "leave" ? c.leaveTitle(cls.name) : c.deleteTitle(cls.name)}
-        description={
-          confirm === "leave"
-            ? c.leaveDescription
-            : c.deleteDescription
-        }
+        description={confirm === "leave" ? c.leaveDescription : c.deleteDescription}
         confirmLabel={confirm === "leave" ? c.leaveClass : c.deleteClass}
         isLoading={leave.isPending || del.isPending}
         onConfirm={confirmed}
