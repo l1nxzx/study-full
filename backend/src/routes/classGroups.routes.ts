@@ -1,7 +1,7 @@
 import { Router } from "express";
 import * as controller from "../controllers/classGroups.controller";
 import { validateBody } from "../middleware/validate";
-import { answersSchema, classQuestionsSchema, createClassGroupSchema, transferAdminSchema, updateClassGroupSchema } from "../models/classGroup.model";
+import { answersSchema, classPlacementSchema, classQuestionsSchema, classSubjectsSchema, createClassGroupSchema, transferAdminSchema, updateClassGroupSchema } from "../models/classGroup.model";
 
 // Classes (services/classGroups.service.ts). Mounted behind requireAuth.
 const router = Router();
@@ -17,6 +17,11 @@ router.post("/:id/leave", controller.leave);
 router.delete("/:id/members/:userId", controller.removeMember);
 router.post("/:id/admin", validateBody(transferAdminSchema), controller.transferAdmin);
 router.get("/:id/notes", controller.notes);
+// The class page: its subjects with what's shared in each (services/classShelf.service.ts).
+router.get("/:id/shelf", controller.shelfView);
+router.put("/:id/subjects", validateBody(classSubjectsSchema), controller.setSubjects);
+router.put("/:id/placement", validateBody(classPlacementSchema), controller.place);
+router.post("/:id/seen", controller.seen);
 router.get("/:id/tests", controller.classTests);
 // The class's groups: the questions (admin) and everyone's answers.
 router.get("/:id/groups", controller.getGroups);

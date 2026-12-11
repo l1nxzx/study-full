@@ -109,6 +109,10 @@ const MESSAGES: Record<string, string> = {
   "fetch failed": "Kalendár sa nepodarilo stiahnuť. Skontroluj odkaz a pripojenie.",
 
   // Class timetables.
+  "Every subject needs a code.": "Každý predmet potrebuje kód.",
+  "Every subject needs a code": "Každý predmet potrebuje kód",
+  "Two subjects have the same code.": "Dva predmety majú rovnaký kód.",
+  "Only its author or the class admin can move it.": "Presunúť to môže len autor alebo správca triedy.",
   "You haven't connected a timetable link in Settings.": "V Nastaveniach nemáš pripojený odkaz na rozvrh.",
   "This group isn't in the class anymore.": "Táto skupina už v triede nie je.",
   "Paste a calendar link": "Vlož odkaz na kalendár",

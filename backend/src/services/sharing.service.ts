@@ -61,6 +61,8 @@ interface SharedClass {
   role: ShareRole;
   /** Only this group of the class (an answer to one of its questions); absent: the whole class. */
   group?: { questionId: string; answerId: string } | null;
+  /** When it was shared with this class or group (for "new since your last visit"). */
+  sharedAt?: string;
 }
 
 async function withClasses<T extends Pick<AuthPayload, "userId" | "email"> | undefined>(
@@ -189,14 +191,18 @@ export async function updateSharing(owner: AuthPayload, noteId: string, input: U
     const mine = await activeClassIds(owner.userId);
     // One entry per class or group of a class (the last role given wins).
     const byKey = new Map<string, SharedClass>();
+    const keyOf = (c: { classId: string; group?: { questionId: string; answerId: string } | null }) =>
+      c.group ? `${c.classId}:${groupKey(c.group.questionId, c.group.answerId)}` : c.classId;
+    const since = new Map(((note.sharedClasses ?? []) as SharedClass[]).map((c) => [keyOf(c), c.sharedAt]));
+    const now = new Date().toISOString();
     for (const c of input.classes) {
       if (!mine.includes(c.classId)) throw AppError.badRequest("You can only share with a class you're in.", "NOT_IN_CLASS");
       if (c.group) {
         const q = (await getClassQuestions(c.classId)).questions.find((x) => x.id === c.group!.questionId);
         if (!q || !q.answers.some((a) => a.id === c.group!.answerId)) throw AppError.badRequest("This group isn't in the class anymore.", "NO_GROUP");
       }
-      const key = c.group ? `${c.classId}:${groupKey(c.group.questionId, c.group.answerId)}` : c.classId;
-      byKey.set(key, { classId: c.classId, role: c.role, group: c.group ?? null });
+      const key = keyOf(c);
+      byKey.set(key, { classId: c.classId, role: c.role, group: c.group ?? null, sharedAt: since.get(key) ?? now });
     }
     sharedClasses = [...byKey.values()];
   }
@@ -463,7 +469,7 @@ export async function listClassNotes(user: AuthPayload, classId: string) {
   if (!viewer.classIds?.includes(classId)) throw AppError.notFound("class");
   const snapshot = await notes
     .where("sharedClassIds", "array-contains", classId)
-    .select("userId", "title", "date", "updatedAt", "shareToken", "sharedClasses", "sharedWith", "blockedEmails", "linkAccess", "linkVersion", "published")
+    .select("userId", "title", "date", "updatedAt", "shareToken", "subjectId", "sharedClasses", "sharedWith", "blockedEmails", "linkAccess", "linkVersion", "published")
     .get();
   const docs = snapshot.docs.map((d) => ({ id: d.id, ...d.data() }) as any);
   const ownerIds = [...new Set(docs.map((n) => n.userId as string))];
@@ -477,7 +483,12 @@ export async function listClassNotes(user: AuthPayload, classId: string) {
       const entries = ((n.sharedClasses ?? []) as SharedClass[]).filter((c) => c.classId === classId);
       if (role !== "owner" && !entries.some((c) => reaches(c, viewer))) return null;
       const groupEntry = entries.find((c) => c.group && (role === "owner" || reaches(c, viewer)));
+      const reached = entries.filter((c) => role === "owner" || reaches(c, viewer));
       return {
+        authorId: n.userId as string,
+        authorSubjectId: (n.subjectId as string | null | undefined) ?? null,
+        // The earliest it reached you in this class (for "new since your last visit").
+        sharedAt: reached.map((c) => c.sharedAt).filter((x): x is string => !!x).sort()[0] ?? null,
         // Shared with a group of the class rather than all of it: its name.
         group: groupEntry?.group ? await groupLabel(classId, groupEntry.group.questionId, groupEntry.group.answerId) : null,
         id: n.id as string,

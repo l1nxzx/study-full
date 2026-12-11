@@ -5,6 +5,7 @@ import * as sharing from "../services/sharing.service";
 import * as tests from "../services/tests.service";
 import * as questions from "../services/classQuestions.service";
 import { classFeed } from "../services/classFeed.service";
+import * as shelf from "../services/classShelf.service";
 
 const id = (req: Request) => String(req.params.id);
 
@@ -79,4 +80,21 @@ export const setMemberAnswers = asyncHandler(async (req: Request, res: Response)
 
 export const feed = asyncHandler(async (req: Request, res: Response) => {
   res.json(await classFeed(req.user!));
+});
+
+export const shelfView = asyncHandler(async (req: Request, res: Response) => {
+  res.json(await shelf.getShelf(req.user!, id(req)));
+});
+
+export const setSubjects = asyncHandler(async (req: Request, res: Response) => {
+  res.json(await shelf.setSubjects(req.user!, id(req), req.body.subjects));
+});
+
+export const place = asyncHandler(async (req: Request, res: Response) => {
+  res.json(await shelf.placeItem(req.user!, id(req), req.body));
+});
+
+export const seen = asyncHandler(async (req: Request, res: Response) => {
+  await shelf.markSeen(req.user!, id(req));
+  res.status(204).send();
 });

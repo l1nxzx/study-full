@@ -1,6 +1,7 @@
 import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import * as api from "@/api/classGroups";
 import type { ClassDetail, ClassGroups } from "@/types";
+import type { ClassShelf } from "@/api/classGroups";
 
 /** What classmates shared with your classes and groups, for your notes, tests and subjects. */
 export function useClassFeed() {
@@ -98,4 +99,22 @@ export function useClassesWithQuestions(enabled = true) {
     queries: classes.map((c) => ({ queryKey: ["class-groups", c.id, "groups"], queryFn: () => api.getGroups(c.id), enabled, staleTime: 30_000 })),
   });
   return classes.map((c, i) => ({ id: c.id, name: c.name, questions: questions[i]?.data?.questions ?? [] }));
+}
+
+/** The class page: subjects with what's shared in each. */
+export function useClassShelf(id: string | undefined) {
+  return useQuery({ queryKey: ["class-groups", id, "shelf"], queryFn: () => api.getShelf(id!), enabled: Boolean(id), staleTime: 30_000 });
+}
+
+export function useShelfAction<T>(id: string, action: (input: T) => Promise<ClassShelf>) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: action,
+    onSuccess: (data) => {
+      // Keep the "new" marks of this visit.
+      const before = queryClient.getQueryData<ClassShelf>(["class-groups", id, "shelf"]);
+      queryClient.setQueryData(["class-groups", id, "shelf"], before ? { ...data, seenAt: before.seenAt, notes: data.notes.map((n) => ({ ...n, isNew: before.notes.find((b) => b.id === n.id)?.isNew ?? false })), tests: data.tests.map((x) => ({ ...x, isNew: before.tests.find((b) => b.id === x.id)?.isNew ?? false })) } : data);
+      void queryClient.invalidateQueries({ queryKey: ["class-groups", id], exact: true });
+    },
+  });
 }

@@ -309,6 +309,7 @@ export function createTest(user: AuthPayload, input: CreateTestInput) {
       creatorEmail: user.email,
       sharedClassIds: input.shareWithClassId ? [input.shareWithClassId] : [],
       sharedGroups: input.shareWithClassId && input.shareWithGroup ? { [input.shareWithClassId]: input.shareWithGroup } : {},
+      sharedAt: input.shareWithClassId ? { [input.shareWithClassId]: now } : {},
       settings: input.settings,
       questions: [],
       plannedQuestionCount: slots.length,
@@ -654,7 +655,9 @@ export function shareTest(userId: string, testId: string, classId: string, group
     const groups = { ...((doc.data()!.sharedGroups ?? {}) as Record<string, ClassGroupRef>) };
     if (group) groups[classId] = group;
     else delete groups[classId];
-    await doc.ref.update({ sharedClassIds: [...ids], sharedGroups: groups, noteKey: noteKeyOf(doc.data()!.noteIds ?? []) });
+    const sharedAt = { ...((doc.data()!.sharedAt ?? {}) as Record<string, string>) };
+    sharedAt[classId] ??= new Date().toISOString();
+    await doc.ref.update({ sharedClassIds: [...ids], sharedGroups: groups, sharedAt, noteKey: noteKeyOf(doc.data()!.noteIds ?? []) });
     return getTest(userId, testId);
   });
 }
@@ -700,6 +703,8 @@ export async function listClassTests(user: AuthPayload, classId: string) {
         ...testSummary(d.id, d.data()),
         mine: d.data().userId === user.userId,
         authorName: names.get(d.data().userId) ?? "Someone",
+        authorId: d.data().userId as string,
+        sharedAt: ((d.data().sharedAt ?? {}) as Record<string, string>)[classId] ?? null,
         group: groupNames.get(d.id) ?? null,
         attemptCount: mineAttempts.length,
         bestPercent: graded.length ? Math.max(...graded.map((a) => a.percent ?? 0)) : null,
