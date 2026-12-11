@@ -373,8 +373,8 @@ export function ShareDialog({ open, onOpenChange, noteId, noteTitle }: { open: b
 
           {moreOpen && (
             // One row per setting: what it is on the left, the control on the right, its effect below.
-            <div className="mt-2 divide-y divide-rule rounded-md border border-rule">
-              <div className="px-3 py-2.5">
+            <div className="mt-1 divide-y divide-rule pl-7">
+              <div className="py-2.5">
                 <div className="flex items-center justify-between gap-3">
                   <span className="text-[0.8125rem] font-medium text-fg">{t.linkShows}</span>
                   <Select value={current.linkVersion} onValueChange={(v) => void save({ linkVersion: v as LinkVersion }).catch(failed(t.failed.linkVersion))} disabled={isLoading}>
@@ -410,7 +410,7 @@ export function ShareDialog({ open, onOpenChange, noteId, noteTitle }: { open: b
                 )}
               </div>
 
-              <label className="flex cursor-pointer items-center justify-between gap-3 px-3 py-2.5">
+              <label className="flex cursor-pointer items-center justify-between gap-3 py-2.5">
                 <span className="min-w-0">
                   <span className="block text-[0.8125rem] font-medium text-fg">{t.allowCopy}</span>
                   <span className="block text-meta text-fg-muted">{t.allowCopyHint}</span>
@@ -422,7 +422,7 @@ export function ShareDialog({ open, onOpenChange, noteId, noteTitle }: { open: b
                 />
               </label>
 
-              <label className="flex cursor-pointer items-center justify-between gap-3 px-3 py-2.5">
+              <label className="flex cursor-pointer items-center justify-between gap-3 py-2.5">
                 <span className="min-w-0">
                   <span className="block text-[0.8125rem] font-medium text-fg">{t.shareSubject}</span>
                 </span>
@@ -433,7 +433,7 @@ export function ShareDialog({ open, onOpenChange, noteId, noteTitle }: { open: b
                 />
               </label>
 
-              <div className="px-3 py-2.5">
+              <div className="py-2.5">
                 <div className="flex items-center justify-between gap-3">
                   <span className="text-[0.8125rem] font-medium text-fg">{t.blockedHeading}</span>
                   <span className="text-meta text-fg-faint">{current.blocked.length || t.none}</span>
