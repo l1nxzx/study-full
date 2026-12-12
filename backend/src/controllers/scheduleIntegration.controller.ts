@@ -60,3 +60,10 @@ export const disconnect = asyncHandler(async (req: Request, res: Response) => {
   res.status(204).send();
 });
 
+
+// Make the subjects and regular week again from the timetable (Settings > Regular classes).
+export const rebuildRegularWeek = asyncHandler(async (req: Request, res: Response) => {
+  const result = await syncUserSchedule(req.user!.userId, { rebuildRegularWeek: true });
+  if (!result.ok) throw AppError.serviceUnavailable(result.error || "Could not sync right now.", "SYNC_FAILED");
+  res.json({ ok: true });
+});

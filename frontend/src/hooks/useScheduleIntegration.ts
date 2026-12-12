@@ -16,6 +16,9 @@ export function useConnectSchedule() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["scheduleIntegration"] });
       queryClient.invalidateQueries({ queryKey: ["scheduleEvents"] });
+      // The first sync makes your subjects and regular week.
+      queryClient.invalidateQueries({ queryKey: ["classes"] });
+      queryClient.invalidateQueries({ queryKey: ["subjects"] });
     },
   });
 }
@@ -37,6 +40,16 @@ export function useDisconnectSchedule() {
     mutationFn: () => scheduleIntegrationApi.disconnect(),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["scheduleIntegration"] });
+    },
+  });
+}
+
+export function useRebuildRegularWeek() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: () => scheduleIntegrationApi.rebuildRegularWeek(),
+    onSuccess: () => {
+      for (const key of ["scheduleIntegration", "scheduleEvents", "classes", "subjects"]) void queryClient.invalidateQueries({ queryKey: [key] });
     },
   });
 }

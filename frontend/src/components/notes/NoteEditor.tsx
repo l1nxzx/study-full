@@ -1,4 +1,4 @@
-import { ImagePlus } from "lucide-react";
+import { CircleHelp, ImagePlus } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { NoteInput } from "@/api/notes";
 import { getErrorMessage } from "@/api/client";
@@ -19,6 +19,8 @@ import { serializeFigure, emptyFigure } from "@/lib/figure/spec";
 import { cn } from "@/lib/utils";
 import type { Attachment } from "@/types";
 import { CopyPromptButton } from "./CopyPromptButton";
+import { NOTE_GUIDE_TIP, NoteGuide } from "./NoteGuides";
+import { usePreferences } from "@/hooks/usePreferences";
 import { SaveStatus } from "./SaveStatus";
 import { MarkdownRenderer } from "./MarkdownRenderer";
 
@@ -44,6 +46,8 @@ interface NoteEditorProps {
   closeOnBack?: boolean;
   /** Stores a picture for the note and returns it. Absent for a note that isn't saved yet. */
   onUploadImage?: (file: File) => Promise<Attachment>;
+  /** A new note: the guide to making one with an AI opens by itself the first time. */
+  firstTimeGuide?: boolean;
 }
 
 type ViewMode = "write" | "split" | "preview";
@@ -52,8 +56,11 @@ type ViewMode = "write" | "split" | "preview";
 // PDFs of handwritten notes, then checking it. So: a large title, the few details that file
 // the note, and a big Markdown field with a live preview beside it on wide screens. The save
 // bar stays pinned to the top while scrolling a long note.
-export function NoteEditor({ heading, initialValues, onSubmit, onCancel, onAutosave, onDone, isSubmitting, submitLabel, error, closeOnBack, onUploadImage }: NoteEditorProps) {
-  const { common: tc, notes: { editor: t } } = useT();
+export function NoteEditor({ heading, initialValues, onSubmit, onCancel, onAutosave, onDone, isSubmitting, submitLabel, error, closeOnBack, onUploadImage, firstTimeGuide }: NoteEditorProps) {
+  const { common: tc, notes: { editor: t, noteGuide: tg } } = useT();
+  // The guide to making a note from handwritten notes with an AI: by itself the first time, then from its button.
+  const { isTipDismissed, dismissTip } = usePreferences();
+  const [guideOpen, setGuideOpen] = useState(() => Boolean(firstTimeGuide) && !isTipDismissed(NOTE_GUIDE_TIP));
   const live = Boolean(onAutosave);
   const [values, setValues] = useState<NoteEditorValues>(initialValues);
   usePauseRefresh();
@@ -290,7 +297,11 @@ export function NoteEditor({ heading, initialValues, onSubmit, onCancel, onAutos
             >
               <ImagePlus /> {imageBusy ? t.uploading : t.picture}
             </Button>
+            <Button type="button" variant="ghost" size="sm" onClick={() => setGuideOpen(true)} title={tg.button}>
+              <CircleHelp /> {tg.button}
+            </Button>
             <CopyPromptButton subjectName={selectedSubjectName} className="-mr-2" />
+            <NoteGuide open={guideOpen} onOpenChange={setGuideOpen} onDone={() => dismissTip(NOTE_GUIDE_TIP)} />
           </div>
         </div>
         {imageError && (

@@ -36,7 +36,7 @@ export const planner: Messages["planner"] = {
     continueWriting: "Test sa práve vytvára",
     continueNote: "Naposledy študovaná poznámka",
     noTimetable: "Zatiaľ nemáš rozvrh.",
-    noTimetableLink: "Pridaj si hodiny alebo prepoj EduPage",
+    noTimetableLink: "Pridaj si rozvrh",
     scheduleLink: "Rozvrh",
     noClassesToday: "Dnes nemáš žiadne hodiny.",
     next: "Najbližšie:",

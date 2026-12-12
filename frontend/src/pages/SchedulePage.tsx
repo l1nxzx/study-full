@@ -1,6 +1,5 @@
-import { ChevronLeft, ChevronRight, Plus } from "lucide-react";
+import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { Link } from "react-router-dom";
 import { Page, PageHeader } from "@/components/layout/PageHeader";
 import { ClassFormDialog } from "@/components/schedule/ClassFormDialog";
 import { ScheduleDayView } from "@/components/schedule/ScheduleDayView";
@@ -12,6 +11,8 @@ import { Segmented } from "@/components/ui/segmented";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useClasses } from "@/hooks/useClasses";
 import { useScheduleEvents } from "@/hooks/useScheduleEvents";
+import { useScheduleIntegrationStatus } from "@/hooks/useScheduleIntegration";
+import { useOpenTimetablePrompt } from "@/hooks/useTimetablePrompt";
 import { useSubjects } from "@/hooks/useSubjects";
 import { useTasks } from "@/hooks/useTasks";
 import { useT } from "@/i18n";
@@ -29,6 +30,8 @@ const navButton =
 
 export function SchedulePage() {
   const t = useT();
+  const { data: integration } = useScheduleIntegrationStatus();
+  const openTimetablePrompt = useOpenTimetablePrompt();
   const ts = t.planner.schedule;
   const { data: classes, isLoading } = useClasses();
   const { data: subjects } = useSubjects();
@@ -68,11 +71,6 @@ export function SchedulePage() {
     setAnchorDate((d) => (view === "day" ? stepSchoolDay(d, direction) : addDaysISO(d, 7 * direction)));
   }
 
-  function openNew() {
-    setEditingClass(null);
-    setDialogOpen(true);
-  }
-
   function openEdit(classItem: ClassEntity) {
     setEditingClass(classItem);
     setDialogOpen(true);
@@ -88,9 +86,12 @@ export function SchedulePage() {
         title={ts.title}
         description={<ScheduleSyncStatus />}
         actions={
-          <Button variant="outline" onClick={openNew}>
-            <Plus /> {t.planner.actions.addClass}
-          </Button>
+          // Lessons come only from the EduPage timetable.
+          !integration?.connected ? (
+            <Button variant="outline" onClick={openTimetablePrompt}>
+              {t.account.timetablePrompt.title}
+            </Button>
+          ) : undefined
         }
       />
 
@@ -108,20 +109,8 @@ export function SchedulePage() {
       {!isLoading && !hasAnySchedule && (
         <EmptyState
           title={ts.emptyTitle}
-          description={
-            <>
-              {ts.emptyBefore}{" "}
-              <Link to="/settings" className="text-accent underline-offset-4 hover:underline">
-                {ts.emptyLink}
-              </Link>{" "}
-              {ts.emptyAfter}
-            </>
-          }
-          action={
-            <Button onClick={openNew}>
-              <Plus /> {ts.addAClass}
-            </Button>
-          }
+          description={t.account.timetablePrompt.text}
+          action={<Button onClick={openTimetablePrompt}>{t.account.timetablePrompt.title}</Button>}
         />
       )}
 

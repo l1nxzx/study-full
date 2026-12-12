@@ -14,6 +14,7 @@ export const common: Messages["common"] = {
   close: "Zavrieť",
   done: "Hotovo",
   back: "Späť",
+  stepOf: (n: number, total: number) => `Krok ${n} z ${total}`,
   next: "Ďalej",
   previous: "Späť",
   add: "Pridať",
