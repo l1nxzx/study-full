@@ -8,6 +8,8 @@ import { normalizeReferralCode } from "../utils/referralCode";
 import { referralCodes } from "./referralCodes.service";
 import { admitSignUpInTransaction, logSignUp } from "./classGroups.service";
 import { TERMS_VERSION } from "../config/legal";
+import { disabledError } from "../middleware/auth";
+import { cancelDeletion } from "./account.service";
 
 const emailClaims = db.collection("emailClaims");
 
@@ -105,7 +107,11 @@ export async function login(input: LoginInput) {
     throw AppError.unauthorized("Invalid email or password");
   }
   if (user.disabled === true) {
-    throw new AppError(403, "ACCOUNT_DISABLED", "This account has been disabled.");
+    throw disabledError((user.disabledReason as string | undefined) ?? null);
+  }
+  // Waiting to be deleted: no session; the app offers to restore it (restore below).
+  if (user.deletion?.purgeAt) {
+    return { pendingDeletion: { purgeAt: user.deletion.purgeAt as string } };
   }
 
   const token = signToken({ userId: userDoc.id, email: user.email });
@@ -113,6 +119,15 @@ export async function login(input: LoginInput) {
     token,
     user: { id: userDoc.id, email: user.email, name: user.name ?? null, role: user.role === "superadmin" ? ("superadmin" as const) : ("user" as const), preferences: user.preferences ?? {}, termsAccepted: user.termsVersion === TERMS_VERSION },
   };
+}
+
+/** Keeps an account that was waiting to be deleted, then signs in as login does. */
+export async function restore(input: LoginInput) {
+  const snapshot = await usersCollection.where("email", "==", input.email).limit(1).get();
+  const doc = snapshot.docs[0];
+  if (!doc || !(await comparePassword(input.password, doc.data().passwordHash))) throw AppError.unauthorized("Invalid email or password");
+  await cancelDeletion(doc.id, "self");
+  return login(input);
 }
 
 export async function getById(userId: string) {

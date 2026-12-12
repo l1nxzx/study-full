@@ -1,5 +1,5 @@
 import { FieldPath } from "firebase-admin/firestore";
-import { db, bucket } from "../config/firebase";
+import { db, bucket, FieldValue } from "../config/firebase";
 import { AppError } from "../utils/AppError";
 import { comparePassword } from "../utils/password";
 import { forgetAccountStatus } from "../utils/accountStatus";
@@ -10,6 +10,20 @@ import { invalidateScheduleEvents } from "./scheduleEvents.service";
 import { invalidateTasks } from "./tasks.service";
 import { invalidateSubjects } from "./subjects.service";
 import { log as logClass, forgetAllMemberships } from "./classGroups.service";
+import { notify } from "./notify.service";
+import { recordAdminAction } from "./adminAudit.service";
+import { setHiddenOwner } from "../utils/hiddenOwners";
+import { createHash } from "node:crypto";
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+/** How long a deleted account can still be restored by signing in. */
+export const GRACE_DAYS = 30;
+
+async function checkPassword(user: FirebaseFirestore.DocumentData, password: string) {
+  if (!(await comparePassword(password, user.passwordHash))) {
+    throw new AppError(400, "WRONG_PASSWORD", "The password is not right.");
+  }
+}
 
 // A person's own data: downloading all of it, and deleting the account with all of it (GDPR
 // articles 15, 17 and 20). Every collection that holds something of one person is listed here;
@@ -33,9 +47,9 @@ const BY_USER_ID = [
   "emailClaims",
 ] as const;
 /** Documents whose id starts with `<userId>_`. */
-const BY_ID_PREFIX = ["activityDays", "aiUsage", "savedNotes", "sharedNoteSubjects"] as const;
+const BY_ID_PREFIX = ["activityDays", "aiUsage", "savedNotes", "sharedNoteSubjects", "accountDevices", "accountIps"] as const;
 /** Documents whose id is the user's id. */
-const BY_ID = ["activityMeta", "scheduleIntegrations"] as const;
+const BY_ID = ["activityMeta", "scheduleIntegrations", "riskScores"] as const;
 
 const users = db.collection("users");
 const notes = db.collection("notes");
@@ -63,10 +77,19 @@ function rows(snap: FirebaseFirestore.QuerySnapshot) {
 }
 
 /** Everything stored about this person, as one JSON document. Files are listed, not included. */
-export async function exportData(userId: string) {
+export async function exportData(userId: string, password: string) {
   const userDoc = await users.doc(userId).get();
   if (!userDoc.exists) throw AppError.notFound("user");
-  const { passwordHash: _hidden, ...profile } = userDoc.data()!;
+  // As large services do: the password again (a session someone else took over can't take
+  // everything at once), at most once a day (it reads every document), and noted for the operator.
+  await checkPassword(userDoc.data()!, password);
+  const last = userDoc.data()!.lastExportAt as string | undefined;
+  if (last && Date.now() - Date.parse(last) < DAY_MS) {
+    throw new AppError(429, "EXPORT_COOLDOWN", "Your data can be downloaded once a day. Try again tomorrow.");
+  }
+  await users.doc(userId).update({ lastExportAt: new Date().toISOString() });
+  notify("minor", { title: "Data downloaded", fields: [["Account", userDoc.data()!.email]] });
+  const { passwordHash: _hidden, ...profile } = (await users.doc(userId).get()).data()!;
 
   const myNotes = await notes.where("userId", "==", userId).get();
   const out: Record<string, unknown> = {
@@ -171,22 +194,58 @@ async function removeFromOthersShares(email: string) {
 }
 
 /**
- * Deletes the account and everything that is the person's own. What stays: the class activity log
- * (that they joined or left a class), the security log (kept 30 days) and the admin audit log.
+ * Deleting an account, the way large services do it: the account is closed at once (signed out
+ * everywhere, its shared notes and tests hidden from others) and deleted for good after 30 days.
+ * Signing in during those days offers to restore it as it was (restoreAccount).
  */
-export async function deleteAccount(userId: string, password: string) {
+export async function requestDeletion(userId: string, password: string) {
   const userDoc = await users.doc(userId).get();
   if (!userDoc.exists) throw AppError.notFound("user");
   const user = userDoc.data()!;
-  if (!(await comparePassword(password, user.passwordHash))) {
-    throw new AppError(400, "WRONG_PASSWORD", "The password is not right.");
-  }
+  await checkPassword(user, password);
   if (user.role === "superadmin") {
     throw new AppError(400, "SUPERADMIN_DELETE", "The superadmin account can't be deleted here. Remove the role in the database first.");
   }
+  const now = Date.now();
+  const purgeAt = new Date(now + GRACE_DAYS * DAY_MS).toISOString();
+  await users.doc(userId).update({ deletion: { requestedAt: new Date(now).toISOString(), purgeAt }, sessionsValidFrom: now });
+  forgetAccountStatus(userId);
+  setHiddenOwner(userId, true);
+  notify("minor", { title: "Account deletion requested", fields: [["Account", user.email], ["Deleted for good on", purgeAt]], hint: `It can be restored by signing in within ${GRACE_DAYS} days.` });
+  return { purgeAt };
+}
+
+/** Signing in to an account waiting to be deleted, and choosing to keep it. */
+export async function cancelDeletion(userId: string, by: "self" | string) {
+  const doc = await users.doc(userId).get();
+  if (!doc.exists || !doc.data()!.deletion) return;
+  await users.doc(userId).update({ deletion: FieldValue.delete() });
+  forgetAccountStatus(userId);
+  if (doc.data()!.disabled !== true) setHiddenOwner(userId, false);
+  if (by === "self") notify("minor", { title: "Account restored", fields: [["Account", doc.data()!.email]], hint: "The person changed their mind within the 30 days." });
+  else await recordAdminAction(by, "user.cancel_deletion", userId);
+}
+
+/** Accounts whose 30 days are over: deleted for good (from the scheduler). */
+export async function purgeDue() {
+  const due = await users.where("deletion.purgeAt", "<=", new Date().toISOString()).limit(20).get();
+  for (const d of due.docs) {
+    try {
+      await purgeAccount(d.id);
+    } catch (err) {
+      console.error(`Could not delete account ${d.id}:`, err);
+    }
+  }
+}
+
+/** Deletes the account and everything that is the person's own, at once. */
+export async function purgeAccount(userId: string) {
+  const userDoc = await users.doc(userId).get();
+  if (!userDoc.exists) return;
+  const user = userDoc.data()!;
+  if (user.role === "superadmin") return;
   const email = user.email as string;
 
-  // Stop the account first: from here on no request with its token gets through.
   await users.doc(userId).update({ disabled: true, sessionsValidFrom: Date.now() });
   forgetAccountStatus(userId);
 
@@ -204,5 +263,8 @@ export async function deleteAccount(userId: string, password: string) {
 
   await users.doc(userId).delete();
   forgetAccountStatus(userId);
+  setHiddenOwner(userId, false);
   for (const forget of [invalidateNotes, invalidateTests, invalidateClasses, invalidateScheduleEvents, invalidateTasks, invalidateSubjects]) forget(userId);
+  // Only a fingerprint of the email: the account is gone, its address shouldn't stay in alerts.
+  notify("minor", { title: "Account deleted for good", fields: [["Account id", userId], ["Email fingerprint", createHash("sha256").update(email).digest("hex").slice(0, 12)]] });
 }

@@ -6,6 +6,8 @@ import * as referralService from "../services/referralCodes.service";
 import * as auditService from "../services/adminAudit.service";
 import * as securityService from "../services/security.service";
 import { createReferralCodeSchema, setDisabledSchema, setPasswordSchema } from "../models/admin.model";
+import * as detection from "../services/detection.service";
+import * as accountService from "../services/account.service";
 
 export const listUsers = asyncHandler(async (_req: Request, res: Response) => {
   res.json(await adminService.listUsers());
@@ -19,7 +21,7 @@ export const setPassword = asyncHandler(async (req: Request, res: Response) => {
 
 export const setDisabled = asyncHandler(async (req: Request, res: Response) => {
   const input = setDisabledSchema.parse(req.body);
-  await adminService.setUserDisabled(req.user!.userId, String(req.params.id), input.disabled);
+  await adminService.setUserDisabled(req.user!.userId, String(req.params.id), input.disabled, input.reason ?? null);
   res.status(204).send();
 });
 
@@ -70,7 +72,39 @@ export const classActivity = asyncHandler(async (_req: Request, res: Response) =
 });
 
 export const security = asyncHandler(async (_req: Request, res: Response) => {
-  res.json(await securityService.securityOverview());
+  const [overview, risks, settings] = await Promise.all([securityService.securityOverview(), detection.topRisks(), detection.detectionSettings()]);
+  res.json({ ...overview, risks, autoSuspend: settings.autoSuspend, thresholds: { watch: detection.WATCH_AT, suspend: detection.SUSPEND_AT } });
+});
+
+export const setDetection = asyncHandler(async (req: Request, res: Response) => {
+  await detection.setAutoSuspend(req.user!.userId, req.body.autoSuspend);
+  res.status(204).send();
+});
+
+// ---- One account ----
+
+export const accountDetail = asyncHandler(async (req: Request, res: Response) => {
+  res.json(await adminService.accountDetail(String(req.params.id)));
+});
+
+export const endSessions = asyncHandler(async (req: Request, res: Response) => {
+  await adminService.endSessions(req.user!.userId, String(req.params.id));
+  res.status(204).send();
+});
+
+export const setTrusted = asyncHandler(async (req: Request, res: Response) => {
+  await adminService.setTrusted(req.user!.userId, String(req.params.id), req.body.trusted);
+  res.status(204).send();
+});
+
+export const resetRisk = asyncHandler(async (req: Request, res: Response) => {
+  await detection.resetRisk(req.user!.userId, String(req.params.id));
+  res.status(204).send();
+});
+
+export const cancelDeletion = asyncHandler(async (req: Request, res: Response) => {
+  await accountService.cancelDeletion(String(req.params.id), req.user!.userId);
+  res.status(204).send();
 });
 
 export const setSwitch = asyncHandler(async (req: Request, res: Response) => {

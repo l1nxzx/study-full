@@ -3,15 +3,36 @@ import { asyncHandler } from "../utils/asyncHandler";
 import { AppError } from "../utils/AppError";
 import * as authService from "../services/auth.service";
 import * as accountService from "../services/account.service";
-import { changePasswordSchema, deleteAccountSchema, updateProfileSchema } from "../models/auth.model";
+import * as detection from "../services/detection.service";
+import { changePasswordSchema, deleteAccountSchema, exportDataSchema, updateProfileSchema } from "../models/auth.model";
 
 export const register = asyncHandler(async (req: Request, res: Response) => {
   const result = await authService.register(req.body);
+  await detection.onSignUp(req, result.user.id, result.user.email).catch((err) => console.error("Sign-up tracking failed:", err));
   res.status(201).json(result);
 });
 
 export const login = asyncHandler(async (req: Request, res: Response) => {
-  const result = await authService.login(req.body);
+  let result: Awaited<ReturnType<typeof authService.login>>;
+  try {
+    result = await authService.login(req.body);
+  } catch (err) {
+    if (err instanceof AppError && err.statusCode === 401) detection.onSignInFailed(req, String(req.body.email));
+    throw err;
+  }
+  if ("token" in result && result.user) await detection.onSignIn(req, result.user.id, result.user.email).catch((err) => console.error("Sign-in tracking failed:", err));
+  res.json(result);
+});
+
+export const restore = asyncHandler(async (req: Request, res: Response) => {
+  let result: Awaited<ReturnType<typeof authService.restore>>;
+  try {
+    result = await authService.restore(req.body);
+  } catch (err) {
+    if (err instanceof AppError && err.statusCode === 401) detection.onSignInFailed(req, String(req.body.email));
+    throw err;
+  }
+  if ("token" in result && result.user) await detection.onSignIn(req, result.user.id, result.user.email).catch(() => undefined);
   res.json(result);
 });
 
@@ -45,13 +66,12 @@ export const acceptTerms = asyncHandler(async (req: Request, res: Response) => {
 });
 
 export const exportData = asyncHandler(async (req: Request, res: Response) => {
-  const data = await accountService.exportData(req.user!.userId);
+  const data = await accountService.exportData(req.user!.userId, exportDataSchema.parse(req.body).password);
   res.setHeader("Content-Disposition", `attachment; filename="study-data-${new Date().toISOString().slice(0, 10)}.json"`);
   res.json(data);
 });
 
 export const deleteAccount = asyncHandler(async (req: Request, res: Response) => {
   const input = deleteAccountSchema.parse(req.body);
-  await accountService.deleteAccount(req.user!.userId, input.password);
-  res.status(204).send();
+  res.json(await accountService.requestDeletion(req.user!.userId, input.password));
 });
