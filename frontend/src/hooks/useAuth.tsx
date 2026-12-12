@@ -14,7 +14,8 @@ interface AuthContextValue {
   /** The session couldn't be checked (server unreachable) - not the same as being logged out. */
   connectionError: boolean;
   retry: () => void;
-  login: (email: string, password: string) => Promise<void>;
+  /** Resolves with the deletion date when the account is waiting to be deleted (no session then). */
+  login: (email: string, password: string, opts?: { restore?: boolean }) => Promise<{ pendingDeletion?: { purgeAt: string } }>;
   register: (email: string, password: string, access: { referralCode: string } | { classInvite: string }) => Promise<void>;
   logout: () => void;
 }
@@ -55,11 +56,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, [user?.preferences]);
 
-  const login = useCallback(async (email: string, password: string) => {
-    const result = await authApi.login(email, password);
+  const login = useCallback(async (email: string, password: string, opts?: { restore?: boolean }) => {
+    const result = opts?.restore ? await authApi.restore(email, password) : await authApi.login(email, password);
+    if ("pendingDeletion" in result) return { pendingDeletion: result.pendingDeletion };
     localStorage.setItem(TOKEN_STORAGE_KEY, result.token);
     setHasToken(true);
     queryClient.setQueryData(["auth", "me"], result.user);
+    return {};
   }, [queryClient]);
 
   const register = useCallback(async (email: string, password: string, access: { referralCode: string } | { classInvite: string }) => {

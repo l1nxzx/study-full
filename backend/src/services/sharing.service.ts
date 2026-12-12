@@ -10,6 +10,7 @@ import { activeClassIds } from "./classGroups.service";
 import { getConfig as getClassQuestions, groupKey, groupLabel, groupsOf } from "./classQuestions.service";
 import { chooseSubject, placeSharedNotes } from "./sharedSubjects.service";
 import { invalidateStatsAnswers } from "../utils/statsCache";
+import { isHiddenOwner, refreshHiddenOwners } from "../utils/hiddenOwners";
 
 // Sharing a note, the way a shared document works: the owner lists people by email, each a viewer
 // or an editor, and chooses whether anyone with the link may read it too. The link carries a
@@ -90,6 +91,8 @@ function newToken() {
 
 function roleFor(note: any, viewer: Viewer): AccessRole | null {
   if (viewer && note.userId === viewer.userId) return "owner";
+  // The owner's account is suspended or waiting to be deleted: nobody else can open it for now.
+  if (isHiddenOwner(note.userId)) return null;
   const email = viewer?.email?.toLowerCase();
   if (email && ((note.blockedEmails ?? []) as string[]).includes(email)) return null;
   const person = email ? (note.sharedWith as SharedPerson[] | undefined)?.find((p) => p.email === email) : undefined;
@@ -356,7 +359,7 @@ export async function listSharedWithMe(viewer: AuthPayload) {
     .where("sharedEmails", "array-contains", viewer.email.toLowerCase())
     .select("userId", "title", "date", "updatedAt", "shareToken", "sharedWith", "subjectId", "shareSubject")
     .get();
-  const docs = snapshot.docs.map((doc) => ({ id: doc.id, ...doc.data() }) as any).filter((n) => n.userId !== viewer.userId);
+  const docs = snapshot.docs.map((doc) => ({ id: doc.id, ...doc.data() }) as any).filter((n) => n.userId !== viewer.userId && !isHiddenOwner(n.userId));
   const placed = await placeSharedNotes(viewer.userId, docs);
   const ownerIds = [...new Set(docs.map((n) => n.userId as string))];
   const owners = new Map<string, { name: string | null; email: string | null }>();
@@ -452,6 +455,7 @@ export async function listSavedSharedNotes(viewer: AuthPayload) {
 // link. Used by the study assistant, so signed-in people a note is shared with can study it too.
 export async function getReadableNote(viewer: AuthPayload, noteId: string) {
   viewer = await withClasses(viewer);
+  await refreshHiddenOwners();
   const doc = await notes.doc(noteId).get();
   const note = doc.exists ? ({ id: doc.id, ...doc.data() } as any) : null;
   const role = note ? roleFor(note, viewer) : null;

@@ -9,6 +9,7 @@ import { AuthLayout } from "./AuthLayout";
 import { getErrorMessage } from "@/api/client";
 import { useAuth } from "@/hooks/useAuth";
 import { useT } from "@/i18n";
+import { formatDateLong } from "@/lib/date";
 import { nextPath, withNext } from "@/lib/nextPath";
 
 export function LoginPage() {
@@ -19,6 +20,17 @@ export function LoginPage() {
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  // Waiting to be deleted: offered to restore it (when it will be deleted for good).
+  const [pendingDeletion, setPendingDeletion] = useState<string | null>(null);
+  const [disabledMessage] = useState(() => {
+    try {
+      const m = sessionStorage.getItem("study.disabledMessage");
+      sessionStorage.removeItem("study.disabledMessage");
+      return m || null;
+    } catch {
+      return null;
+    }
+  });
   const [params] = useSearchParams();
   const next = nextPath(params);
 
@@ -29,12 +41,16 @@ export function LoginPage() {
   // A saved session is still being checked: wait for it instead of showing the form.
   if (isLoading || connectionError) return <StartupScreen />;
 
-  async function handleSubmit(e: FormEvent) {
+  async function handleSubmit(e: FormEvent, restore = false) {
     e.preventDefault();
     setError(null);
     setIsSubmitting(true);
     try {
-      await login(email, password);
+      const result = await login(email, password, { restore });
+      if (result.pendingDeletion) {
+        setPendingDeletion(result.pendingDeletion.purgeAt);
+        return;
+      }
       navigate(next);
     } catch (err) {
       setError(getErrorMessage(err, t.shell.login.failed));
@@ -56,9 +72,21 @@ export function LoginPage() {
         </>
       }
     >
+      {pendingDeletion ? (
+        <div className="space-y-5">
+          <p className="text-sm leading-relaxed text-fg">{t.shell.login.pendingDeletion(formatDateLong(pendingDeletion.slice(0, 10)))}</p>
+          <InlineError>{error}</InlineError>
+          <Button className="w-full" size="lg" disabled={isSubmitting} onClick={(e) => void handleSubmit(e, true)}>
+            {isSubmitting ? t.shell.login.restoring : t.shell.login.restore}
+          </Button>
+          <Button variant="ghost" className="w-full" onClick={() => { setPendingDeletion(null); setPassword(""); }}>
+            {t.shell.login.keepDeleting}
+          </Button>
+        </div>
+      ) : (
       <form onSubmit={handleSubmit} className="space-y-5">
         {params.get("reason") === "disabled" && !error && (
-          <InlineError>{t.shell.login.disabled}</InlineError>
+          <InlineError>{disabledMessage ?? t.shell.login.disabled}</InlineError>
         )}
         <Field label={t.shell.auth.email} htmlFor="email">
           <Input
@@ -85,6 +113,7 @@ export function LoginPage() {
           {isSubmitting ? t.shell.login.submitting : t.shell.login.submit}
         </Button>
       </form>
+      )}
     </AuthLayout>
   );
 }

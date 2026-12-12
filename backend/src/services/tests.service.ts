@@ -9,6 +9,7 @@ import { getConfig as getClassQuestions, groupKey, groupLabel, groupsOf } from "
 import type { AuthPayload } from "../types";
 import { userCache } from "../utils/userCache";
 import { invalidateStatsAnswers } from "../utils/statsCache";
+import { isHiddenOwner, refreshHiddenOwners } from "../utils/hiddenOwners";
 import { gradingCredits, planTest, testWritingCredits } from "./testPlan";
 
 const testsCollection = db.collection("tests");
@@ -179,6 +180,8 @@ async function getReadableTest(userId: string, id: string) {
   const data = doc.data();
   if (!doc.exists || !data) throw AppError.notFound("test");
   if (data.userId === userId) return doc;
+  await refreshHiddenOwners();
+  if (isHiddenOwner(data.userId)) throw AppError.notFound("test");
   if (testState(data).status === "ready" && (await reachesUser(data, userId)).length) return doc;
   throw AppError.notFound("test");
 }
@@ -691,7 +694,8 @@ export async function listClassTests(user: AuthPayload, classId: string) {
     groupsOf(user.userId),
   ]);
   // Ready, and shared with the whole class or a group of it you're in (your own always).
-  const ready = snap.docs.filter((d) => testState(d.data()).status === "ready" && (d.data().userId === user.userId || groupAllows(d.data(), classId, groups)));
+  await refreshHiddenOwners();
+  const ready = snap.docs.filter((d) => testState(d.data()).status === "ready" && (d.data().userId === user.userId || (!isHiddenOwner(d.data().userId) && groupAllows(d.data(), classId, groups))));
   const names = await authorNames(ready.map((d) => d.data().userId));
   const groupNames = new Map<string, string | null>();
   for (const d of ready) {
@@ -752,9 +756,11 @@ export async function classTestsForMe(user: AuthPayload) {
     const snap = await testsCollection.where("sharedClassIds", "array-contains-any", classIds.slice(i, i + 30)).get();
     snap.docs.forEach((d) => found.set(d.id, d));
   }
+  await refreshHiddenOwners();
   const docs = [...found.values()].filter(
     (d) =>
       d.data().userId !== user.userId &&
+      !isHiddenOwner(d.data().userId) &&
       testState(d.data()).status === "ready" &&
       ((d.data().sharedClassIds ?? []) as string[]).some((c) => classIds.includes(c) && groupAllows(d.data(), c, groups))
   );

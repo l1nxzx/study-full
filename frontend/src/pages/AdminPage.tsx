@@ -22,6 +22,8 @@ import { useToast } from "@/hooks/useToast";
 import { dateLocale, tr, useT } from "@/i18n";
 import { cn } from "@/lib/utils";
 import { SecurityTab } from "@/components/admin/SecurityTab";
+import { ResetPasswordDialog } from "@/components/admin/ResetPasswordDialog";
+import { AccountLink, AccountView } from "@/components/admin/AccountView";
 import { useAdminAlerts } from "@/hooks/useAdminAlerts";
 
 // Superadmin only. The page is hidden from everyone else, and the server refuses every admin
@@ -31,12 +33,6 @@ import { useAdminAlerts } from "@/hooks/useAdminAlerts";
 // is compact: one row per item, actions in the row's menu, details opened in place.
 
 type Tab = "overview" | "security" | "accounts" | "classes" | "codes" | "activity";
-
-const ALPHABET = "abcdefghjkmnpqrstuvwxyzABCDEFGHJKMNPQRSTUVWXYZ23456789";
-function generatePassword(length = 14): string {
-  const bytes = crypto.getRandomValues(new Uint8Array(length));
-  return Array.from(bytes, (b) => ALPHABET[b % ALPHABET.length]).join("");
-}
 
 // Labels are read from the dictionary when they are shown, so they follow the interface language.
 function describeClassEvent(e: adminApi.ClassActivity) {
@@ -57,59 +53,6 @@ function useAdminData() {
 }
 
 // ---- Accounts ----
-
-function ResetPasswordDialog({ user, onClose }: { user: adminApi.AdminUser | null; onClose: () => void }) {
-  const queryClient = useQueryClient();
-  const { toast } = useToast();
-  const [password, setPassword] = useState("");
-  const t = useT();
-  const a = t.account.admin;
-  const reset = useMutation({
-    mutationFn: () => adminApi.resetPassword(user!.id, password),
-    onSuccess: () => {
-      toast({ title: a.passwordChanged(user!.email), description: a.sessionsEnded });
-      setPassword("");
-      queryClient.invalidateQueries({ queryKey: ["admin", "audit"] });
-      onClose();
-    },
-  });
-
-  return (
-    <Dialog open={user !== null} onOpenChange={(open) => !open && !reset.isPending && onClose()}>
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>{a.setNewPassword}</DialogTitle>
-          <DialogDescription>{a.setNewPasswordDescription(user?.email ?? "")}</DialogDescription>
-        </DialogHeader>
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            reset.mutate();
-          }}
-          className="space-y-4"
-        >
-          <Field label={a.newPassword} htmlFor="new-password" hint={a.atLeast8}>
-            <div className="flex gap-2">
-              <Input id="new-password" value={password} onChange={(e) => setPassword(e.target.value)} minLength={8} autoComplete="off" required />
-              <Button type="button" variant="outline" onClick={() => setPassword(generatePassword())}>
-                {a.generate}
-              </Button>
-            </div>
-          </Field>
-          <InlineError>{reset.error ? getErrorMessage(reset.error, a.couldNotChangePassword) : null}</InlineError>
-          <DialogFooter>
-            <Button type="button" variant="ghost" onClick={onClose} disabled={reset.isPending}>
-              {t.common.cancel}
-            </Button>
-            <Button type="submit" disabled={reset.isPending || password.length < 8}>
-              {reset.isPending ? t.common.saving : a.setPassword}
-            </Button>
-          </DialogFooter>
-        </form>
-      </DialogContent>
-    </Dialog>
-  );
-}
 
 type AccountAction = { kind: "disable" | "enable" | "allow" | "disallow"; user: adminApi.AdminUser };
 
@@ -183,6 +126,7 @@ function AccountsTab({ users, classes }: { users: adminApi.AdminUser[]; classes:
   const [filter, setFilter] = useState<"all" | "classes" | "disabled">("all");
   const actions = useAccountActions();
   const a = useT().account.admin;
+  const av = useT().account.accountView;
   const classNames = new Map(classes.map((c) => [c.id, c.name]));
   const needle = query.trim().toLowerCase();
   const shown = users
@@ -219,11 +163,13 @@ function AccountsTab({ users, classes }: { users: adminApi.AdminUser[]; classes:
               <li key={u.id} className="flex items-center gap-3 py-2.5">
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-sm text-fg">
-                    {u.email}
+                    <AccountLink userId={u.id} email={u.email} />
                     {u.name && <span className="text-fg-muted"> · {u.name}</span>}
                   </p>
                   <p className="mt-0.5 truncate text-meta text-fg-faint">
-                    {isMe ? a.you : u.role === "superadmin" ? a.superadmin : u.disabled ? <span className="text-bad">{a.disabled}</span> : a.active}
+                    {isMe ? a.you : u.role === "superadmin" ? a.superadmin : u.disabled ? <span className="text-bad">{u.disabledReason === "auto" ? av.suspendedAuto : a.disabled}</span> : a.active}
+                    {u.trusted && ` · ${av.trusted}`}
+                    {u.pendingDeletion && <span className="text-warn"> · {av.pendingDeletion(when(u.pendingDeletion))}</span>}
                     {u.canCreateClasses && u.role !== "superadmin" && a.canCreateClasses}
                     {u.createdAt && a.joined(format(new Date(u.createdAt), a.datePattern, { locale: dateLocale() }))}
                     {u.signedUpThroughClass
@@ -534,9 +480,39 @@ function ActivityTab() {
   const classEvents = useQuery({ queryKey: ["admin", "class-activity"], queryFn: adminApi.listClassActivity, staleTime: 0 });
   const [filter, setFilter] = useState<"all" | "classes" | "admin">("all");
   const a = useT().account.admin;
+  const av = useT().account.accountView;
+  const users = useQuery({ queryKey: ["admin", "users"], queryFn: adminApi.listUsers, staleTime: 60_000 });
   const rows = [
-    ...(filter !== "classes" ? (audit.data ?? []).map((entry) => ({ id: `a-${entry.id}`, at: entry.at, text: (a.auditActions as Record<string, string>)[entry.action] ?? entry.action, where: a.you })) : []),
-    ...(filter !== "admin" ? (classEvents.data ?? []).map((e) => ({ id: `c-${e.id}`, at: e.at, text: describeClassEvent(e), where: e.className })) : []),
+    ...(filter !== "classes"
+      ? (audit.data ?? []).map((entry) => ({
+          id: `a-${entry.id}`,
+          at: entry.at,
+          text: (
+            <>
+              {(a.auditActions as Record<string, string>)[entry.action] ?? entry.action}
+              {entry.action.startsWith("user.") && entry.target && (
+                <>
+                  {": "}
+                  <AccountLink userId={entry.target} email={users.data?.find((u) => u.id === entry.target)?.email ?? entry.target} />
+                </>
+              )}
+            </>
+          ),
+          where: entry.actorId === "system" ? av.system : a.you,
+        }))
+      : []),
+    ...(filter !== "admin"
+      ? (classEvents.data ?? []).map((e) => ({
+          id: `c-${e.id}`,
+          at: e.at,
+          text: (
+            <>
+              {e.actorEmail && <AccountLink email={e.actorEmail} />} {describeClassEvent({ ...e, actorEmail: null })}
+            </>
+          ),
+          where: e.className,
+        }))
+      : []),
   ]
     .sort((a, b) => b.at.localeCompare(a.at))
     .slice(0, 150);
@@ -651,6 +627,7 @@ export function AdminPage() {
   const tabs: Tab[] = ["overview", "security", "accounts", "classes", "codes", "activity"];
   const tab = (tabs.includes(params.get("tab") as Tab) ? params.get("tab") : "overview") as Tab;
   const go = (t: Tab) => setParams({ tab: t }, { replace: true });
+  const accountId = params.get("account");
   const flagged = (classes.data ?? []).filter((c) => c.flags.length > 0).length;
   const loading = users.isPending || classes.isPending || codes.isPending;
   const failed = users.isError || classes.isError || codes.isError;
@@ -658,6 +635,9 @@ export function AdminPage() {
   return (
     <Page width="wide">
       <PageHeader title={a.title} description={a.description} />
+      {accountId ? (
+        <AccountView id={accountId} />
+      ) : (
       <Tabs value={tab} onValueChange={(v) => go(v as Tab)}>
         <TabsList className="overflow-x-auto">
           <TabsTrigger value="overview">
@@ -696,6 +676,7 @@ export function AdminPage() {
           </>
         )}
       </Tabs>
+      )}
     </Page>
   );
 }

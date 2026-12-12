@@ -21,7 +21,36 @@ export const apiClient = axios.create({
   baseURL: `${apiOrigin}/api`,
 });
 
+// This device, for the server's abuse detection (backend services/detection.service.ts): a random
+// id kept on the device, its time zone and screen size. Described in the Privacy policy.
+const DEVICE_KEY = "study.device";
+function deviceId(): string | null {
+  try {
+    let id = localStorage.getItem(DEVICE_KEY);
+    if (!id) {
+      id = crypto.randomUUID();
+      localStorage.setItem(DEVICE_KEY, id);
+    }
+    return id;
+  } catch {
+    return null;
+  }
+}
+function clientHeaders(): Record<string, string> {
+  const out: Record<string, string> = {};
+  const id = deviceId();
+  if (id) out["X-Device-Id"] = id;
+  try {
+    out["X-Client-Tz"] = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  } catch {
+    // no time zone
+  }
+  out["X-Client-Screen"] = `${window.screen.width}x${window.screen.height}@${Math.round(window.devicePixelRatio * 100) / 100}`;
+  return out;
+}
+
 apiClient.interceptors.request.use((config) => {
+  for (const [k, v] of Object.entries(clientHeaders())) config.headers[k] = v;
   const token = localStorage.getItem(TOKEN_STORAGE_KEY);
   if (token) {
     config.headers.Authorization = `Bearer ${token}`;
@@ -38,7 +67,7 @@ apiClient.interceptors.response.use(
   },
   (error) => {
     announceAiUse(error.config);
-    if (error.response?.status === 401 && !error.config?.url?.includes("/auth/login")) {
+    if (error.response?.status === 401 && !/\/auth\/(login|restore)/.test(error.config?.url ?? "")) {
       localStorage.removeItem(TOKEN_STORAGE_KEY);
       // A shared link (or a class invite) stays open for a visitor whose saved session ran out: it is shown as to anyone without an account.
       if (window.location.pathname !== "/login" && !window.location.pathname.startsWith("/s/") && !window.location.pathname.startsWith("/join/")) {
@@ -46,8 +75,14 @@ apiClient.interceptors.response.use(
       }
     }
     // A disabled account is signed out everywhere, with the reason shown on the sign-in page.
-    if (error.response?.data?.error?.code === "ACCOUNT_DISABLED") {
+    if (error.response?.data?.error?.code === "ACCOUNT_DISABLED" && !/\/auth\/(login|restore)/.test(error.config?.url ?? "")) {
       localStorage.removeItem(TOKEN_STORAGE_KEY);
+      // The server's own words (suspended automatically says so), shown on the sign-in page.
+      try {
+        sessionStorage.setItem("study.disabledMessage", String(error.response.data.error.message ?? ""));
+      } catch {
+        // storage unavailable: the general sentence is shown
+      }
       window.location.href = "/login?reason=disabled";
     }
     return Promise.reject(error);

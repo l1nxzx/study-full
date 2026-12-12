@@ -1,4 +1,6 @@
 import { pruneOld } from "../services/security.service";
+import { pruneTracking } from "../services/detection.service";
+import { purgeDue } from "../services/account.service";
 import * as scheduleIntegrationService from "../services/scheduleIntegration.service";
 import { syncUserSchedule } from "../services/icsSync.service";
 
@@ -21,6 +23,10 @@ async function syncDueSchedules(): Promise<void> {
   const now = Date.now();
   // Security events and server errors are kept 30 days.
   await pruneOld().catch((err) => console.error("Could not prune security events:", err));
+  // Devices and addresses are kept 90 days after they were last seen.
+  await pruneTracking().catch((err) => console.error("Could not prune devices and addresses:", err));
+  // Accounts whose 30 days to change their mind are over.
+  await purgeDue().catch((err) => console.error("Could not delete accounts due:", err));
   for (const { userId, lastSyncAtMs } of integrations) {
     if (lastSyncAtMs !== null && now - lastSyncAtMs < SYNC_EVERY_MS) continue;
     try {

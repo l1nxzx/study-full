@@ -64,6 +64,8 @@ export const acceptTermsSchema = z.object({ accept: z.literal(true) });
 
 export const deleteAccountSchema = z.object({ password: z.string().min(1, "Password is required").max(200) });
 
+export const exportDataSchema = deleteAccountSchema;
+
 export type RegisterInput = z.infer<typeof registerSchema>;
 export type LoginInput = z.infer<typeof loginSchema>;
 export type ChangePasswordInput = z.infer<typeof changePasswordSchema>;

@@ -6,8 +6,15 @@ interface AuthResponse {
   user: User;
 }
 
+/** An account waiting to be deleted signs in with no session: it can be restored (restore). */
+export type LoginResponse = AuthResponse | { pendingDeletion: { purgeAt: string } };
+
 export function login(email: string, password: string) {
-  return apiClient.post<AuthResponse>("/auth/login", { email, password }).then((r) => r.data);
+  return apiClient.post<LoginResponse>("/auth/login", { email, password }).then((r) => r.data);
+}
+
+export function restore(email: string, password: string) {
+  return apiClient.post<LoginResponse>("/auth/restore", { email, password }).then((r) => r.data);
 }
 
 // Signing up needs a referral code, or a class's invite code (the account then joins that class).
@@ -23,12 +30,13 @@ export function acceptTerms() {
 }
 
 /** Everything the server keeps about the account, as a JSON file. */
-export function exportData() {
-  return apiClient.get<Blob>("/auth/export", { responseType: "blob" }).then((r) => r.data);
+export function exportData(password: string) {
+  return apiClient.post<Blob>("/auth/export", { password }, { responseType: "blob" }).then((r) => r.data);
 }
 
+/** Closes the account now; it is deleted for good on `purgeAt` unless restored by signing in. */
 export function deleteAccount(password: string) {
-  return apiClient.post("/auth/delete-account", { password });
+  return apiClient.post<{ purgeAt: string }>("/auth/delete-account", { password }).then((r) => r.data);
 }
 
 export function getMe() {

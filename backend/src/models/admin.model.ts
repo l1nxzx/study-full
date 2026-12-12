@@ -16,7 +16,14 @@ export const setPasswordSchema = z.object({
 
 export const setDisabledSchema = z.object({
   disabled: z.boolean(),
+  /** Why (for the admin panel and the alert); optional. */
+  reason: z.string().trim().max(200).optional(),
 });
+
+export const trustedSchema = z.object({ trusted: z.boolean() });
+
+// Automatic suspension by the detection rules (services/detection.service.ts).
+export const detectionSchema = z.object({ autoSuspend: z.boolean() });
 
 export type CreateReferralCodeInput = z.infer<typeof createReferralCodeSchema>;
 

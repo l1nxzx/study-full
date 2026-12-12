@@ -10,13 +10,17 @@ import { Input } from "@/components/ui/input";
 import { Field } from "@/components/ui/label";
 import { useAuth } from "@/hooks/useAuth";
 import { tr, useT } from "@/i18n";
-import { todayISO } from "@/lib/date";
+import { formatDateLong, todayISO } from "@/lib/date";
+import { useToast } from "@/hooks/useToast";
 
 // Your own data (GDPR articles 15, 17 and 20): download all of it, or delete the account with it.
 export function YourDataSection() {
   const { user, logout } = useAuth();
   const t = useT();
   const l = t.legal;
+  const { toast } = useToast();
+  const [downloadOpen, setDownloadOpen] = useState(false);
+  const [downloadPassword, setDownloadPassword] = useState("");
   const [downloading, setDownloading] = useState(false);
   const [downloadError, setDownloadError] = useState<string | null>(null);
   const [confirmOpen, setConfirmOpen] = useState(false);
@@ -24,11 +28,12 @@ export function YourDataSection() {
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
 
-  async function download() {
+  async function download(e: FormEvent) {
+    e.preventDefault();
     setDownloading(true);
     setDownloadError(null);
     try {
-      const blob = await authApi.exportData();
+      const blob = await authApi.exportData(downloadPassword);
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
@@ -37,8 +42,20 @@ export function YourDataSection() {
       a.click();
       a.remove();
       setTimeout(() => URL.revokeObjectURL(url), 10_000);
+      setDownloadOpen(false);
+      setDownloadPassword("");
     } catch (err) {
-      setDownloadError(getErrorMessage(err, tr().legal.downloadFailed));
+      // The answer is a file, so an error arrives as one: read its message from it.
+      let message = getErrorMessage(err, tr().legal.downloadFailed);
+      const data = (err as { response?: { data?: unknown } }).response?.data;
+      if (data instanceof Blob) {
+        try {
+          message = (JSON.parse(await data.text()) as { error?: { message?: string } }).error?.message ?? message;
+        } catch {
+          // not JSON
+        }
+      }
+      setDownloadError(message);
     } finally {
       setDownloading(false);
     }
@@ -49,8 +66,9 @@ export function YourDataSection() {
     setDeleting(true);
     setDeleteError(null);
     try {
-      await authApi.deleteAccount(password);
+      const { purgeAt } = await authApi.deleteAccount(password);
       setConfirmOpen(false);
+      toast({ title: tr().legal.deletedTitle, description: tr().legal.deletedText(formatDateLong(purgeAt.slice(0, 10))) });
       logout();
     } catch (err) {
       setDeleteError(getErrorMessage(err, tr().legal.deleteFailed));
@@ -75,8 +93,15 @@ export function YourDataSection() {
       }
     >
       <div className="flex flex-wrap gap-2">
-        <Button variant="outline" onClick={download} disabled={downloading}>
-          {downloading ? l.downloading : l.download}
+        <Button
+          variant="outline"
+          onClick={() => {
+            setDownloadError(null);
+            setDownloadPassword("");
+            setDownloadOpen(true);
+          }}
+        >
+          {l.download}
         </Button>
         {user?.role !== "superadmin" && (
           <Button
@@ -91,7 +116,29 @@ export function YourDataSection() {
           </Button>
         )}
       </div>
-      {downloadError && <InlineError className="mt-3">{downloadError}</InlineError>}
+
+      <Dialog open={downloadOpen} onOpenChange={(open) => !downloading && setDownloadOpen(open)}>
+        <DialogContent>
+          <form onSubmit={download} className="flex flex-col gap-5">
+            <DialogHeader>
+              <DialogTitle>{l.download}</DialogTitle>
+              <DialogDescription>{l.downloadBody}</DialogDescription>
+            </DialogHeader>
+            <Field label={l.deletePassword} htmlFor="export-password">
+              <Input id="export-password" type="password" autoComplete="current-password" required value={downloadPassword} onChange={(e) => setDownloadPassword(e.target.value)} />
+            </Field>
+            {downloadError && <InlineError>{downloadError}</InlineError>}
+            <DialogFooter>
+              <Button type="button" variant="ghost" onClick={() => setDownloadOpen(false)} disabled={downloading}>
+                {l.cancel}
+              </Button>
+              <Button type="submit" disabled={downloading || !downloadPassword}>
+                {downloading ? l.downloading : l.downloadConfirm}
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
 
       <Dialog open={confirmOpen} onOpenChange={(open) => !deleting && setConfirmOpen(open)}>
         <DialogContent>
