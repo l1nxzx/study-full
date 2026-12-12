@@ -1,7 +1,8 @@
 import type { NextFunction, Request, Response } from "express";
 import rateLimit from "express-rate-limit";
 import { translateMessage } from "../i18n/errors";
-import { accountKey } from "./rateLimit";
+import { accountKey, recordingHandler } from "./rateLimit";
+import { unlessSwitchedOff } from "../services/security.service";
 
 // Before an upload is read into memory (middleware/upload.ts holds each file in memory while it
 // is processed): at most UPLOADS_PER_HOUR per account, and only MAX_AT_ONCE being received and
@@ -18,6 +19,7 @@ export const uploadRateLimiter = rateLimit({
   standardHeaders: true,
   legacyHeaders: false,
   message: (req: Request) => ({ error: { code: "UPLOAD_RATE_LIMITED", message: translateMessage("Too many uploads. Try again in an hour.", req) } }),
+  handler: recordingHandler("upload_rate_limited"),
 });
 
 let inFlight = 0;
@@ -40,4 +42,4 @@ export function uploadSlot(req: Request, res: Response, next: NextFunction) {
 }
 
 /** Both, in order: the account's allowance, then a free slot. */
-export const uploadGuard = [uploadRateLimiter, uploadSlot];
+export const uploadGuard = [unlessSwitchedOff("uploads"), uploadRateLimiter, uploadSlot];

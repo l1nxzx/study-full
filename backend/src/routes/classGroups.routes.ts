@@ -1,4 +1,5 @@
 import { Router } from "express";
+import { unlessSwitchedOff } from "../services/security.service";
 import * as controller from "../controllers/classGroups.controller";
 import { validateBody } from "../middleware/validate";
 import { answersSchema, classPlacementSchema, classQuestionsSchema, classSubjectsSchema, createClassGroupSchema, transferAdminSchema, updateClassGroupSchema } from "../models/classGroup.model";
@@ -9,7 +10,7 @@ const router = Router();
 router.get("/", controller.listMine);
 // What classmates shared with your classes and groups, matched to your subjects (classFeed.service.ts).
 router.get("/feed", controller.feed);
-router.post("/", validateBody(createClassGroupSchema), controller.create);
+router.post("/", unlessSwitchedOff("classes"), validateBody(createClassGroupSchema), controller.create);
 router.get("/:id", controller.getOne);
 router.patch("/:id", validateBody(updateClassGroupSchema), controller.update);
 router.delete("/:id", controller.remove);

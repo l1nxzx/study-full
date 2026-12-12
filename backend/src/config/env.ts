@@ -20,6 +20,8 @@ const envSchema = z.object({
   OPENAI_API_KEY: z.string().optional(),
   OPENAI_MODEL_DEFAULT: z.string().default("gpt-4o-mini"),
   OPENAI_MODEL_ADVANCED: z.string().default("gpt-4o"),
+  // Optional: where alerts for the superadmin go (a Discord or Slack webhook, or an ntfy.sh topic).
+  ALERT_WEBHOOK_URL: z.union([z.literal(""), z.string().url()]).optional(),
 });
 
 const parsed = envSchema.safeParse(process.env);

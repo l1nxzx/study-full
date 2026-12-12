@@ -9,6 +9,7 @@ import { isRestoringScroll } from "@/lib/scrollMemory";
 import { SearchDialog } from "./SearchDialog";
 import { Sidebar } from "./Sidebar";
 import { TimetablePromptProvider } from "@/components/timetable/TimetablePrompt";
+import { AdminAlertBanner } from "@/components/admin/AdminAlertBanner";
 
 function Shell() {
   const { pathname } = useLocation();
@@ -56,6 +57,7 @@ function Shell() {
       <Sidebar />
       <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
         <MobileHeader />
+        <AdminAlertBanner />
         <div className="relative flex min-h-0 flex-1 flex-col">
           <PullToRefresh scrollRef={mainRef} />
           <main ref={mainRef} id="main" className="flex-1 overflow-y-auto overscroll-y-contain">

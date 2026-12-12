@@ -90,3 +90,33 @@ export const classDetail = (id: string) => apiClient.get<AdminClassDetail>(`/adm
 export const suspendClass = (id: string, suspended: boolean, reason?: string) => apiClient.post(`/admin/classes/${id}/suspend`, { suspended, reason: reason || null });
 export const deleteClass = (id: string) => apiClient.delete(`/admin/classes/${id}`);
 export const listClassActivity = () => apiClient.get<ClassActivity[]>("/admin/class-activity").then((r) => r.data);
+
+// ---- Security (backend services/security.service.ts) ----
+
+export type SwitchName = "uploads" | "notes" | "sharing" | "signups" | "ai" | "classes" | "timetable" | "writes";
+export interface SecurityEvent {
+  id: string;
+  type: string;
+  userId: string | null;
+  email: string | null;
+  ip: string | null;
+  path: string;
+  detail: string | null;
+  at: string;
+}
+export interface SecurityOverview {
+  switches: { name: SwitchName; on: boolean; since: string | null; by: string | null }[];
+  /** Accounts (or addresses) with the most events in the last day. */
+  suspects: { userId: string | null; email: string | null; ip: string | null; count: number; types: Record<string, number>; lastAt: string }[];
+  events: SecurityEvent[];
+  /** Server errors, grouped by message. */
+  errors: { message: string; count: number; lastAt: string; path: string; stack: string | null }[];
+  seenAt: string | null;
+  /** Alerts also go to a webhook (ALERT_WEBHOOK_URL is set). */
+  webhook: boolean;
+}
+
+export const getSecurity = () => apiClient.get<SecurityOverview>("/admin/security").then((r) => r.data);
+export const setSwitch = (name: SwitchName, on: boolean) => apiClient.put<SecurityOverview>("/admin/security/switches", { name, on }).then((r) => r.data);
+export const markSecuritySeen = () => apiClient.post("/admin/security/seen");
+export const getAlerts = () => apiClient.get<{ events: number; errors: number }>("/admin/alerts").then((r) => r.data);

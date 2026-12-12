@@ -4,6 +4,7 @@ import { asyncHandler } from "../utils/asyncHandler";
 import * as adminService from "../services/admin.service";
 import * as referralService from "../services/referralCodes.service";
 import * as auditService from "../services/adminAudit.service";
+import * as securityService from "../services/security.service";
 import { createReferralCodeSchema, setDisabledSchema, setPasswordSchema } from "../models/admin.model";
 
 export const listUsers = asyncHandler(async (_req: Request, res: Response) => {
@@ -66,4 +67,22 @@ export const allowClasses = asyncHandler(async (req: Request, res: Response) => 
 
 export const classActivity = asyncHandler(async (_req: Request, res: Response) => {
   res.json(await classGroups.adminRecentClassActivity());
+});
+
+export const security = asyncHandler(async (_req: Request, res: Response) => {
+  res.json(await securityService.securityOverview());
+});
+
+export const setSwitch = asyncHandler(async (req: Request, res: Response) => {
+  await securityService.setSwitch(req.body.name, req.body.on, req.user!.email);
+  res.json(await securityService.securityOverview());
+});
+
+export const securitySeen = asyncHandler(async (_req: Request, res: Response) => {
+  await securityService.markSeen();
+  res.status(204).send();
+});
+
+export const alerts = asyncHandler(async (_req: Request, res: Response) => {
+  res.json(await securityService.unseenAlerts());
 });

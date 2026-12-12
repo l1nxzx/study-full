@@ -1,0 +1,188 @@
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { formatDistanceToNow, parseISO } from "date-fns";
+import { useEffect, useState } from "react";
+import * as adminApi from "@/api/admin";
+import { getErrorMessage } from "@/api/client";
+import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
+import { EmptyState } from "@/components/shared/EmptyState";
+import { Button } from "@/components/ui/button";
+import { Segmented } from "@/components/ui/segmented";
+import { Skeleton } from "@/components/ui/skeleton";
+import { useToast } from "@/hooks/useToast";
+import { dateLocale, useT } from "@/i18n";
+import { cn } from "@/lib/utils";
+
+// The admin's Security tab (backend services/security.service.ts): emergency switches to stop
+// something at once, the accounts that ran into limits most in the last day (with a button to
+// disable one), recent suspicious activity, and server errors. Opening it marks alerts as seen.
+
+const ago = (iso: string) => formatDistanceToNow(parseISO(iso), { addSuffix: true, locale: dateLocale() });
+
+export function SecurityTab() {
+  const s = useT().account.security;
+  const { toast } = useToast();
+  const queryClient = useQueryClient();
+  const { data, isLoading } = useQuery({ queryKey: ["admin", "security"], queryFn: adminApi.getSecurity, refetchInterval: 60_000 });
+  const [pending, setPending] = useState<{ name: adminApi.SwitchName; on: boolean } | null>(null);
+  const [disabling, setDisabling] = useState<{ userId: string; label: string } | null>(null);
+  const [openError, setOpenError] = useState<string | null>(null);
+
+  // Looking at it marks everything so far as seen (the banner elsewhere goes away).
+  useEffect(() => {
+    void adminApi.markSecuritySeen().then(() => queryClient.setQueryData(["admin", "alerts"], { events: 0, errors: 0 }));
+  }, [queryClient]);
+
+  const flip = useMutation({
+    mutationFn: ({ name, on }: { name: adminApi.SwitchName; on: boolean }) => adminApi.setSwitch(name, on),
+    onSuccess: (next) => queryClient.setQueryData(["admin", "security"], next),
+    onError: (err) => toast({ title: s.couldNotSwitch, description: getErrorMessage(err), variant: "destructive" }),
+  });
+  const disable = useMutation({
+    mutationFn: (userId: string) => adminApi.setDisabled(userId, true),
+    onSuccess: () => {
+      toast({ title: s.disabled });
+      void queryClient.invalidateQueries({ queryKey: ["admin"] });
+    },
+    onError: (err) => toast({ title: s.couldNotDisable, description: getErrorMessage(err), variant: "destructive" }),
+  });
+
+  if (isLoading || !data) return <Skeleton className="mt-6 h-40 w-full" />;
+  const offCount = data.switches.filter((x) => !x.on).length;
+
+  return (
+    <div className="mt-6 space-y-12">
+      <section>
+        <div className="flex flex-wrap items-end justify-between gap-2 border-b border-rule pb-2">
+          <h2 className="section-title">{s.switches}</h2>
+          {offCount > 0 && <span className="text-meta font-medium text-warn">{s.offCount(offCount)}</span>}
+        </div>
+        <p className="mt-2 text-[0.8125rem] text-fg-muted">{s.switchesHint}</p>
+        <ul className="mt-2 divide-y divide-rule">
+          {data.switches.map((sw) => (
+            <li key={sw.name} className={cn("flex flex-wrap items-center justify-between gap-3 py-2.5", !sw.on && "bg-warn/[0.06] -mx-2 px-2")}>
+              <span className="min-w-0">
+                <span className="block text-sm font-medium text-fg">{s.switchNames[sw.name]}</span>
+                <span className={cn("block text-meta", sw.on ? "text-fg-faint" : "text-warn")}>
+                  {sw.on ? s.switchHints[sw.name] : s.offSince(ago(sw.since!), sw.by ?? "")}
+                </span>
+              </span>
+              <Segmented
+                size="sm"
+                label={s.switchNames[sw.name]}
+                value={sw.on ? "on" : "off"}
+                onChange={(v) => setPending({ name: sw.name, on: v === "on" })}
+                options={[
+                  { value: "on", label: s.on },
+                  { value: "off", label: s.off },
+                ]}
+              />
+            </li>
+          ))}
+        </ul>
+        {!data.webhook && <p className="mt-3 text-meta text-fg-faint">{s.noWebhook}</p>}
+      </section>
+
+      <section>
+        <h2 className="section-title border-b border-rule pb-2">{s.suspects}</h2>
+        {data.suspects.length === 0 ? (
+          <p className="py-3 text-sm text-fg-faint">{s.nobody}</p>
+        ) : (
+          <ul className="divide-y divide-rule">
+            {data.suspects.map((x) => {
+              const label = x.email ?? x.ip ?? "?";
+              return (
+                <li key={(x.userId ?? x.email ?? x.ip) as string} className="flex flex-wrap items-center justify-between gap-3 py-2.5">
+                  <span className="min-w-0">
+                    <span className="block truncate text-sm text-fg">
+                      {label} <span className={cn("ml-1 font-medium", x.count >= 5 ? "text-bad" : "text-warn")}>{s.events(x.count)}</span>
+                    </span>
+                    <span className="block truncate text-meta text-fg-muted">
+                      {Object.entries(x.types)
+                        .map(([type, n]) => `${s.types[type as keyof typeof s.types] ?? type} ${n}x`)
+                        .join(" · ")}{" "}
+                      · {ago(x.lastAt)}
+                    </span>
+                  </span>
+                  {x.userId && (
+                    <Button variant="outline" size="sm" className="text-bad" onClick={() => setDisabling({ userId: x.userId!, label })}>
+                      {s.disable}
+                    </Button>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </section>
+
+      <section>
+        <h2 className="section-title border-b border-rule pb-2">{s.errors}</h2>
+        {data.errors.length === 0 ? (
+          <p className="py-3 text-sm text-fg-faint">{s.noErrors}</p>
+        ) : (
+          <ul className="divide-y divide-rule">
+            {data.errors.map((e) => (
+              <li key={e.message} className="py-2.5">
+                <button type="button" className="w-full text-left" onClick={() => setOpenError(openError === e.message ? null : e.message)} aria-expanded={openError === e.message}>
+                  <span className="block truncate text-sm text-fg">{e.message}</span>
+                  <span className="block text-meta text-fg-muted">
+                    {s.times(e.count)} · {e.path} · {ago(e.lastAt)}
+                  </span>
+                </button>
+                {openError === e.message && e.stack && <pre className="mt-2 overflow-x-auto rounded-md bg-tint/60 p-2 text-[0.6875rem] leading-relaxed text-fg-muted">{e.stack}</pre>}
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
+      <section>
+        <h2 className="section-title border-b border-rule pb-2">{s.recent}</h2>
+        {data.events.length === 0 ? (
+          <EmptyState title={s.quiet} description={s.quietText} />
+        ) : (
+          <ul className="divide-y divide-rule">
+            {data.events.map((e) => (
+              <li key={e.id} className={cn("flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5 py-2 text-[0.8125rem]", data.seenAt && e.at > data.seenAt && "font-medium")}>
+                <span className="min-w-0">
+                  <span className="text-fg">{s.types[e.type as keyof typeof s.types] ?? e.type}</span>
+                  <span className="text-fg-muted"> · {e.email ?? e.ip ?? "?"}</span>
+                  <span className="block truncate text-meta text-fg-faint">
+                    {e.path}
+                    {e.detail ? ` · ${e.detail}` : ""}
+                  </span>
+                </span>
+                <span className="shrink-0 text-meta text-fg-faint">{ago(e.at)}</span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
+      <ConfirmDialog
+        open={pending !== null}
+        onOpenChange={(o) => !o && setPending(null)}
+        title={pending ? (pending.on ? s.turnOnTitle(s.switchNames[pending.name]) : s.turnOffTitle(s.switchNames[pending.name])) : ""}
+        description={pending ? (pending.on ? s.turnOnText : s.turnOffText) : ""}
+        confirmLabel={pending?.on ? s.turnOn : s.turnOff}
+        destructive={pending ? !pending.on : false}
+        isLoading={flip.isPending}
+        onConfirm={() => {
+          if (pending) flip.mutate(pending, { onSettled: () => setPending(null) });
+        }}
+      />
+      <ConfirmDialog
+        open={disabling !== null}
+        onOpenChange={(o) => !o && setDisabling(null)}
+        title={disabling ? s.disableTitle(disabling.label) : ""}
+        description={s.disableText}
+        confirmLabel={s.disable}
+        destructive
+        isLoading={disable.isPending}
+        onConfirm={() => {
+          if (disabling) disable.mutate(disabling.userId, { onSettled: () => setDisabling(null) });
+        }}
+      />
+    </div>
+  );
+}
