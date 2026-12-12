@@ -5,11 +5,13 @@ import { blockPersonSchema, updateSharingSchema } from "../models/sharing.model"
 import { validateBody } from "../middleware/validate";
 import { createNoteSchema, replaceNoteTextSchema, updateNoteSchema } from "../models/note.model";
 import { upload } from "../middleware/upload";
+import { uploadGuard } from "../middleware/uploadGuard";
+import { noteCreateRateLimiter } from "../middleware/rateLimit";
 
 const router = Router();
 
 router.get("/", controller.list);
-router.post("/", validateBody(createNoteSchema), controller.create);
+router.post("/", noteCreateRateLimiter, validateBody(createNoteSchema), controller.create);
 router.get("/:id", controller.getOne);
 router.patch("/:id", validateBody(updateNoteSchema), controller.update);
 router.delete("/:id", controller.remove);
@@ -21,7 +23,7 @@ router.get("/:id/sharing", sharing.getSharing);
 router.put("/:id/sharing", validateBody(updateSharingSchema), sharing.updateSharing);
 router.post("/:id/sharing/publish", sharing.publish);
 router.post("/:id/sharing/block", validateBody(blockPersonSchema), sharing.block);
-router.post("/:id/attachments", upload.single("file"), controller.addAttachment);
+router.post("/:id/attachments", ...uploadGuard, upload.single("file"), controller.addAttachment);
 router.delete("/:id/attachments/:attachmentId", controller.removeAttachment);
 
 export default router;

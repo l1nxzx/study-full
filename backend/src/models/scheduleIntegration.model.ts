@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { edupageCalendarUrl } from "../utils/calendarFetch";
 
 export const connectScheduleSchema = z.object({
   icsUrl: z
@@ -13,7 +14,8 @@ export const connectScheduleSchema = z.object({
       } catch {
         return false;
       }
-    }, "Enter a valid calendar URL (https:// or webcal://)"),
+    }, "Enter a valid calendar URL (https:// or webcal://)")
+    .refine((value) => edupageCalendarUrl(value) !== null, "Only EduPage calendar links can be used."),
 });
 
 export type ConnectScheduleInput = z.infer<typeof connectScheduleSchema>;

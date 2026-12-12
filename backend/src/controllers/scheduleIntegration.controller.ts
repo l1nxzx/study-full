@@ -4,6 +4,7 @@ import { AppError } from "../utils/AppError";
 import * as scheduleIntegrationService from "../services/scheduleIntegration.service";
 import { syncUserSchedule } from "../services/icsSync.service";
 import { translateMessage } from "../i18n/errors";
+import { cooldown } from "../utils/cooldown";
 
 function toFetchableUrl(icsUrl: string): string {
   return icsUrl.replace(/^webcal:\/\//i, "https://");
@@ -34,9 +35,15 @@ export const getStatus = asyncHandler(async (req: Request, res: Response) => {
   });
 });
 
+// Reading the timetable fetches it from EduPage and writes every lesson: once per 10 minutes per
+// account (connecting a new link counts too, but a failed attempt doesn't).
+const readTimetable = cooldown(10);
+
 export const connect = asyncHandler(async (req: Request, res: Response) => {
+  readTimetable.take(req.user!.userId);
   await scheduleIntegrationService.saveIntegration(req.user!.userId, req.body.icsUrl);
   const result = await syncUserSchedule(req.user!.userId);
+  if (!result.ok) readTimetable.release(req.user!.userId);
 
   if (!result.ok) {
     // Keep the connection saved even if the first sync fails (e.g. a typo'd URL should
@@ -48,8 +55,10 @@ export const connect = asyncHandler(async (req: Request, res: Response) => {
 });
 
 export const syncNow = asyncHandler(async (req: Request, res: Response) => {
+  readTimetable.take(req.user!.userId);
   const result = await syncUserSchedule(req.user!.userId);
   if (!result.ok) {
+    readTimetable.release(req.user!.userId);
     throw AppError.serviceUnavailable(result.error || "Could not sync right now.", "SYNC_FAILED");
   }
   res.json({ ok: true });
@@ -63,7 +72,9 @@ export const disconnect = asyncHandler(async (req: Request, res: Response) => {
 
 // Make the subjects and regular week again from the timetable (Settings > Regular classes).
 export const rebuildRegularWeek = asyncHandler(async (req: Request, res: Response) => {
+  readTimetable.take(req.user!.userId);
   const result = await syncUserSchedule(req.user!.userId, { rebuildRegularWeek: true });
+  if (!result.ok) readTimetable.release(req.user!.userId);
   if (!result.ok) throw AppError.serviceUnavailable(result.error || "Could not sync right now.", "SYNC_FAILED");
   res.json({ ok: true });
 });
