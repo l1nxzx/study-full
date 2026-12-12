@@ -90,7 +90,7 @@ export async function activeClassIds(userId: string): Promise<string[]> {
 }
 
 /** Everyone in a class loses or gains access at once (a suspension, a deletion). */
-function forgetAllMemberships() {
+export function forgetAllMemberships() {
   membershipCache.clear();
 }
 

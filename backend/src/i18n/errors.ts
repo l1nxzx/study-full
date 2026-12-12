@@ -38,6 +38,10 @@ const MESSAGES: Record<string, string> = {
   "An account with this email already exists": "Účet s týmto e-mailom už existuje",
   "Invalid email or password": "Nesprávny e-mail alebo heslo",
   "Current password is incorrect": "Súčasné heslo je nesprávne",
+  "The password is not right.": "Heslo nie je správne.",
+  "The superadmin account can't be deleted here. Remove the role in the database first.": "Účet superadmina sa tu zmazať nedá. Najprv mu v databáze odober rolu.",
+  "Agree to the Terms of use to create an account": "Na vytvorenie účtu musíš súhlasiť s podmienkami používania",
+  "Confirm your age to create an account": "Na vytvorenie účtu potvrď svoj vek",
 
   // Admin.
   "Only the superadmin can do this.": "Toto môže urobiť iba superadmin.",

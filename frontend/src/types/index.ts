@@ -32,6 +32,8 @@ export interface User {
   /** The superadmin allowed this account to create classes. */
   canCreateClasses?: boolean;
   preferences?: Preferences;
+  /** False until the current Terms of use are agreed to (components/legal/TermsGate.tsx). */
+  termsAccepted?: boolean;
 }
 
 export interface Subject {

@@ -6,6 +6,7 @@ import { AiAllowanceSection } from "@/components/settings/AiAllowanceSection";
 import { RegularClassesCard } from "@/components/settings/RegularClassesCard";
 import { ScheduleIntegrationCard } from "@/components/settings/ScheduleIntegrationCard";
 import { SettingsSection } from "@/components/settings/SettingsSection";
+import { YourDataSection } from "@/components/settings/YourDataSection";
 import { InlineError } from "@/components/shared/EmptyState";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -287,6 +288,8 @@ export function SettingsPage() {
           </Button>
         </form>
       </SettingsSection>
+
+      <YourDataSection />
 
       <SettingsSection title={s.logOut} description={s.logOutDescription}>
         <div>

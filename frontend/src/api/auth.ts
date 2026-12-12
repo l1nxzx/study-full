@@ -11,8 +11,24 @@ export function login(email: string, password: string) {
 }
 
 // Signing up needs a referral code, or a class's invite code (the account then joins that class).
+// `acceptTerms` and `ageConfirmed` are the two boxes ticked on the form; the server refuses without them.
 export function register(email: string, password: string, access: { referralCode: string } | { classInvite: string }) {
-  return apiClient.post<AuthResponse>("/auth/register", { email, password, ...access }).then((r) => r.data);
+  return apiClient
+    .post<AuthResponse>("/auth/register", { email, password, ...access, acceptTerms: true, ageConfirmed: true })
+    .then((r) => r.data);
+}
+
+export function acceptTerms() {
+  return apiClient.post<User>("/auth/accept-terms", { accept: true }).then((r) => r.data);
+}
+
+/** Everything the server keeps about the account, as a JSON file. */
+export function exportData() {
+  return apiClient.get<Blob>("/auth/export", { responseType: "blob" }).then((r) => r.data);
+}
+
+export function deleteAccount(password: string) {
+  return apiClient.post("/auth/delete-account", { password });
 }
 
 export function getMe() {
