@@ -280,6 +280,14 @@ export async function openSharedNote(token: string, viewer: Viewer) {
   ]);
   const published = note.linkVersion === "published" ? (note.published as PublishedMeta | undefined) : undefined;
   const ownerData = owner.data();
+  // Reaching you through a class (or a group of one): which, and the subject it goes under for you
+  // (a class share always carries its subject; otherwise only when the owner shares it).
+  const via = role !== "owner" ? ((note.sharedClasses ?? []) as SharedClass[]).find((c) => reaches(c, viewer)) : undefined;
+  const viaClassDoc = via ? await groupsCollection.doc(via.classId).get() : null;
+  const placement =
+    viewer && role !== "owner"
+      ? (await placeSharedNotes(viewer.userId, [{ id: note.id, userId: note.userId, subjectId: note.subjectId ?? null, shareSubject: Boolean(via) || note.shareSubject !== false }])).get(note.id)
+      : undefined;
   // The owner's address is shown only to people the note was shared with by name, never on an open link.
   const listed = role !== "owner" && (note.sharedEmails ?? []).includes(viewer?.email?.toLowerCase());
   return {
@@ -290,6 +298,11 @@ export async function openSharedNote(token: string, viewer: Viewer) {
     allowCopy: role !== "viewer" || note.allowCopy !== false,
     // In this account's own notes list.
     saved: Boolean(savedDoc?.exists),
+    viaClass: via && viaClassDoc?.exists
+      ? { classId: via.classId, name: viaClassDoc.data()!.name as string, groupName: via.group ? await groupLabel(via.classId, via.group.questionId, via.group.answerId) : null }
+      : null,
+    // Your subject it goes under, if any.
+    subjectId: placement?.subjectId ?? null,
     // "published": this is the version the owner published; "live": the note as it is now.
     showing: showsPublished(note, role) ? ("published" as const) : ("live" as const),
     // The published version, when the link shows one (editors are told viewers see it).
@@ -404,7 +417,13 @@ export async function listSavedSharedNotes(viewer: AuthPayload) {
   const ownerIds = [...new Set([...byId.values()].map((n) => n.userId as string))];
   const ownerDocs = ownerIds.length ? await db.getAll(...ownerIds.map((id) => users.doc(id))) : [];
   const owners = new Map(ownerDocs.map((d) => [d.id, (d.data()?.name as string | undefined) ?? null]));
-  const placed = await placeSharedNotes(viewer.userId, [...byId.values()].filter((n) => n.userId !== viewer.userId));
+  // A note that also reaches you through a class always carries its subject.
+  const placed = await placeSharedNotes(
+    viewer.userId,
+    [...byId.values()]
+      .filter((n) => n.userId !== viewer.userId)
+      .map((n) => ({ ...n, shareSubject: ((n.sharedClasses ?? []) as SharedClass[]).some((c) => reaches(c, viewer)) || n.shareSubject !== false }))
+  );
 
   return Promise.all(
     refs.map(async (ref) => {
@@ -474,7 +493,8 @@ export async function listClassNotes(user: AuthPayload, classId: string) {
   const docs = snapshot.docs.map((d) => ({ id: d.id, ...d.data() }) as any);
   const ownerIds = [...new Set(docs.map((n) => n.userId as string))];
   const ownerDocs = ownerIds.length ? await db.getAll(...ownerIds.map((id) => users.doc(id))) : [];
-  const owners = new Map(ownerDocs.map((d) => [d.id, { name: (d.data()?.name as string | undefined) ?? null, email: (d.data()?.email as string | undefined) ?? null }]));
+  // Classmates see each other's names, not their addresses.
+  const owners = new Map(ownerDocs.map((d) => [d.id, { name: (d.data()?.name as string | undefined) ?? null, email: null as string | null }]));
   const rows = await Promise.all(
     docs.map(async (n) => {
       const role = roleFor(n, viewer);
@@ -524,7 +544,8 @@ export async function classNotesForMe(user: AuthPayload) {
   const docs = [...found.values()].filter((n) => n.userId !== viewer.userId);
   const ownerIds = [...new Set(docs.map((n) => n.userId as string))];
   const ownerDocs = ownerIds.length ? await db.getAll(...ownerIds.map((id) => users.doc(id))) : [];
-  const owners = new Map(ownerDocs.map((d) => [d.id, { name: (d.data()?.name as string | undefined) ?? null, email: (d.data()?.email as string | undefined) ?? null }]));
+  // Classmates see each other's names, not their addresses.
+  const owners = new Map(ownerDocs.map((d) => [d.id, { name: (d.data()?.name as string | undefined) ?? null, email: null as string | null }]));
   const rows = await Promise.all(
     docs.map(async (n) => {
       const via = ((n.sharedClasses ?? []) as SharedClass[]).find((c) => reaches(c, viewer));
@@ -553,4 +574,24 @@ export async function classNotesForMe(user: AuthPayload) {
 export async function chooseSharedNoteSubject(user: AuthPayload, noteId: string, subjectId: string | null | undefined) {
   await getReadableNote(user, noteId);
   await chooseSubject(user.userId, noteId, subjectId);
+}
+
+/**
+ * Where each of these notes opens for this person: their own (`own`), through its share link
+ * (`token`), or nowhere (`none`: they may take a class test without being able to open its notes).
+ */
+export async function noteAccessFor(userId: string, noteIds: string[]) {
+  const out = new Map<string, { kind: "own" | "shared" | "none"; token: string | null }>();
+  if (!noteIds.length) return out;
+  const email = (await users.doc(userId).get()).data()?.email as string | undefined;
+  const viewer = await withClasses({ userId, email: email ?? "" });
+  const docs = await db.getAll(...noteIds.map((id) => notes.doc(id)));
+  for (const doc of docs) {
+    const note = doc.exists ? ({ id: doc.id, ...doc.data() } as any) : null;
+    const role = note ? roleFor(note, viewer) : null;
+    if (role === "owner") out.set(doc.id, { kind: "own", token: null });
+    else if (role && note.shareToken) out.set(doc.id, { kind: "shared", token: note.shareToken as string });
+    else out.set(doc.id, { kind: "none", token: null });
+  }
+  return out;
 }

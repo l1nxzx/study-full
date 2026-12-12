@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { format, formatDistanceToNow, parseISO } from "date-fns";
 import { useState } from "react";
-import { Users, X } from "lucide-react";
+import { Lock, Users, X } from "lucide-react";
 import { Link, Navigate, useNavigate, useParams } from "react-router-dom";
 import { getErrorMessage } from "@/api/client";
 import * as testsApi from "@/api/tests";
@@ -335,13 +335,30 @@ export function TestPage() {
           <section>
             <h2 className="group-label border-b border-rule pb-2">{t.tests.test.covers}</h2>
             <ul className="divide-y divide-rule">
-              {test.noteIds.map((noteId, i) => (
-                <li key={noteId}>
-                  <Link to={`/notes/${noteId}`} className="block truncate py-2 font-serif text-[0.9375rem] text-fg hover:text-accent">
-                    {test.noteTitles[i] ?? t.tests.test.noteFallback}
-                  </Link>
-                </li>
-              ))}
+              {test.noteIds.map((noteId, i) => {
+                const access = test.noteAccess?.[i] ?? { kind: "own" as const, token: null };
+                const title = test.noteTitles[i] ?? t.tests.test.noteFallback;
+                return (
+                  <li key={noteId}>
+                    {access.kind === "none" ? (
+                      // You can take the test, but this note isn't shared with you.
+                      <span className="block py-2" title={t.tests.test.noteNotShared}>
+                        <span className="flex items-center gap-1.5 truncate font-serif text-[0.9375rem] text-fg-muted">
+                          <Lock className="size-3.5 shrink-0 text-fg-faint" aria-hidden /> {title}
+                        </span>
+                        <span className="block text-meta text-fg-faint">{t.tests.test.noteNotShared}</span>
+                      </span>
+                    ) : (
+                      <Link
+                        to={access.kind === "own" ? `/notes/${noteId}` : `/shared/${access.token}`}
+                        className="block truncate py-2 font-serif text-[0.9375rem] text-fg hover:text-accent"
+                      >
+                        {title}
+                      </Link>
+                    )}
+                  </li>
+                );
+              })}
             </ul>
           </section>
         </aside>

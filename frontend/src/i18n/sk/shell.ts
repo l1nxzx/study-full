@@ -122,7 +122,6 @@ export const shell: Messages["shell"] = {
     full: "Táto trieda je už plná.",
     linkOff: "Tento pozývací odkaz už neplatí. Požiadaj niekoho z triedy o nový.",
     members: (count: number, max: number) => `${count} z ${max} ${max === 1 ? "člena" : "členov"}`,
-    runBy: (name: string) => ` · správca: ${name}`,
     alreadyMember: "Už si v tejto triede: otvoriť",
     whatYouSee: "Uvidíš poznámky a testy zdieľané s triedou. Tvoje vlastné poznámky a výsledky zostanú súkromné.",
     cantSignUp: "Táto trieda už neprijíma nové účty. Ak už účet máš, prihlás sa a pripoj sa.",

@@ -1,9 +1,11 @@
 import { formatDistanceToNow, parseISO } from "date-fns";
-import { BookmarkMinus, BookmarkPlus, Eye, Lock, MessagesSquare, Pencil, Sparkles } from "lucide-react";
+import { ArrowLeft, BookmarkMinus, BookmarkPlus, Eye, Lock, MessagesSquare, Pencil, Sparkles, Users } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 import axios from "axios";
 import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { Link, Navigate, useParams } from "react-router-dom";
+import { SubjectLabel } from "@/components/shared/SubjectSwatch";
+import { useSubjects } from "@/hooks/useSubjects";
 import { uploadSharedFigure } from "@/api/sharing";
 import { Page } from "@/components/layout/PageHeader";
 import { NoteAssetsProvider } from "@/components/notes/figure/NoteAssets";
@@ -43,14 +45,35 @@ function Meta({ data }: { data: SharedNote }) {
   const t = useT();
   const ts = t.notes.sharedNote;
   const owner = ownerLabel(data.owner);
+  // Your subject for it (as your own notes show theirs), and whether it reached you through a class.
+  const { data: subjects } = useSubjects();
+  const subject = data.subjectId ? subjects?.find((s) => s.id === data.subjectId) : undefined;
   const updated = data.note.updatedAt ? formatDistanceToNow(parseISO(data.note.updatedAt), { addSuffix: true, locale: dateLocale() }) : null;
   return (
     <p className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1 text-[0.8125rem] text-fg-muted">
-      {owner && (
+      {subject && (
         <>
-          <span>{ts.sharedBy(owner)}</span>
+          <Link to={`/subjects/${subject.id}`} className="min-w-0 rounded-sm transition-colors hover:text-fg">
+            <SubjectLabel name={subject.name} color={subject.color} />
+          </Link>
           <span aria-hidden className="text-fg-faint">·</span>
         </>
+      )}
+      {data.viaClass ? (
+        <>
+          <span className="inline-flex items-center gap-1.5">
+            <Users className="size-3.5" aria-hidden />
+            {ts.fromClass(data.viaClass.groupName ? `${data.viaClass.name} · ${data.viaClass.groupName}` : data.viaClass.name, owner)}
+          </span>
+          <span aria-hidden className="text-fg-faint">·</span>
+        </>
+      ) : (
+        owner && (
+          <>
+            <span>{ts.sharedBy(owner)}</span>
+            <span aria-hidden className="text-fg-faint">·</span>
+          </>
+        )
       )}
       <span>{formatDateLong(data.note.date)}</span>
       {data.showing === "published" && data.published ? (
@@ -290,6 +313,7 @@ export function SharedNotePage() {
   const { token = "" } = useParams<{ token: string }>();
   const { data, isLoading, error } = useSharedNote(token);
   const ts = useT().notes.sharedNote;
+  const allNotesLabel = useT().notes.note.allNotes;
   const autosave = useAutosaveSharedNote(token);
   const queryClient = useQueryClient();
   const { setActiveNote, open: openAiPanel, toolMode, setToolMode } = useAiPanel();
@@ -353,7 +377,14 @@ export function SharedNotePage() {
   return (
     <Page width="reading">
       <header className="mb-10">
-        <h1 className="material-title">{data.note.title}</h1>
+        <div className="flex items-start gap-1.5">
+          <Button variant="ghost" size="icon-sm" className="-ml-2 mt-1.5 shrink-0" asChild>
+            <Link to="/notes" aria-label={allNotesLabel} title={allNotesLabel}>
+              <ArrowLeft />
+            </Link>
+          </Button>
+          <h1 className="material-title min-w-0">{data.note.title}</h1>
+        </div>
         <Meta data={data} />
         <div className="-ml-2.5 mt-3 flex flex-wrap items-center gap-1">
           {!canEdit && <AccessBadge role={data.role} />}

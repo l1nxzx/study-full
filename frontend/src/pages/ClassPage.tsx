@@ -1,5 +1,5 @@
 import { useT } from "@/i18n";
-import { ArrowLeft, Check, Copy, Crown, RefreshCw } from "lucide-react";
+import { ArrowLeft, Check, Copy, RefreshCw } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Navigate, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import * as api from "@/api/classGroups";
@@ -50,7 +50,7 @@ function PeopleTab({ cls, isAdmin }: { cls: ClassDetail; isAdmin: boolean }) {
     const action = confirm.kind === "remove" ? remove : makeAdmin;
     action.mutate(confirm.member.userId, {
       onSuccess: () => {
-        toast({ title: confirm.kind === "remove" ? c.removed(confirm.member.email) : c.nowAdmin(confirm.member.email) });
+        toast({ title: confirm.kind === "remove" ? c.removed(confirm.member.name ?? confirm.member.email ?? "") : c.nowAdmin(confirm.member.name ?? confirm.member.email ?? "") });
         setConfirm(null);
       },
       onError: (err) => toast({ title: c.didNotWork, description: getErrorMessage(err), variant: "destructive" }),
@@ -94,23 +94,21 @@ function PeopleTab({ cls, isAdmin }: { cls: ClassDetail; isAdmin: boolean }) {
           {cls.members.map((m) => (
             <li key={m.userId} className="flex items-center gap-3 py-2">
               <span aria-hidden className="flex size-7 shrink-0 items-center justify-center rounded-full bg-tint text-meta font-medium uppercase text-fg-muted">
-                {(m.name || m.email).slice(0, 1)}
+                {(m.name || m.email || "?").slice(0, 1)}
               </span>
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-sm text-fg">
-                  {m.name ?? m.email}
+                  {m.name ?? m.email ?? c.aClassmate}
                   {m.userId === user?.id && <span className="text-fg-faint">{c.youSuffix}</span>}
                 </span>
-                {m.name && <span className="block truncate text-meta text-fg-faint">{m.email}</span>}
+                {m.name && m.email && <span className="block truncate text-meta text-fg-faint">{m.email}</span>}
               </span>
               {m.role === "admin" && (
-                <span className="flex shrink-0 items-center gap-1 text-meta text-fg-muted">
-                  <Crown className="size-3.5" /> {c.admin}
-                </span>
+                <span className="shrink-0 text-meta text-fg-muted">{c.admin}</span>
               )}
               {isAdmin && m.role !== "admin" && (
                 <MoreMenu
-                  label={c.actionsFor(m.email)}
+                  label={c.actionsFor(m.name ?? m.email ?? "")}
                   items={[
                     { label: c.makeClassAdmin, onSelect: () => setConfirm({ kind: "admin", member: m }) },
                     { label: c.removeFromClass, onSelect: () => setConfirm({ kind: "remove", member: m }), destructive: true },
@@ -126,7 +124,7 @@ function PeopleTab({ cls, isAdmin }: { cls: ClassDetail; isAdmin: boolean }) {
       <ConfirmDialog
         open={confirm !== null}
         onOpenChange={(o) => !o && setConfirm(null)}
-        title={confirm?.kind === "remove" ? c.removeTitle(confirm.member.email) : c.makeAdminTitle(confirm?.member.email ?? "")}
+        title={confirm?.kind === "remove" ? c.removeTitle(confirm.member.name ?? confirm.member.email ?? "") : c.makeAdminTitle(confirm?.member.name ?? confirm?.member.email ?? "")}
         description={
           confirm?.kind === "remove"
             ? c.removeDescription
@@ -343,7 +341,7 @@ export function ClassPage() {
                   {isAdmin ? ts.managePeople : ts.allPeople}
                 </Button>
               </div>
-              <p className="py-2 text-[0.8125rem] leading-relaxed text-fg-muted">{cls.members.map((m) => m.name ?? m.email.split("@")[0]).join(", ")}</p>
+              <p className="py-2 text-[0.8125rem] leading-relaxed text-fg-muted">{cls.members.map((m) => m.name ?? m.email?.split("@")[0] ?? c.aClassmate).join(", ")}</p>
             </section>
           </aside>
         </div>

@@ -58,6 +58,14 @@ function openOverlay(onBack: Entry["onBack"]): number {
   return id;
 }
 
+// Whether the router is still loading a page it's going to (set by router/index.tsx). A page
+// loaded on first use hasn't changed the address yet when a menu item that opens it closes the
+// menu; removing the menu's entry then would undo that navigation.
+let navigationPending: () => boolean = () => false;
+export function setNavigationPendingCheck(check: () => boolean) {
+  navigationPending = check;
+}
+
 function releaseOverlay(id: number) {
   const index = stack.findIndex((e) => e.id === id);
   if (index === -1) return; // Closed by Back: its entry is already gone.
@@ -65,6 +73,7 @@ function releaseOverlay(id: number) {
   // Wait a tick: if the overlay closed because of a navigation, the router has pushed its own
   // entry by then and this one stays behind (skipped later) instead of undoing the navigation.
   setTimeout(() => {
+    if (navigationPending()) return; // left behind, skipped by a later Back
     if (markerOf(window.history.state) === id) {
       ignoredPops++;
       window.history.back();

@@ -163,12 +163,13 @@ export async function getClass(userId: string, classId: string) {
     members: list.docs
       .map((m) => ({
         userId: m.data().userId as string,
-        email: m.data().email as string,
+        // Members see each other's names only; the admin also sees addresses.
+        email: me.role === "admin" || m.data().userId === userId ? (m.data().email as string) : null,
         name: names.get(m.data().userId) ?? null,
         role: m.data().role as Role,
         joinedAt: m.data().joinedAt as string,
       }))
-      .sort((a, b) => (a.role === b.role ? a.email.localeCompare(b.email) : a.role === "admin" ? -1 : 1)),
+      .sort((a, b) => (a.role === b.role ? (a.name ?? a.email ?? "").localeCompare(b.name ?? b.email ?? "") : a.role === "admin" ? -1 : 1)),
     invite:
       me.role === "admin"
         ? { code: d.inviteCode as string, enabled: d.inviteEnabled !== false, signupsLeft: Math.max(0, MAX_INVITE_SIGNUPS - (d.inviteSignups ?? 0)) }
@@ -305,11 +306,9 @@ export async function invitePreview(code: string, viewer?: AuthPayload) {
   const doc = await classByInvite(code);
   if (!doc) throw new AppError(404, "INVITE_NOT_FOUND", "This invite link doesn't work. Check it was copied whole, or ask for a new one.");
   const d = doc.data();
-  const admin = (await users.doc(d.adminId).get()).data();
   const problem = inviteProblem(d);
   return {
     className: d.name as string,
-    adminName: (admin?.name as string | undefined) ?? null,
     memberCount: (d.memberCount ?? 0) as number,
     maxMembers: (d.maxMembers ?? MAX_MEMBERS) as number,
     // Why it can't be used, if it can't: "off" or "full".

@@ -3,7 +3,7 @@ import { AppError } from "../utils/AppError";
 import { stripForTesting } from "../utils/noteMarkup";
 import type { CreateTestInput, SaveTestAnswersInput } from "../models/test.model";
 import * as aiService from "./openai.service";
-import { getReadableNote } from "./sharing.service";
+import { getReadableNote, noteAccessFor } from "./sharing.service";
 import { activeClassIds } from "./classGroups.service";
 import { getConfig as getClassQuestions, groupKey, groupLabel, groupsOf } from "./classQuestions.service";
 import type { AuthPayload } from "../types";
@@ -268,9 +268,12 @@ export async function getTest(userId: string, id: string) {
   const attempts = attemptsSnap.docs
     .map((d) => attemptSummary(d.id, d.data()))
     .sort((a, b) => String(b.startedAt).localeCompare(String(a.startedAt)));
+  // How each of its notes opens for you (someone taking a class test may not be able to open them).
+  const access = await noteAccessFor(userId, (data.noteIds ?? []) as string[]);
   return {
     ...testSummary(doc.id, data),
     questions: (data.questions as StoredQuestion[]).map((q) => publicQuestion(q, false)),
+    noteAccess: ((data.noteIds ?? []) as string[]).map((id) => access.get(id) ?? { kind: "none" as const, token: null }),
     attempts,
     // Whether this is your own test (you can share, write again or delete it), and who it is shared with.
     mine: data.userId === userId,

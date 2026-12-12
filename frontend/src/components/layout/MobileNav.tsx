@@ -184,10 +184,8 @@ export function BottomNav() {
       </nav>
       {tip && (
         <div className="fixed inset-0 z-50 animate-[scrim-in_200ms_ease-out] bg-[oklch(0.14_0.01_265/0.55)] lg:hidden" onClick={closeTip} role="dialog" aria-label={t.shell.layout.classesMovedTitle}>
-          <div
-            className="absolute w-64 -translate-x-1/2 rounded-md border border-rule bg-raised px-4 py-3 shadow-lg"
-            style={{ left: Math.min(Math.max(tip.left, 140), window.innerWidth - 140), bottom: tip.bottom }}
-          >
+          <div className="absolute w-64 -translate-x-1/2" style={{ left: Math.min(Math.max(tip.left, 140), window.innerWidth - 140), bottom: tip.bottom }}>
+          <div className="pop-in relative rounded-md border border-rule bg-raised px-4 py-3 shadow-lg">
             <p className="text-sm font-medium text-fg">{t.shell.layout.classesMovedTitle}</p>
             <p className="mt-1 text-[0.8125rem] leading-relaxed text-fg-muted">{t.shell.layout.classesMovedText}</p>
             <p className="mt-2 text-meta text-accent">{t.shell.layout.gotIt}</p>
@@ -196,6 +194,7 @@ export function BottomNav() {
               className="absolute -bottom-1.5 size-3 rotate-45 border-b border-r border-rule bg-raised"
               style={{ left: `calc(${tip.left - Math.min(Math.max(tip.left, 140), window.innerWidth - 140)}px + 50% - 6px)` }}
             />
+          </div>
           </div>
         </div>
       )}

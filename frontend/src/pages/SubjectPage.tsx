@@ -97,17 +97,19 @@ export function SubjectPage() {
 
       <div className="grid grid-cols-1 gap-x-14 gap-y-12 @4xl:grid-cols-[minmax(0,1fr)_18rem]">
         <div className="min-w-0 space-y-12">
+          {/* Your notes and the ones shared with you in this subject, newest first; shared ones are marked. */}
           <Section title={tp.notes} description={subject.noteCount > subject.recentNotes.length ? tp.mostRecent : undefined}>
-            {subject.recentNotes.length === 0 ? (
-              <EmptyState
-                title={tp.noNotesTitle}
-                description={tp.noNotesDescription}
-              />
+            {subject.recentNotes.length + savedHere.length + classNotesHere.length === 0 ? (
+              <EmptyState title={tp.noNotesTitle} description={tp.noNotesDescription} />
             ) : (
               <div className="divide-y divide-rule">
-                {subject.recentNotes.map((note) => (
-                  <NoteRow key={note.id} note={note} subject={subject} showSubject={false} />
-                ))}
+                {[
+                  ...subject.recentNotes.map((note) => ({ date: note.date, el: <NoteRow key={note.id} note={note} subject={subject} showSubject={false} /> })),
+                  ...savedHere.map((note) => ({ date: note.date ?? note.addedAt.slice(0, 10), el: <SavedNoteRow key={`s-${note.noteId}`} note={note} onRemove={() => undefined} /> })),
+                  ...classNotesHere.map((note) => ({ date: note.date, el: <ClassNoteRow key={`n-${note.id}`} note={note} showSubject={false} /> })),
+                ]
+                  .sort((x, y) => y.date.localeCompare(x.date))
+                  .map((x) => x.el)}
               </div>
             )}
             {subject.noteCount > subject.recentNotes.length && (
@@ -117,15 +119,9 @@ export function SubjectPage() {
             )}
           </Section>
 
-          {(savedHere.length > 0 || classNotesHere.length > 0 || classTests.length > 0) && (
-            <Section title={tp.fromClasses} description={tp.fromClassesHint}>
+          {classTests.length > 0 && (
+            <Section title={tp.classTests}>
               <div className="divide-y divide-rule">
-                {savedHere.map((note) => (
-                  <SavedNoteRow key={`s-${note.noteId}`} note={note} onRemove={() => undefined} />
-                ))}
-                {classNotesHere.map((note) => (
-                  <ClassNoteRow key={`n-${note.id}`} note={note} showSubject={false} />
-                ))}
                 {classTests.map((test) => (
                   <ClassTestRow key={`t-${test.id}`} test={test} showSubject={false} />
                 ))}

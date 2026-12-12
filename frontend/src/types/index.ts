@@ -220,6 +220,10 @@ export interface SharedNote {
   allowCopy: boolean;
   /** In this account's own notes list (signed in only). */
   saved: boolean;
+  /** Reaching you through a class (or one group of it). */
+  viaClass: { classId: string; name: string; groupName: string | null } | null;
+  /** Your subject it goes under, if any. */
+  subjectId: string | null;
   /** "published": the page shows the version the owner published; "live": the note as it is now. */
   showing: LinkVersion;
   /** The version viewers see when the link shows a published one (editors still edit the live note). */
@@ -323,7 +327,8 @@ export interface ClassSummary {
 
 export interface ClassMember {
   userId: string;
-  email: string;
+  /** Only the admin (and you, for yourself) sees addresses. */
+  email: string | null;
   name: string | null;
   role: ClassRole;
   joinedAt: string;
@@ -353,7 +358,6 @@ export interface ClassNote {
 export interface InvitePreview {
   classId: string;
   className: string;
-  adminName: string | null;
   memberCount: number;
   maxMembers: number;
   /** Why it can't be used now, if it can't. */

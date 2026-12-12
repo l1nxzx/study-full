@@ -129,7 +129,8 @@ export async function questionsView(userId: string, classId: string) {
     for (const q of visibleQuestions(config.questions, m.answers)) {
       const a = m.answers[q.id];
       if (!a) continue;
-      (groupMembers[groupKey(q.id, a)] ??= []).push(m.name ?? m.email.split("@")[0]);
+      // Names only (an empty one: someone who hasn't set a name; the app shows "A classmate").
+      (groupMembers[groupKey(q.id, a)] ??= []).push(m.name ?? (isAdmin ? m.email : ""));
     }
   }
   const unansweredMembers = memberAnswers
