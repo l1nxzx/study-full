@@ -41,6 +41,7 @@ export async function recordAdminAction(actorId: string, action: string, target:
   const [actor, targetEmail] = await Promise.all([emailOf(actorId), action.startsWith("user.") ? emailOf(target) : Promise.resolve(null)]);
   notify("admin", {
     title: TITLES[action] ?? action,
+    accountId: action.startsWith("user.") ? target : null,
     fields: [
       ["By", actorId === "system" ? "Automatic (detection rules)" : (actor ?? actorId)],
       ["Account", targetEmail],

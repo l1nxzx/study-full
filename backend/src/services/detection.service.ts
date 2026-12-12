@@ -215,6 +215,7 @@ export async function addRisk(userId: string, rule: string, points: number, deta
     recordEventFor("risk_rising", { userId, email: f.email, ip: null, path: "detection" }, `score ${Math.round(after)}`);
     notify("minor", {
       title: "Account risk rising",
+      accountId: userId,
       fields: [["Account", f.email], ["Risk score", Math.round(after)], ["Latest", `${rule}${detail ? ` (${detail})` : ""}`], ["Recent reasons", summary(reasons)]],
       hint: `At ${SUSPEND_AT} the account is suspended automatically.`,
     });
@@ -234,6 +235,7 @@ async function maybeSuspend(userId: string, f: AccountFacts, score: number, reas
     if (onceEvery(`would-suspend|${userId}`, 6 * HOUR)) {
       notify("major", {
         title: "Account over the suspension threshold",
+        accountId: userId,
         fields: [["Account", f.email], ["Risk score", Math.round(score)], ["Reasons", summary(reasons)]],
         hint: "Automatic suspension is off: check the account in the admin panel and disable it if needed.",
       });
@@ -248,6 +250,7 @@ async function maybeSuspend(userId: string, f: AccountFacts, score: number, reas
   await recordAdminAction("system", "user.auto_suspend", userId, { score: Math.round(score), reasons: summary(reasons) });
   notify("major", {
     title: "Account suspended automatically",
+    accountId: userId,
     fields: [["Account", f.email], ["Account id", userId], ["Risk score", Math.round(score)], ["Reasons", summary(reasons)]],
     hint: "Its sessions are ended. If it's a mistake, enable it again in the admin panel and mark it trusted.",
   });
@@ -348,6 +351,7 @@ async function onNewDevice(userId: string, email: string, c: ClientInfo, req: Re
     recordEventFor("new_admin_device", { userId, email, ip: c.ip, path }, describeAgent(c.userAgent));
     notify("major", {
       title: "New device on the superadmin account",
+      accountId: userId,
       fields: [["Account", email], ["Device", describeAgent(c.userAgent)], ["Address", c.ip], ["Time zone", c.timeZone]],
       hint: "If this wasn't you: change the password now (it ends every other session).",
     });
@@ -357,6 +361,7 @@ async function onNewDevice(userId: string, email: string, c: ClientInfo, req: Re
     void addRisk(userId, "many_devices", 25, null);
     notify("major", {
       title: "Many devices on one account",
+      accountId: userId,
       fields: [["Account", email], ["New devices today", recent], ["Latest", `${describeAgent(c.userAgent)}, ${c.ip ?? "?"}`]],
       hint: "A shared or stolen account. Check its devices in the admin panel.",
     });
@@ -391,7 +396,7 @@ export async function onSignUp(req: Request, userId: string, email: string) {
     recordEventFor("signup_burst", { userId, email, ip: c.ip, path: "POST /api/auth/register" }, `${byDevice} sign-ups from one device today`);
     void addRisk(userId, "signup_burst", 40, `${byDevice} from one device`);
     if (onceEvery(`signup-device-alert|${c.deviceId}`, 6 * HOUR)) {
-      notify("major", { title: "Several sign-ups from one device", fields: [["Sign-ups today", byDevice], ["Latest", email], ["Address", c.ip]], hint: "Someone may be making accounts in bulk. Revoke the referral code if so." });
+      notify("major", { accountId: userId, title: "Several sign-ups from one device", fields: [["Sign-ups today", byDevice], ["Latest", email], ["Address", c.ip]], hint: "Someone may be making accounts in bulk. Revoke the referral code if so." });
     }
   } else if (byIp >= 4 && onceEvery(`signup-ip-alert|${c.ip}`, 6 * HOUR)) {
     recordEventFor("signup_burst", { userId, email, ip: c.ip, path: "POST /api/auth/register" }, `${byIp} sign-ups from one address today`);

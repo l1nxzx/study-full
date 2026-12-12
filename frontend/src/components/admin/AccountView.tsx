@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { format, formatDistanceToNow, parseISO } from "date-fns";
 import { ArrowLeft } from "lucide-react";
 import { useState, type ReactNode } from "react";
-import { useSearchParams } from "react-router-dom";
+import { useAccountParam } from "@/hooks/useAccountParam";
 import * as adminApi from "@/api/admin";
 import { getErrorMessage } from "@/api/client";
 import { ResetPasswordDialog } from "@/components/admin/ResetPasswordDialog";
@@ -25,22 +25,6 @@ import { cn } from "@/lib/utils";
 
 const ago = (iso: string | null | undefined) => (iso ? formatDistanceToNow(parseISO(iso), { addSuffix: true, locale: dateLocale() }) : "");
 const day = (iso: string | null | undefined) => (iso ? format(parseISO(iso), tr().account.admin.whenPattern, { locale: dateLocale() }) : "");
-
-export function useAccountParam() {
-  const [params, setParams] = useSearchParams();
-  const id = params.get("account");
-  const open = (userId: string) => {
-    const next = new URLSearchParams(params);
-    next.set("account", userId);
-    setParams(next);
-  };
-  const close = () => {
-    const next = new URLSearchParams(params);
-    next.delete("account");
-    setParams(next, { replace: true });
-  };
-  return { id, open, close };
-}
 
 /** An email that opens the account. Without the id, it is found by the email in the account list. */
 export function AccountLink({ userId, email, className }: { userId?: string | null; email: string | null; className?: string }) {

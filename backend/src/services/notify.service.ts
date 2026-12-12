@@ -21,6 +21,8 @@ export interface Notice {
   fields?: Array<[string, string | number | null | undefined]>;
   /** One more sentence: what to do about it. */
   hint?: string;
+  /** The account it is about: the link opens it in the admin panel. */
+  accountId?: string | null;
 }
 
 function urlFor(channel: Channel): string | undefined {
@@ -33,9 +35,11 @@ export function channelsConfigured(): Record<Channel, boolean> {
 }
 
 /** Where the admin panel is, for a link in the message (the first CORS origin is the app). */
-function adminLink(): string | null {
+function adminLink(channel: Channel, accountId?: string | null): string | null {
   const origin = env.CORS_ORIGIN.split(",")[0]?.trim();
-  return origin && /^https?:\/\//.test(origin) ? `${origin.replace(/\/$/, "")}/admin?tab=security` : null;
+  if (!origin || !/^https?:\/\//.test(origin)) return null;
+  const query = accountId ? `account=${encodeURIComponent(accountId)}` : channel === "admin" ? "tab=activity" : "tab=security";
+  return `${origin.replace(/\/$/, "")}/admin?${query}`;
 }
 
 function heading(channel: Channel, title: string): string {
@@ -44,10 +48,10 @@ function heading(channel: Channel, title: string): string {
   return `Admin action: ${title}`;
 }
 
-function lines(notice: Notice): string[] {
+function lines(channel: Channel, notice: Notice): string[] {
   const out = (notice.fields ?? []).filter(([, v]) => v !== null && v !== undefined && v !== "").map(([k, v]) => `${k}: ${String(v).slice(0, 300)}`);
   if (notice.hint) out.push(notice.hint);
-  const link = adminLink();
+  const link = adminLink(channel, notice.accountId);
   if (link) out.push(link);
   return out;
 }
@@ -55,7 +59,7 @@ function lines(notice: Notice): string[] {
 async function post(url: string, channel: Channel, notice: Notice) {
   const host = new URL(url).hostname;
   const title = heading(channel, notice.title);
-  const body = lines(notice);
+  const body = lines(channel, notice);
   let init: RequestInit;
   if (/ntfy/i.test(host)) {
     // ntfy: the title and priority as headers (urgent makes the phone ring through Do not disturb).

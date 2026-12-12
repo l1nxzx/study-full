@@ -25,15 +25,18 @@ const privacySections: LegalSection[] = [
       "Study time: how long you study, by day, subject and note, so the statistics can be shown to you.",
       "Classes and sharing: which classes you are in and your answers to a class's group questions; who you share notes and tests with, and their email addresses.",
       "AI use: how much of your daily AI allowance you have used. The text you send to an AI helper is processed to give the answer; recent answers are kept in the server's memory for a short time so the same request isn't paid for twice.",
-      "Security records: when something looks like misuse (too many attempts, refused requests, server errors), the time, your account or email, your IP address and the address requested. These are deleted after 30 days.",
+      "Devices and addresses, to protect accounts and stop abuse: a random id the app keeps on each of your devices, the browser and system (the User-Agent), the device's time zone, screen size and language, the IP addresses you use Study from, and when each was first and last seen; how and from where you signed up and last signed in.",
+      "Security records: when something looks like misuse (limits reached, refused or forbidden requests, many failed sign-ins, server errors), the time, your account or email, your IP address and the address requested. These are deleted after 30 days.",
+      "A risk score per account: points from the security rules above, halving every day.",
     ],
   },
   {
     title: "Why, and on what legal basis",
     items: [
       "To provide the app you signed up for: your account, your notes, timetable, tests, statistics, sharing and classes (GDPR article 6(1)(b), performance of the agreement in the Terms of use).",
-      "To keep Study safe and working: limits, security records and alerts to the operator about possible misuse (article 6(1)(f), legitimate interest in protecting the service and its users).",
-      "Study does not show ads, does not sell data, does not build profiles for marketing and makes no decisions about you with legal or similarly significant effects. AI marks on tests are a study aid only.",
+      "To keep Study safe and working: limits, device and address records, the risk score, security records and alerts to the operator about possible misuse or a stolen account (article 6(1)(f), legitimate interest in protecting the service, its users and their accounts).",
+      "Automatic suspension: when an account's risk score passes a set limit (for example by hitting limits again and again, guessing other people's data, or being used from many devices at once), it is suspended automatically to stop further harm, and the operator is alerted at once. A person then reviews it. If you think it was a mistake, write to the operator (below): you can explain, and the decision is reviewed by a person (GDPR article 22(3)).",
+      "Study does not show ads, does not sell data and does not build profiles for marketing. AI marks on tests are a study aid only.",
     ],
   },
   {
@@ -54,8 +57,10 @@ const privacySections: LegalSection[] = [
   {
     title: "How long it is kept",
     items: [
-      "Everything in your account is kept until you delete it or delete your account. Deleting your account removes it right away; copies in backups disappear when those backups expire.",
-      "Security records: 30 days.",
+      "Everything in your account is kept until you delete it or delete your account.",
+      "Deleting your account closes it at once (you are signed out, and what you shared stops opening for others). It is deleted for good 30 days later; until then you can restore it by signing in.",
+      "Database backups are kept for 31 days, so a deleted account or note disappears from them at the latest 31 days after it was deleted for good. Backups are used only to recover from a failure.",
+      "Devices and addresses: 90 days after they were last seen. Security records: 30 days. The risk score fades by half every day and goes with the account.",
       "The class activity log (that someone joined or left a class) and the record that a referral code was used are kept as long as the class or the code exists, so their admins can see who joined.",
     ],
   },
@@ -65,7 +70,7 @@ const privacySections: LegalSection[] = [
     items: [
       "See and download everything Study keeps about you: Settings, Your data, Download my data (GDPR articles 15 and 20).",
       "Correct it: you can change your name, notes and everything else in the app; write to the operator for anything you can't (article 16).",
-      "Delete your account and all of your data: Settings, Your data, Delete account (article 17).",
+      "Delete your account and all of your data: Settings, Your data, Delete account (article 17). It is closed at once and deleted for good after 30 days.",
       "Ask for processing to be restricted, or object to processing based on legitimate interest (articles 18 and 21).",
       "Lodge a complaint with the Office for Personal Data Protection of the Slovak Republic (Úrad na ochranu osobných údajov Slovenskej republiky, Hraničná 12, 820 07 Bratislava 27, dataprotection.gov.sk), or the authority in your own EU country.",
       "Write to the operator (below) about any of this. You'll get an answer within one month.",
@@ -151,8 +156,9 @@ const termsSections: LegalSection[] = [
   {
     title: "Suspension and ending",
     items: [
-      "You can delete your account at any time in Settings.",
+      "You can delete your account at any time in Settings. It is closed at once and deleted for good after 30 days; signing in before then restores it.",
       "The operator may suspend or close an account, or turn parts of Study off for everyone for a while, to stop misuse or protect the service. Where it's possible, you'll be told why.",
+      "Accounts that look like they are being misused are suspended automatically (see the Privacy policy, Why). A person reviews every automatic suspension; write to the operator if you think it was a mistake.",
       "If Study is ever shut down, you'll be told in advance so you can download your data.",
     ],
   },
@@ -194,7 +200,7 @@ export const legal = {
   ageConfirm: "I am 16 or older, or my parent or guardian agrees.",
   // Existing accounts, once the terms change (components/legal/TermsGate.tsx).
   gateTitle: "Terms of use and privacy",
-  gateBody: "Study now has Terms of use and a Privacy policy. Read them, then agree to keep using Study.",
+  gateBody: "The Terms of use and the Privacy policy are new or have changed. Read them, then agree to keep using Study.",
   gateAgree: "Agree and continue",
   gateAgreeing: "Saving...",
   gateFailed: "Couldn't save. Try again.",

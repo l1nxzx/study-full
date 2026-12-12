@@ -17,7 +17,9 @@ const privacySections: LegalSection[] = [
       "Čas učenia: koľko sa učíš podľa dní, predmetov a poznámok, aby sa ti dali ukázať štatistiky.",
       "Triedy a zdieľanie: v ktorých triedach si a tvoje odpovede na otázky triedy o skupinách; s kým zdieľaš poznámky a testy a ich e-mailové adresy.",
       "Používanie AI: koľko z denného limitu AI si už použil. Text, ktorý pošleš pomocníkovi s AI, sa spracuje, aby vznikla odpoveď; posledné odpovede si server krátko pamätá, aby sa tá istá požiadavka neplatila dvakrát.",
-      "Bezpečnostné záznamy: keď niečo vyzerá ako zneužitie (priveľa pokusov, odmietnuté požiadavky, chyby servera), čas, tvoj účet alebo e-mail, IP adresa a požadovaná adresa. Po 30 dňoch sa vymažú.",
+      "Zariadenia a adresy, na ochranu účtov a proti zneužitiu: náhodný identifikátor, ktorý si aplikácia uchováva v každom tvojom zariadení, prehliadač a systém (User-Agent), časové pásmo, veľkosť obrazovky a jazyk zariadenia, IP adresy, z ktorých Study používaš, a kedy sa objavili prvý a naposledy; ako a odkiaľ si sa zaregistroval a naposledy prihlásil.",
+      "Bezpečnostné záznamy: keď niečo vyzerá ako zneužitie (dosiahnuté limity, odmietnuté alebo zakázané požiadavky, veľa neúspešných prihlásení, chyby servera), čas, tvoj účet alebo e-mail, IP adresa a požadovaná adresa. Po 30 dňoch sa vymažú.",
+      "Skóre rizika každého účtu: body z bezpečnostných pravidiel vyššie, každý deň sa znížia na polovicu.",
     ],
   },
   {
@@ -25,7 +27,8 @@ const privacySections: LegalSection[] = [
     items: [
       "Aby fungovala aplikácia, do ktorej si sa zaregistroval: účet, poznámky, rozvrh, testy, štatistiky, zdieľanie a triedy (článok 6 ods. 1 písm. b) GDPR, plnenie dohody v podmienkach používania).",
       "Aby bolo Study bezpečné a fungovalo: limity, bezpečnostné záznamy a upozornenia prevádzkovateľovi na možné zneužitie (článok 6 ods. 1 písm. f), oprávnený záujem chrániť službu a jej používateľov).",
-      "Study nezobrazuje reklamy, nepredáva údaje, nevytvára profily na marketing a nerobí o tebe rozhodnutia s právnymi alebo podobne závažnými účinkami. Hodnotenie testov od AI je iba pomôcka na učenie.",
+      "Automatické pozastavenie: keď skóre rizika účtu prekročí stanovenú hranicu (napríklad opakovaným prekračovaním limitov, hádaním cudzích údajov alebo používaním z mnohých zariadení naraz), účet sa automaticky pozastaví, aby sa zabránilo ďalšej škode, a prevádzkovateľ dostane hneď upozornenie. Potom ho posúdi človek. Ak si myslíš, že ide o omyl, napíš prevádzkovateľovi (nižšie): môžeš to vysvetliť a rozhodnutie posúdi človek (článok 22 ods. 3 GDPR).",
+      "Study nezobrazuje reklamy, nepredáva údaje a nevytvára profily na marketing. Hodnotenie testov od AI je iba pomôcka na učenie.",
     ],
   },
   {
@@ -46,8 +49,10 @@ const privacySections: LegalSection[] = [
   {
     title: "Ako dlho sa uchovávajú",
     items: [
-      "Všetko v tvojom účte sa uchováva, kým to nevymažeš alebo nevymažeš účet. Vymazanie účtu ho odstráni hneď; kópie v zálohách zmiznú, keď tieto zálohy vypršia.",
-      "Bezpečnostné záznamy: 30 dní.",
+      "Všetko v tvojom účte sa uchováva, kým to nevymažeš alebo nevymažeš účet.",
+      "Vymazanie účtu ho hneď zruší (odhlásiš sa a čo si zdieľal, sa ostatným prestane otvárať). Natrvalo sa vymaže o 30 dní; dovtedy ho môžeš obnoviť prihlásením.",
+      "Zálohy databázy sa uchovávajú 31 dní, takže vymazaný účet alebo poznámka z nich zmizne najneskôr 31 dní po natrvalom vymazaní. Zálohy slúžia iba na obnovu po poruche.",
+      "Zariadenia a adresy: 90 dní od chvíle, keď sa objavili naposledy. Bezpečnostné záznamy: 30 dní. Skóre rizika sa každý deň zníži na polovicu a zaniká s účtom.",
       "Záznam o dianí v triede (že niekto do triedy vstúpil alebo z nej odišiel) a záznam o použití pozývacieho kódu sa uchovávajú, kým trieda alebo kód existuje, aby ich správcovia videli, kto sa pridal.",
     ],
   },
@@ -57,7 +62,7 @@ const privacySections: LegalSection[] = [
     items: [
       "Pozrieť si a stiahnuť všetko, čo o tebe Study uchováva: Nastavenia, Tvoje údaje, Stiahnuť moje údaje (články 15 a 20 GDPR).",
       "Opraviť ich: meno, poznámky a všetko ostatné zmeníš priamo v aplikácii; o to, čo nezmeníš sám, napíš prevádzkovateľovi (článok 16).",
-      "Vymazať účet a všetky svoje údaje: Nastavenia, Tvoje údaje, Vymazať účet (článok 17).",
+      "Vymazať účet a všetky svoje údaje: Nastavenia, Tvoje údaje, Vymazať účet (článok 17). Hneď sa zruší a natrvalo sa vymaže po 30 dňoch.",
       "Požiadať o obmedzenie spracúvania alebo namietať proti spracúvaniu na základe oprávneného záujmu (články 18 a 21).",
       "Podať sťažnosť Úradu na ochranu osobných údajov Slovenskej republiky (Hraničná 12, 820 07 Bratislava 27, dataprotection.gov.sk) alebo dozornému orgánu vo svojej krajine EÚ.",
       "Napísať prevádzkovateľovi (nižšie) o čomkoľvek z toho. Odpoveď dostaneš do jedného mesiaca.",
@@ -143,8 +148,9 @@ const termsSections: LegalSection[] = [
   {
     title: "Pozastavenie a ukončenie",
     items: [
-      "Účet môžeš kedykoľvek vymazať v Nastaveniach.",
+      "Účet môžeš kedykoľvek vymazať v Nastaveniach. Hneď sa zruší a natrvalo sa vymaže po 30 dňoch; prihlásením ho dovtedy obnovíš.",
       "Prevádzkovateľ môže pozastaviť alebo zrušiť účet alebo na chvíľu vypnúť časti Study pre všetkých, aby zastavil zneužitie alebo ochránil službu. Ak to bude možné, dozvieš sa prečo.",
+      "Účty, ktoré vyzerajú ako zneužívané, sa pozastavujú automaticky (pozri zásady ochrany osobných údajov, Prečo). Každé automatické pozastavenie posúdi človek; ak si myslíš, že ide o omyl, napíš prevádzkovateľovi.",
       "Ak by sa Study malo ukončiť, dozvieš sa to vopred, aby si si mohol stiahnuť svoje údaje.",
     ],
   },
@@ -184,7 +190,7 @@ export const legal: Messages["legal"] = {
   acceptPrivacyLink: "zásady ochrany osobných údajov",
   ageConfirm: "Mám aspoň 16 rokov alebo s tým súhlasí môj rodič či zákonný zástupca.",
   gateTitle: "Podmienky používania a súkromie",
-  gateBody: "Study má teraz podmienky používania a zásady ochrany osobných údajov. Prečítaj si ich a súhlas, aby si mohol Study používať ďalej.",
+  gateBody: "Podmienky používania a zásady ochrany osobných údajov sú nové alebo sa zmenili. Prečítaj si ich a súhlas, aby si mohol Study používať ďalej.",
   gateAgree: "Súhlasím a pokračovať",
   gateAgreeing: "Ukladá sa...",
   gateFailed: "Nepodarilo sa uložiť. Skús to znova.",
