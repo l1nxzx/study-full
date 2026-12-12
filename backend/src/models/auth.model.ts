@@ -40,6 +40,8 @@ export const preferencesSchema = z
     // and the ones you hid one by one (services/classFeed.service.ts).
     showClassNotes: z.boolean().optional(),
     hiddenClassNotes: z.array(z.string().min(1).max(64)).max(500).optional(),
+    // "Add your timetable" put off until then (ISO time).
+    timetablePromptAfter: z.string().max(40).optional(),
   })
   .strict();
 

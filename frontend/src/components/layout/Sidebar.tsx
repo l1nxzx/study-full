@@ -1,9 +1,8 @@
-import { ChartNoAxesColumn, ChevronDown, MessagesSquare, Pin, Plus, Search, Settings, Users } from "lucide-react";
+import { ChartNoAxesColumn, ChevronDown, MessagesSquare, Pin, Search, Settings, Users } from "lucide-react";
 import { useState } from "react";
 import { NavLink, useLocation, useNavigate } from "react-router-dom";
 import { BackButton } from "@/components/layout/BackButton";
 import { usePressMenu } from "@/components/shared/PressMenu";
-import { SubjectFormDialog } from "@/components/subjects/SubjectFormDialog";
 import { SubjectSwatch } from "@/components/shared/SubjectSwatch";
 import { Kbd } from "@/components/ui/kbd";
 import { useAiPanel } from "@/hooks/useAiPanel";
@@ -11,6 +10,7 @@ import { usePreferences } from "@/hooks/usePreferences";
 import { useShell } from "@/hooks/useShell";
 import { useSubjects } from "@/hooks/useSubjects";
 import { mainNavItems } from "@/lib/nav";
+import { useOpenTimetablePrompt } from "@/hooks/useTimetablePrompt";
 import { modKey } from "@/lib/platform";
 import { sectionReturnPath } from "@/lib/sectionMemory";
 import { useMyClasses } from "@/hooks/useClassGroups";
@@ -79,18 +79,6 @@ export function NavigationList({ onNavigate }: { onNavigate?: (to: string) => vo
       <div className="mt-7">
         <div className="mb-1 flex h-6 items-center justify-between pl-2.5">
           <p className="group-label text-[0.8125rem]">{t.shell.layout.subjects}</p>
-          <SubjectFormDialog
-            trigger={
-              <button
-                type="button"
-                className="flex size-7 items-center justify-center rounded-sm text-fg-faint transition-colors hover:bg-tint hover:text-fg lg:size-6"
-                aria-label={t.shell.layout.newSubject}
-                title={t.shell.layout.newSubject}
-              >
-                <Plus className="size-3.5" />
-              </button>
-            }
-          />
         </div>
         <SubjectList subjects={subjects} onNavigate={onNavigate} />
       </div>
@@ -161,8 +149,15 @@ function SubjectList({ subjects, onNavigate }: { subjects: Subject[] | undefined
   const [expanded, setExpanded] = useState(false);
   const { pathname } = useLocation();
   const t = useT();
+  const openTimetablePrompt = useOpenTimetablePrompt();
   if (!subjects) return null;
-  if (subjects.length === 0) return <p className="px-2.5 py-1 text-[0.8125rem] text-fg-faint">{t.shell.layout.noSubjects}</p>;
+  // Subjects come only from the timetable: with none, the way to add it.
+  if (subjects.length === 0)
+    return (
+      <button type="button" onClick={() => openTimetablePrompt()} className="px-2.5 py-1 text-left text-[0.8125rem] text-accent hover:underline">
+        {t.shell.layout.addTimetable}
+      </button>
+    );
 
   const byId = new Map(subjects.map((s) => [s.id, s]));
   const pinnedIds = (preferences.pinnedSubjects ?? []).filter((id) => byId.has(id));

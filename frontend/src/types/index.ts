@@ -19,6 +19,8 @@ export interface Preferences {
   showClassNotes?: boolean;
   /** Class notes you hid from Notes one by one (note ids). */
   hiddenClassNotes?: string[];
+  /** "Add your timetable" put off until then (ISO time). */
+  timetablePromptAfter?: string;
 }
 
 export interface User {

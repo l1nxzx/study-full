@@ -1,7 +1,10 @@
-import { Plus } from "lucide-react";
+import { RefreshCw } from "lucide-react";
+import { getErrorMessage } from "@/api/client";
+import { useOpenTimetablePrompt } from "@/hooks/useTimetablePrompt";
+import { useRebuildRegularWeek, useScheduleIntegrationStatus } from "@/hooks/useScheduleIntegration";
+import { useToast } from "@/hooks/useToast";
 import { useMemo, useState } from "react";
 import { ClassFormDialog } from "@/components/schedule/ClassFormDialog";
-import { CreateFromTimetableDialog } from "@/components/settings/CreateFromTimetableDialog";
 import { SettingsSection } from "@/components/settings/SettingsSection";
 import { Button } from "@/components/ui/button";
 import { useClasses } from "@/hooks/useClasses";
@@ -14,8 +17,8 @@ import type { ClassEntity } from "@/types";
 const dayOrder = (weekday: number) => (weekday + 6) % 7;
 
 /**
- * The regular weekly timetable. Its subjects are the "fixed" subjects: the school's lessons are
- * matched to them by name, and only they are created automatically from the school calendar.
+ * The regular weekly timetable, made from your EduPage timetable (backend utils/regularWeek.ts):
+ * when the link is connected, and again with Read again. Classes can be edited, not added by hand.
  */
 export function RegularClassesCard() {
   const { data: classes } = useClasses();
@@ -25,7 +28,10 @@ export function RegularClassesCard() {
     open: boolean;
     editing: ClassEntity | null;
   }>({ open: false, editing: null });
-  const [fromTimetable, setFromTimetable] = useState(false);
+  const { data: status } = useScheduleIntegrationStatus();
+  const rebuild = useRebuildRegularWeek();
+  const { toast } = useToast();
+  const openPrompt = useOpenTimetablePrompt();
   // Folded by default: the list is long, and the buttons below are what is needed most of the time.
   const [expanded, setExpanded] = useState(false);
 
@@ -105,18 +111,16 @@ export function RegularClassesCard() {
           </>
         )}
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex flex-wrap gap-2">
-            <Button variant="outline" onClick={() => setFromTimetable(true)}>
-              {t.fromTimetable}
+          {/* Only from the timetable: made when it's connected, made again here when it changes. */}
+          {status?.connected ? (
+            <Button variant="outline" onClick={() => rebuild.mutate(undefined, { onSuccess: () => toast({ title: t.readAgainDone }), onError: (err) => toast({ title: t.readAgainFailed, description: getErrorMessage(err), variant: "destructive" }) })} disabled={rebuild.isPending}>
+              <RefreshCw className={rebuild.isPending ? "animate-spin" : undefined} /> {rebuild.isPending ? t.readingAgain : t.readAgain}
             </Button>
-            <Button
-              variant="outline"
-              onClick={() => setDialog({ open: true, editing: null })}
-            >
-              <Plus />
-              {t.addClass}
+          ) : (
+            <Button variant="outline" onClick={openPrompt}>
+              {t.addTimetable}
             </Button>
-          </div>
+          )}
           {fixedSubjects.length > 0 && (
             <p className="text-meta text-fg-faint">
               {t.subjects(fixedSubjects.join(", "))}
@@ -124,10 +128,6 @@ export function RegularClassesCard() {
           )}
         </div>
       </div>
-      <CreateFromTimetableDialog
-        open={fromTimetable}
-        onOpenChange={setFromTimetable}
-      />
       <ClassFormDialog
         open={dialog.open}
         onOpenChange={(open) => setDialog((d) => ({ ...d, open }))}

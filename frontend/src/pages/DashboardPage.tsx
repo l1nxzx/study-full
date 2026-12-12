@@ -25,6 +25,9 @@ import { testTitle } from "@/lib/testLabels";
 import { cn } from "@/lib/utils";
 import type { Subject, Task } from "@/types";
 import { FRESHNESS } from "@/lib/freshness";
+import { Button } from "@/components/ui/button";
+import { useScheduleIntegrationStatus } from "@/hooks/useScheduleIntegration";
+import { useOpenTimetablePrompt } from "@/hooks/useTimetablePrompt";
 import { overviewWithStudy, useStudyOverlay } from "@/lib/statsOverlay";
 
 const FETCH_FROM = addDaysISO(todayISO(), -3);
@@ -107,6 +110,8 @@ function ContinueRow({ to, title, detail }: { to: string; title: string; detail:
 export function DashboardPage() {
   const t = useT();
   const td = t.planner.dashboard;
+  const { data: integration } = useScheduleIntegrationStatus();
+  const openTimetablePrompt = useOpenTimetablePrompt();
   const { user } = useAuth();
   const { data: classes, isPending: classesPending } = useClasses();
   const { data: subjects } = useSubjects();
@@ -195,6 +200,16 @@ export function DashboardPage() {
         </div>
       </header>
 
+      {/* Until the EduPage timetable is connected: the way to add it, quietly, at the top. */}
+      {integration && !integration.connected && (
+        <div className="-mt-4 mb-10 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-l-2 border-accent pl-3">
+          <p className="text-[0.8125rem] text-fg-muted">{t.account.timetablePrompt.text}</p>
+          <Button size="sm" variant="outline" onClick={openTimetablePrompt}>
+            {t.account.timetablePrompt.title}
+          </Button>
+        </div>
+      )}
+
       <div className="grid grid-cols-1 gap-x-14 gap-y-12 @4xl:grid-cols-[minmax(0,1fr)_17rem]">
         <div className="min-w-0 space-y-12">
           {!scheduleReady ? (
@@ -206,9 +221,9 @@ export function DashboardPage() {
             <Section title={t.common.today}>
               <Quiet>
                 {td.noTimetable}{" "}
-                <Link to="/schedule" className="text-accent underline-offset-4 hover:underline">
+                <button type="button" onClick={openTimetablePrompt} className="text-accent underline-offset-4 hover:underline">
                   {td.noTimetableLink}
-                </Link>
+                </button>
               </Quiet>
             </Section>
           ) : anchorOccurrences.length > 0 ? (

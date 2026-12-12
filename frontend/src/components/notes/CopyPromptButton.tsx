@@ -1,4 +1,6 @@
-import { Check, ClipboardCopy } from "lucide-react";
+import { Check, CircleHelp, ClipboardCopy } from "lucide-react";
+import { usePreferences } from "@/hooks/usePreferences";
+import { PROMPT_GUIDE_TIP, PromptGuide } from "./NoteGuides";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -84,11 +86,14 @@ function OptionList<T extends string>({
 // and how freely the AI may treat it. The prompt is generated per-subject so the AI has that
 // context, and the last choice is remembered on this device.
 export function CopyPromptButton({ subjectName, className }: CopyPromptButtonProps) {
-  const { common: tc, notes: { copyPrompt: t } } = useT();
+  const { common: tc, notes: { copyPrompt: t, promptGuide: tg } } = useT();
   const [open, setOpen] = useState(false);
   const [choice, setChoice] = useState(loadChoice);
   const [copied, setCopied] = useState(false);
   const [failed, setFailed] = useState(false);
+  // Its own short guide: the first time it's opened, and from the Guide button in it.
+  const { isTipDismissed, dismissTip } = usePreferences();
+  const [guide, setGuide] = useState(false);
 
   function update(next: Partial<typeof choice>) {
     const merged = { ...choice, ...next };
@@ -122,7 +127,8 @@ export function CopyPromptButton({ subjectName, className }: CopyPromptButtonPro
         onClick={() => {
           setCopied(false);
           setFailed(false);
-          setOpen(true);
+          if (isTipDismissed(PROMPT_GUIDE_TIP)) setOpen(true);
+          else setGuide(true);
         }}
         title={t.buttonTitle}
         className={cn(
@@ -137,7 +143,20 @@ export function CopyPromptButton({ subjectName, className }: CopyPromptButtonPro
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>{t.title}</DialogTitle>
+            <div className="flex items-center justify-between gap-3 pr-8">
+              <DialogTitle>{t.title}</DialogTitle>
+              <Button
+                variant="ghost"
+                size="sm"
+                className="-my-1"
+                onClick={() => {
+                  setOpen(false);
+                  setGuide(true);
+                }}
+              >
+                <CircleHelp /> {tg.button}
+              </Button>
+            </div>
             <DialogDescription>
               {t.description}
             </DialogDescription>
@@ -169,6 +188,14 @@ export function CopyPromptButton({ subjectName, className }: CopyPromptButtonPro
           </DialogFooter>
         </DialogContent>
       </Dialog>
+      <PromptGuide
+        open={guide}
+        onOpenChange={setGuide}
+        onDone={() => {
+          dismissTip(PROMPT_GUIDE_TIP);
+          setOpen(true);
+        }}
+      />
     </>
   );
 }

@@ -8,6 +8,7 @@ import { PullToRefresh } from "./PullToRefresh";
 import { isRestoringScroll } from "@/lib/scrollMemory";
 import { SearchDialog } from "./SearchDialog";
 import { Sidebar } from "./Sidebar";
+import { TimetablePromptProvider } from "@/components/timetable/TimetablePrompt";
 
 function Shell() {
   const { pathname } = useLocation();
@@ -74,7 +75,9 @@ function Shell() {
 export function AppLayout() {
   return (
     <ShellProvider>
-      <Shell />
+      <TimetablePromptProvider>
+        <Shell />
+      </TimetablePromptProvider>
     </ShellProvider>
   );
 }

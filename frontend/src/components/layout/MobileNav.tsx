@@ -1,16 +1,21 @@
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { BackButton } from "./BackButton";
 import { useCloseOnBack } from "@/lib/closeOnBack";
-import { Menu, MessagesSquare, Search, X } from "lucide-react";
+import { Menu, MessagesSquare, Search, Users, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { NavLink, useLocation, useNavigate } from "react-router-dom";
 import { useAiPanel } from "@/hooks/useAiPanel";
+import { useMyClasses } from "@/hooks/useClassGroups";
+import { usePreferences } from "@/hooks/usePreferences";
+import { POPUP_SHOWN_KEY } from "@/lib/popups";
 import { tr, useT } from "@/i18n";
 import { useShell } from "@/hooks/useShell";
 import { mainNavItems } from "@/lib/nav";
 import { sectionReturnPath } from "@/lib/sectionMemory";
 import { cn } from "@/lib/utils";
 import { AccountRows, Brand, NavigationList } from "./Sidebar";
+
+const CLASSES_TIP = "bottom-bar-classes";
 
 const headerButton =
   "flex size-10 shrink-0 items-center justify-center rounded-md text-fg-muted transition-colors hover:bg-tint hover:text-fg active:bg-tint";
@@ -96,41 +101,104 @@ export function MobileHeader() {
   );
 }
 
+/**
+ * The phone's bottom bar. In a class, Classes takes Tasks' place (Tasks stays in the menu); the
+ * first time, a pointer at its icon says so, with the page dimmed, and goes away on a tap.
+ */
 export function BottomNav() {
   const navigate = useNavigate();
   const t = useT();
+  const { data: myClasses } = useMyClasses();
+  const inClass = (myClasses?.classes.length ?? 0) > 0;
+  const items = inClass
+    ? mainNavItems.map((item) => (item.to === "/tasks" ? { to: "/my-classes", label: t.shell.layout.classes, icon: Users } : item))
+    : mainNavItems;
+  const { isTipDismissed, dismissTip } = usePreferences();
+  const classesRef = useRef<HTMLAnchorElement>(null);
+  const [tip, setTip] = useState<{ left: number; bottom: number } | null>(null);
+
+  useEffect(() => {
+    if (!inClass || isTipDismissed(CLASSES_TIP)) return;
+    // Only where the bottom bar shows, and only when no other window came up this visit.
+    if (!window.matchMedia("(max-width: 1023.98px)").matches) return;
+    try {
+      if (sessionStorage.getItem(POPUP_SHOWN_KEY)) return;
+    } catch {
+      // storage unavailable: show it anyway
+    }
+    const timer = window.setTimeout(() => {
+      try {
+        if (sessionStorage.getItem(POPUP_SHOWN_KEY)) return;
+        sessionStorage.setItem(POPUP_SHOWN_KEY, "classes");
+      } catch {
+        // storage unavailable
+      }
+      const rect = classesRef.current?.getBoundingClientRect();
+      if (rect) setTip({ left: rect.left + rect.width / 2, bottom: window.innerHeight - rect.top + 10 });
+    }, 900);
+    return () => window.clearTimeout(timer);
+  }, [inClass, isTipDismissed]);
+
+  function closeTip() {
+    setTip(null);
+    dismissTip(CLASSES_TIP);
+  }
+  // It covers the page, so the system Back button closes it.
+  useCloseOnBack(Boolean(tip), closeTip);
+
   return (
-    <nav
-      aria-label={t.shell.layout.sections}
-      className="fixed inset-x-0 bottom-0 z-40 flex border-t border-rule bg-canvas pb-[env(safe-area-inset-bottom)] lg:hidden"
-    >
-      {mainNavItems.map((item) => (
-        <NavLink
-          key={item.to}
-          to={item.to}
-          onClick={(e) => {
-            // Back to the note you had open, if you left Notes only a little while ago (lib/sectionMemory.ts).
-            const back = sectionReturnPath(item.to);
-            if (back) {
-              e.preventDefault();
-              navigate(back);
+    <>
+      <nav
+        aria-label={t.shell.layout.sections}
+        className="fixed inset-x-0 bottom-0 z-40 flex border-t border-rule bg-canvas pb-[env(safe-area-inset-bottom)] lg:hidden"
+      >
+        {items.map((item) => (
+          <NavLink
+            key={item.to}
+            to={item.to}
+            ref={item.to === "/my-classes" ? classesRef : undefined}
+            onClick={(e) => {
+              // Back to the note you had open, if you left Notes only a little while ago (lib/sectionMemory.ts).
+              const back = sectionReturnPath(item.to);
+              if (back) {
+                e.preventDefault();
+                navigate(back);
+              }
+            }}
+            className={({ isActive }) =>
+              cn(
+                "flex h-14 flex-1 flex-col items-center justify-center gap-1 text-[0.6875rem] font-medium transition-[color,opacity] active:opacity-60",
+                isActive ? "text-fg" : "text-fg-faint",
+                tip && item.to === "/my-classes" && "relative z-[60] text-fg"
+              )
             }
-          }}
-          className={({ isActive }) =>
-            cn(
-              "flex h-14 flex-1 flex-col items-center justify-center gap-1 text-[0.6875rem] font-medium transition-[color,opacity] active:opacity-60",
-              isActive ? "text-fg" : "text-fg-faint"
-            )
-          }
-        >
-          {({ isActive }) => (
-            <>
-              <item.icon className={cn("size-5", isActive && "text-accent")} strokeWidth={isActive ? 2 : 1.75} />
-              {item.label}
-            </>
-          )}
-        </NavLink>
-      ))}
-    </nav>
+          >
+            {({ isActive }) => (
+              <>
+                <item.icon className={cn("size-5", (isActive || (tip && item.to === "/my-classes")) && "text-accent")} strokeWidth={isActive ? 2 : 1.75} />
+                {item.label}
+              </>
+            )}
+          </NavLink>
+        ))}
+      </nav>
+      {tip && (
+        <div className="fixed inset-0 z-50 animate-[scrim-in_200ms_ease-out] bg-[oklch(0.14_0.01_265/0.55)] lg:hidden" onClick={closeTip} role="dialog" aria-label={t.shell.layout.classesMovedTitle}>
+          <div
+            className="absolute w-64 -translate-x-1/2 rounded-md border border-rule bg-raised px-4 py-3 shadow-lg"
+            style={{ left: Math.min(Math.max(tip.left, 140), window.innerWidth - 140), bottom: tip.bottom }}
+          >
+            <p className="text-sm font-medium text-fg">{t.shell.layout.classesMovedTitle}</p>
+            <p className="mt-1 text-[0.8125rem] leading-relaxed text-fg-muted">{t.shell.layout.classesMovedText}</p>
+            <p className="mt-2 text-meta text-accent">{t.shell.layout.gotIt}</p>
+            <span
+              aria-hidden
+              className="absolute -bottom-1.5 size-3 rotate-45 border-b border-r border-rule bg-raised"
+              style={{ left: `calc(${tip.left - Math.min(Math.max(tip.left, 140), window.innerWidth - 140)}px + 50% - 6px)` }}
+            />
+          </div>
+        </div>
+      )}
+    </>
   );
 }

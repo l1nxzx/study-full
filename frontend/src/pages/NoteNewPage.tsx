@@ -42,6 +42,7 @@ export function NoteNewPage() {
         isSubmitting={createNote.isPending}
         submitLabel={t.notes.newNote.submit}
         error={error}
+        firstTimeGuide
       />
     </Page>
   );

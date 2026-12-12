@@ -31,7 +31,7 @@ export const planner = {
     continueWriting: "Test being written",
     continueNote: "The note you studied last",
     noTimetable: "No timetable yet.",
-    noTimetableLink: "Add your classes or connect EduPage",
+    noTimetableLink: "Add your timetable",
     scheduleLink: "Schedule",
     noClassesToday: "No classes today.",
     next: "Next:",

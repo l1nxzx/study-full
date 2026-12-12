@@ -23,3 +23,8 @@ export function syncNow() {
 export function disconnect() {
   return apiClient.delete("/schedule-integration");
 }
+
+/** Makes your subjects and regular week again from the timetable. */
+export function rebuildRegularWeek() {
+  return apiClient.post("/schedule-integration/regular-week");
+}

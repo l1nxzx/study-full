@@ -7,6 +7,8 @@ import * as scheduleIntegrationService from "./scheduleIntegration.service";
 import type { ScheduleEventStatus } from "./scheduleEvents.service";
 import { parseEdupageEvent } from "../utils/edupage";
 import { missingFromRegular, missingLessons, updateUsual, type SeenLesson, type UsualSlot } from "../utils/missingLessons";
+import { regularWeek, type FetchedLesson } from "../utils/regularWeek";
+import { applyRegularWeek } from "./regularWeek.service";
 
 // How far back/forward a sync looks. EduPage-style feeds typically only publish a
 // rolling window of the school year anyway; this keeps the imported set focused on
@@ -120,7 +122,11 @@ export interface SyncResult {
   count?: number;
 }
 
-export async function syncUserSchedule(userId: string): Promise<SyncResult> {
+/**
+ * `rebuildRegularWeek`: make the subjects and regular week again from the timetable (Settings).
+ * They are also made on the first sync with no regular classes (right after connecting).
+ */
+export async function syncUserSchedule(userId: string, options: { rebuildRegularWeek?: boolean } = {}): Promise<SyncResult> {
   const integration = await scheduleIntegrationService.getIntegration(userId);
   if (!integration?.icsUrl || !integration.connected) {
     return { ok: false, error: "Schedule integration is not connected" };
@@ -139,13 +145,18 @@ export async function syncUserSchedule(userId: string): Promise<SyncResult> {
     // Only the fixed subjects (the ones your regular weekly classes use) can be linked to a
     // lesson, and the import never creates a subject. Any other lesson or school event is shown
     // by its name, with no subject.
-    const regularClasses = (await classesService.listClasses(userId)) as Record<string, any>[];
+    let regularClasses = (await classesService.listClasses(userId)) as Record<string, any>[];
     const fixedSubjectIds = new Set(regularClasses.map((c) => (c as { subjectId?: string | null }).subjectId).filter((id): id is string => !!id));
     const fixedSubjectByName = new Map<string, string>();
     const subjectNames = new Map<string, string>();
     for (const subject of await subjectsService.listSubjects(userId)) {
       subjectNames.set(subject.id, subject.name);
-      if (fixedSubjectIds.has(subject.id)) fixedSubjectByName.set(subject.name.trim().toLowerCase(), subject.id);
+      if (fixedSubjectIds.has(subject.id)) {
+        // By its EduPage code ("MAT" stays after a rename to "Matematika"), and by its name.
+        const code = (subject as { code?: string | null }).code;
+        if (code) fixedSubjectByName.set(code.trim().toLowerCase(), subject.id);
+        if (!fixedSubjectByName.has(subject.name.trim().toLowerCase())) fixedSubjectByName.set(subject.name.trim().toLowerCase(), subject.id);
+      }
     }
     function resolveSubjectId(title: string): string | null {
       return fixedSubjectByName.get(title.trim().toLowerCase()) ?? null;
@@ -163,6 +174,8 @@ export async function syncUserSchedule(userId: string): Promise<SyncResult> {
     // lessons, so that used to mean hundreds of reads and writes every 30 minutes).
     const existingDocs = await scheduleEventsService.listRawDocsByUser(userId);
     const items: scheduleEventsService.UpsertItem[] = [];
+    // Every lesson as it was planned (before a change), for working out the regular week.
+    const planned: FetchedLesson[] = [];
 
     for (const key of Object.keys(parsed)) {
       const item = parsed[key];
@@ -180,6 +193,16 @@ export async function syncUserSchedule(userId: string): Promise<SyncResult> {
         const heuristic = classifyStatus(occurrence.status, occurrence.summary, occurrence.description);
         const status: ScheduleEventStatus = heuristic === "cancelled" ? "cancelled" : lesson.changes ? "changed" : heuristic;
         const subjectId = resolveSubjectId(summary);
+        planned.push({
+          date: dateStr,
+          startTime: formatTimeInSchoolTz(occurrence.start),
+          endTime: formatTimeInSchoolTz(occurrence.end),
+          title: (lesson.changes?.title ?? summary).trim(),
+          room: lesson.changes?.room ?? lesson.room,
+          teacher: lesson.changes?.teacher ?? lesson.teacher,
+          cancelled: status === "cancelled",
+          isEvent: lesson.isEvent,
+        });
 
         items.push({
           externalUid,
@@ -199,6 +222,25 @@ export async function syncUserSchedule(userId: string): Promise<SyncResult> {
             changes: lesson.changes,
           },
         });
+      }
+    }
+
+    // Subjects and the regular week from the timetable: the first time (none yet), or when asked.
+    if (options.rebuildRegularWeek || regularClasses.length === 0) {
+      const slots = regularWeek(planned);
+      if (slots.length) {
+        await applyRegularWeek(userId, slots, { removeOthers: Boolean(options.rebuildRegularWeek) });
+        regularClasses = (await classesService.listClasses(userId)) as Record<string, any>[];
+        const subjectsNow = await subjectsService.listSubjects(userId);
+        for (const subject of subjectsNow) subjectNames.set(subject.id, subject.name);
+        const fixedNow = new Set(regularClasses.map((c) => c.subjectId as string));
+        for (const subject of subjectsNow) {
+          if (!fixedNow.has(subject.id)) continue;
+          const code = (subject as { code?: string | null }).code;
+          if (code) fixedSubjectByName.set(code.trim().toLowerCase(), subject.id);
+          if (!fixedSubjectByName.has(subject.name.trim().toLowerCase())) fixedSubjectByName.set(subject.name.trim().toLowerCase(), subject.id);
+        }
+        for (const item of items) item.data.subjectId = resolveSubjectId(item.data.title);
       }
     }
 

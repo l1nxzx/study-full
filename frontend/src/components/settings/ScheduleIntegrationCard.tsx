@@ -1,13 +1,9 @@
 import { RefreshCw } from "lucide-react";
-import { type FormEvent, useState } from "react";
-import { getErrorMessage } from "@/api/client";
-import { InlineError } from "@/components/shared/EmptyState";
+import { useState } from "react";
 import { EdupageLinkGuide } from "@/components/shared/EdupageLinkGuide";
+import { TimetableConnectForm } from "@/components/timetable/TimetableConnectForm";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Field } from "@/components/ui/label";
 import {
-  useConnectSchedule,
   useDisconnectSchedule,
   useScheduleIntegrationStatus,
   useSyncScheduleNow,
@@ -18,24 +14,12 @@ import { SettingsSection } from "./SettingsSection";
 
 export function ScheduleIntegrationCard() {
   const { data: status, isLoading } = useScheduleIntegrationStatus();
-  const connectMutation = useConnectSchedule();
   const syncMutation = useSyncScheduleNow();
   const disconnectMutation = useDisconnectSchedule();
   const t = useT().account.scheduleImport;
 
-  const [icsUrl, setIcsUrl] = useState("");
-  const [error, setError] = useState<string | null>(null);
 
-  async function handleConnect(e: FormEvent) {
-    e.preventDefault();
-    setError(null);
-    try {
-      await connectMutation.mutateAsync(icsUrl);
-      setIcsUrl("");
-    } catch (err) {
-      setError(getErrorMessage(err, t.couldNotConnect));
-    }
-  }
+
 
   const [showGuide, setShowGuide] = useState(false);
 
@@ -76,35 +60,18 @@ export function ScheduleIntegrationCard() {
           </div>
         </div>
       ) : (
-        <form onSubmit={handleConnect} className="space-y-4">
-          <Field
-            label={t.linkLabel}
-            htmlFor="ics-url"
-          >
-            <Input
-              id="ics-url"
-              placeholder="https://yourschool.edupage.org/webcal?..."
-              value={icsUrl}
-              onChange={(e) => setIcsUrl(e.target.value)}
-              required
-            />
-          </Field>
-          <InlineError>{error}</InlineError>
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-            <Button type="submit" variant="outline" disabled={!icsUrl.trim() || connectMutation.isPending}>
-              {connectMutation.isPending ? t.connecting : t.connect}
-            </Button>
-            <Button type="button" variant="link" size="sm" className="px-0" onClick={() => setShowGuide((v) => !v)} aria-expanded={showGuide}>
-              {showGuide ? t.hideGuide : t.howToGet}
-            </Button>
-          </div>
+        <div className="space-y-3">
+          <TimetableConnectForm onConnected={() => undefined} />
+          <Button type="button" variant="link" size="sm" className="px-0" onClick={() => setShowGuide((v) => !v)} aria-expanded={showGuide}>
+            {showGuide ? t.hideGuide : t.howToGet}
+          </Button>
           {/* Where EduPage gives the link (not in its app), step by step. */}
           {showGuide && (
             <div className="rounded-md border border-rule p-4">
               <EdupageLinkGuide />
             </div>
           )}
-        </form>
+        </div>
       )}
     </SettingsSection>
   );

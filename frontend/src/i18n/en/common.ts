@@ -15,6 +15,7 @@ export const common = {
   close: "Close",
   done: "Done",
   back: "Back",
+  stepOf: (n: number, total: number) => `Step ${n} of ${total}`,
   next: "Next",
   previous: "Previous",
   add: "Add",
