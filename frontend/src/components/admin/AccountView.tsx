@@ -77,6 +77,7 @@ export function AccountView({ id }: { id: string }) {
   const [pending, setPending] = useState<Pending>(null);
   const [reason, setReason] = useState("");
   const [resetFor, setResetFor] = useState<{ id: string; email: string } | null>(null);
+  const [historyShown, setHistoryShown] = useState(100);
 
   const act = useMutation({
     mutationFn: async (kind: "disable" | "enable" | "end" | "trust" | "untrust" | "risk" | "undelete") => {
@@ -106,6 +107,34 @@ export function AccountView({ id }: { id: string }) {
   if (error || !data) return <div className="mt-6">{back}<InlineError>{getErrorMessage(error)}</InlineError></div>;
 
   const isMe = data.id === me?.id;
+  // Everything that happened to the account, newest first: its own activity, your actions on it,
+  // and its security events.
+  const history = [
+    ...data.activity.map((x) => ({
+      id: `u-${x.id}`,
+      at: x.at,
+      kind: "account" as const,
+      label: (v.activityTypes as Record<string, string>)[x.type] ?? x.type,
+      by: null,
+      detail: [x.detail, x.device, x.ip].filter(Boolean).join(" · "),
+    })),
+    ...data.actions.map((x) => ({
+      id: `a-${x.id}`,
+      at: x.at,
+      kind: "admin" as const,
+      label: (a.auditActions as Record<string, string>)[x.action] ?? x.action,
+      by: x.actorId === me?.id ? v.byYou : v.by(x.actorId === "system" ? v.system : x.actorId),
+      detail: x.detail && typeof x.detail === "object" ? Object.values(x.detail as Record<string, unknown>).filter((d) => typeof d === "string" || typeof d === "number").join(" · ") : "",
+    })),
+    ...data.events.map((e) => ({
+      id: `s-${e.id}`,
+      at: e.at,
+      kind: "security" as const,
+      label: (s.types as Record<string, string>)[e.type] ?? e.type,
+      by: null,
+      detail: [e.detail, e.path, e.ip].filter(Boolean).join(" · "),
+    })),
+  ].sort((x, y) => y.at.localeCompare(x.at));
   const locked = isMe || data.role === "superadmin";
   const status = data.disabled ? (data.disabledReason === "auto" ? v.suspendedAuto : v.disabledByYou) : v.active;
   const mb = (data.usage.storageBytes / 1024 / 1024).toFixed(1);
@@ -137,6 +166,32 @@ export function AccountView({ id }: { id: string }) {
           <Button size="sm" variant="ghost" onClick={() => setResetFor({ id: data.id, email: data.email })}>{v.resetPassword}</Button>
         </div>
       )}
+
+      <div className="mt-10">
+        <Section title={v.history} hint={v.historyHint}>
+          {history.length === 0 ? (
+            <p className="py-3 text-sm text-fg-faint">{v.noHistory}</p>
+          ) : (
+            <ul className="max-h-[28rem] divide-y divide-rule overflow-y-auto">
+              {history.slice(0, historyShown).map((h) => (
+                <li key={h.id} className="flex items-baseline gap-3 py-2 text-[0.8125rem]">
+                  <span className="w-28 shrink-0 text-meta text-fg-faint tabular">{day(h.at)}</span>
+                  <span className="min-w-0 flex-1">
+                    <span className={cn(h.kind === "security" ? "text-warn" : h.kind === "admin" ? "text-accent" : "text-fg")}>{h.label}</span>
+                    {h.by && <span className="text-fg-faint"> {h.by}</span>}
+                    {h.detail && <span className="block truncate text-meta text-fg-faint">{h.detail}</span>}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+          {history.length > historyShown && (
+            <Button variant="link" size="sm" className="mt-2" onClick={() => setHistoryShown((n) => n + 100)}>
+              {v.showMore}
+            </Button>
+          )}
+        </Section>
+      </div>
 
       <div className="mt-10 grid gap-x-12 gap-y-10 lg:grid-cols-2">
         <Section title={v.risk} hint={v.riskLine(data.risk.score, data.risk.peak)}>
@@ -195,7 +250,7 @@ export function AccountView({ id }: { id: string }) {
                 <li key={r.userId} className="py-2 text-[0.8125rem]">
                   <AccountLink userId={r.userId} email={r.email} className="text-fg" />
                   <span className={cn("block text-meta", r.links.includes("device") ? "text-warn" : "text-fg-faint")}>
-                    {r.links.map((l) => (l === "device" ? v.linkDevice : l === "class" ? v.linkClass : l.startsWith("ip:") ? v.linkIp(l.slice(3)) : v.linkCode(l.slice(5)))).join(" · ")}
+                    {r.links.map((l) => (l === "device" ? v.linkDevice : v.linkIp(l.slice(3)))).join(" · ")}
                   </span>
                 </li>
               ))}
@@ -250,39 +305,6 @@ export function AccountView({ id }: { id: string }) {
           )}
         </Section>
 
-        <Section title={v.events}>
-          {data.events.length === 0 ? (
-            <p className="py-3 text-sm text-fg-faint">{v.noEvents}</p>
-          ) : (
-            <ul className="divide-y divide-rule">
-              {data.events.map((e) => (
-                <li key={e.id} className="py-2 text-[0.8125rem]">
-                  <span className="text-fg">{(s.types as Record<string, string>)[e.type] ?? e.type}</span>
-                  <span className="text-fg-faint"> · {ago(e.at)}</span>
-                  <span className="block truncate text-meta text-fg-faint">{[e.path, e.ip, e.detail].filter(Boolean).join(" · ")}</span>
-                </li>
-              ))}
-            </ul>
-          )}
-        </Section>
-
-        <Section title={v.history}>
-          {data.actions.length === 0 ? (
-            <p className="py-3 text-sm text-fg-faint">{v.noHistory}</p>
-          ) : (
-            <ul className="divide-y divide-rule">
-              {data.actions.map((x) => (
-                <li key={x.id} className="flex justify-between gap-3 py-2 text-[0.8125rem]">
-                  <span className="text-fg">
-                    {(a.auditActions as Record<string, string>)[x.action] ?? x.action}
-                    <span className="text-fg-faint"> {v.by(x.actorId === "system" ? v.system : x.actorId === me?.id ? a.you : x.actorId)}</span>
-                  </span>
-                  <span className="shrink-0 text-meta text-fg-faint">{day(x.at)}</span>
-                </li>
-              ))}
-            </ul>
-          )}
-        </Section>
       </div>
 
       <Dialog open={pending === "disable"} onOpenChange={(o) => !o && !act.isPending && setPending(null)}>

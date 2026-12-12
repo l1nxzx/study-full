@@ -10,6 +10,7 @@ import { SearchDialog } from "./SearchDialog";
 import { Sidebar } from "./Sidebar";
 import { TimetablePromptProvider } from "@/components/timetable/TimetablePrompt";
 import { AdminAlertBanner } from "@/components/admin/AdminAlertBanner";
+import { ServiceStatusBanner } from "./ServiceStatusBanner";
 
 function Shell() {
   const { pathname } = useLocation();
@@ -58,6 +59,7 @@ function Shell() {
       <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
         <MobileHeader />
         <AdminAlertBanner />
+        <ServiceStatusBanner />
         <div className="relative flex min-h-0 flex-1 flex-col">
           <PullToRefresh scrollRef={mainRef} />
           <main ref={mainRef} id="main" className="flex-1 overflow-y-auto overscroll-y-contain">

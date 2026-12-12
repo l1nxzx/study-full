@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { LanguageSwitch } from "@/components/shared/LanguageSwitch";
 import { useT } from "@/i18n";
+import { ServiceStatusBanner } from "@/components/layout/ServiceStatusBanner";
 
 // Sign-in and sign-up share one quiet frame: the name, one sentence, the form.
 export function AuthLayout({
@@ -23,6 +24,8 @@ export function AuthLayout({
 }) {
   const t = useT();
   return (
+    <>
+    <ServiceStatusBanner only={["signups", "writes"]} />
     <div className="flex min-h-dvh flex-col bg-canvas px-5 py-10 sm:items-center sm:justify-center">
       <div className={wide ? "w-full sm:max-w-[34rem]" : "w-full sm:max-w-[22rem]"}>
         <div className="mb-14 flex items-center justify-between gap-4 sm:mb-10">
@@ -43,5 +46,6 @@ export function AuthLayout({
         </p>
       </div>
     </div>
+    </>
   );
 }

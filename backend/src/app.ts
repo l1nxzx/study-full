@@ -6,7 +6,7 @@ import { env } from "./config/env";
 import routes from "./routes";
 import { errorHandler, notFoundHandler } from "./middleware/errorHandler";
 import { apiRateLimiter } from "./middleware/rateLimit";
-import { switchesOff } from "./services/security.service";
+import { publicStatus, switchesOff } from "./services/security.service";
 import { AppError } from "./utils/AppError";
 
 const app = express();
@@ -25,6 +25,16 @@ app.use(apiRateLimiter);
 
 app.get(["/health", "/api/health"], (_req, res) => {
   res.json({ status: "ok", aiEnabled: env.aiEnabled });
+});
+
+// What is switched off for everyone and the announcement, for the banner in the app (no account needed:
+// the sign-up page shows it too).
+app.get("/api/status", async (_req, res, next) => {
+  try {
+    res.json(await publicStatus());
+  } catch (err) {
+    next(err);
+  }
 });
 
 // Read-only mode (an emergency switch): every change refused, except signing in, study-time

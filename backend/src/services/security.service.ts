@@ -185,22 +185,60 @@ export function recordAppError(err: AppError, req: Request) {
 
 // ---- Emergency switches ----
 
-let switchCache: { at: number; off: Partial<Record<SwitchName, { at: string; by: string | null }>> } | null = null;
-
-export async function switchesOff() {
-  if (switchCache && Date.now() - switchCache.at < 10_000) return switchCache.off;
-  const doc = await settings.doc("emergency").get();
-  const off = (doc.data()?.off ?? {}) as Partial<Record<SwitchName, { at: string; by: string | null }>>;
-  switchCache = { at: Date.now(), off };
-  return off;
+// Each switch that is off: when, by whom, a private reason (admin panel only) and a public message
+// everyone sees in a banner (GET /api/status). Plus one announcement with nothing switched off
+// ("maintenance tonight at 22:00").
+interface OffSwitch {
+  at: string;
+  by: string | null;
+  reason?: string | null;
+  message?: string | null;
+}
+interface Emergency {
+  off: Partial<Record<SwitchName, OffSwitch>>;
+  announcement: { message: string; at: string } | null;
 }
 
-export async function setSwitch(name: SwitchName, on: boolean, by: string, actorId: string) {
-  const update = on ? { [`off.${name}`]: FieldValue.delete() } : { [`off.${name}`]: { at: new Date().toISOString(), by } };
+let switchCache: { at: number; value: Emergency } | null = null;
+
+async function emergency(): Promise<Emergency> {
+  if (switchCache && Date.now() - switchCache.at < 10_000) return switchCache.value;
+  const d = (await settings.doc("emergency").get()).data();
+  const value: Emergency = { off: (d?.off ?? {}) as Emergency["off"], announcement: (d?.announcement as Emergency["announcement"]) ?? null };
+  switchCache = { at: Date.now(), value };
+  return value;
+}
+
+export async function switchesOff() {
+  return (await emergency()).off;
+}
+
+export async function setSwitch(name: SwitchName, on: boolean, by: string, actorId: string, note: { reason?: string | null; message?: string | null } = {}) {
+  const value: OffSwitch = { at: new Date().toISOString(), by, reason: note.reason?.trim() || null, message: note.message?.trim() || null };
+  const update = on ? { [`off.${name}`]: FieldValue.delete() } : { [`off.${name}`]: value };
   await settings.doc("emergency").set({}, { merge: true });
   await settings.doc("emergency").update(update);
   switchCache = null;
-  await recordAdminAction(actorId, on ? "security.switch_on" : "security.switch_off", name, { switch: name });
+  await recordAdminAction(actorId, on ? "security.switch_on" : "security.switch_off", name, {
+    switch: name,
+    ...(on ? {} : { reason: value.reason ?? "", message: value.message ?? "" }),
+  });
+}
+
+export async function setAnnouncement(actorId: string, message: string | null) {
+  const text = message?.trim() || null;
+  await settings.doc("emergency").set({ announcement: text ? { message: text, at: new Date().toISOString() } : null }, { merge: true });
+  switchCache = null;
+  await recordAdminAction(actorId, text ? "security.announcement" : "security.announcement_removed", null, text ? { message: text } : undefined);
+}
+
+/** For everyone (GET /api/status): what is switched off and why, and the announcement. No reasons, no names. */
+export async function publicStatus() {
+  const e = await emergency();
+  return {
+    off: SWITCHES.filter((n) => e.off[n]).map((n) => ({ name: n, since: e.off[n]!.at, message: e.off[n]!.message ?? null })),
+    announcement: e.announcement,
+  };
 }
 
 /** Middleware: refuses while the named switch is off. */
@@ -249,7 +287,8 @@ export async function securityOverview() {
     byMessage.set(e.message, entry);
   }
   return {
-    switches: SWITCHES.map((name) => ({ name, on: !off[name], since: off[name]?.at ?? null, by: off[name]?.by ?? null })),
+    switches: SWITCHES.map((name) => ({ name, on: !off[name], since: off[name]?.at ?? null, by: off[name]?.by ?? null, reason: off[name]?.reason ?? null, message: off[name]?.message ?? null })),
+    announcement: (await emergency()).announcement,
     suspects: [...byWho.values()].sort((a, b) => b.count - a.count).slice(0, 30),
     events: list.slice(0, 150),
     errors: [...byMessage.values()].sort((a, b) => b.lastAt.localeCompare(a.lastAt)),

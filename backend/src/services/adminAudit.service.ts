@@ -28,6 +28,8 @@ const TITLES: Record<string, string> = {
   "security.switch_off": "Emergency switch turned off",
   "security.switch_on": "Emergency switch turned back on",
   "security.auto_suspend_setting": "Automatic suspension setting changed",
+  "security.announcement": "Announcement shown to everyone",
+  "security.announcement_removed": "Announcement removed",
 };
 
 async function emailOf(userId: string | null): Promise<string | null> {

@@ -204,7 +204,7 @@ function ClassDetail({ cls }: { cls: adminApi.AdminClass }) {
           {data.members.map((m) => (
             <li key={m.userId} className="flex justify-between gap-3 py-1.5 text-[0.8125rem]">
               <span className="min-w-0 truncate text-fg">
-                {m.email}
+                <AccountLink userId={m.userId} email={m.email} />
                 {m.role === "admin" && <span className="text-fg-faint">{a.adminSuffix}</span>}
               </span>
               <span className="shrink-0 text-meta text-fg-faint">
@@ -277,25 +277,25 @@ function ClassesTab({ classes, users }: { classes: adminApi.AdminClass[]; users:
           return (
             <li key={c.id}>
               <div className="flex items-center gap-2 py-2.5">
-                <button type="button" onClick={() => setOpen(expanded ? null : c.id)} aria-expanded={expanded} className="flex min-w-0 flex-1 items-start gap-2 text-left">
-                  <ChevronDown className={cn("mt-0.5 size-4 shrink-0 text-fg-faint transition-transform", !expanded && "-rotate-90")} />
-                  <span className="min-w-0">
+                <div className="min-w-0 flex-1">
+                  <button type="button" onClick={() => setOpen(expanded ? null : c.id)} aria-expanded={expanded} className="flex min-w-0 items-start gap-2 text-left">
+                    <ChevronDown className={cn("mt-0.5 size-4 shrink-0 text-fg-faint transition-transform", !expanded && "-rotate-90")} />
                     <span className="block truncate text-sm font-medium text-fg">
                       {c.name}
                       {c.suspended && <span className="ml-2 text-meta font-normal text-bad">{a.suspended}</span>}
                     </span>
-                    <span className="block truncate text-meta text-fg-muted">
-                      {a.classMeta(c.admin.email, c.memberCount, c.maxMembers, c.inviteSignups, c.maxInviteSignups)}
-                      {!c.inviteEnabled && a.linkOff}
-                      {a.thisWeek(c.week.signups + c.week.joins, c.week.removed)}
-                    </span>
-                    {c.flags.length > 0 && (
-                      <span className="mt-0.5 flex items-center gap-1 text-meta text-warn">
-                        <TriangleAlert className="size-3.5 shrink-0" /> {c.flags.join(" · ")}
-                      </span>
-                    )}
+                  </button>
+                  <span className="block truncate pl-6 text-meta text-fg-muted">
+                    <AccountLink userId={c.admin.id} email={c.admin.email} /> · {a.classMeta(c.memberCount, c.maxMembers, c.inviteSignups, c.maxInviteSignups)}
+                    {!c.inviteEnabled && a.linkOff}
+                    {a.thisWeek(c.week.signups + c.week.joins, c.week.removed)}
                   </span>
-                </button>
+                  {c.flags.length > 0 && (
+                    <span className="mt-0.5 flex items-center gap-1 pl-6 text-meta text-warn">
+                      <TriangleAlert className="size-3.5 shrink-0" /> {c.flags.join(" · ")}
+                    </span>
+                  )}
+                </div>
                 <MoreMenu
                   label={a.actionsFor(c.name)}
                   items={[
@@ -449,7 +449,17 @@ function CodesTab({ codes }: { codes: adminApi.ReferralCode[] }) {
                   {c.expiresAt && a.expiresOn(format(parseISO(c.expiresAt), a.datePattern, { locale: dateLocale() }))}
                   {c.note && ` · ${c.note}`}
                 </p>
-                {c.redemptions.length > 0 && <p className="mt-0.5 truncate text-meta text-fg-faint">{a.usedBy(c.redemptions.map((r) => r.email).join(", "))}</p>}
+                {c.redemptions.length > 0 && (
+                  <p className="mt-0.5 text-meta text-fg-faint">
+                    {a.usedBy}{" "}
+                    {c.redemptions.map((r, i) => (
+                      <span key={r.userId}>
+                        {i > 0 && ", "}
+                        <AccountLink userId={r.userId} email={r.email} />
+                      </span>
+                    ))}
+                  </p>
+                )}
               </div>
               {c.status === "active" && (
                 <Button variant="ghost" size="sm" onClick={() => setToRevoke(c)}>
@@ -599,7 +609,7 @@ function OverviewTab({ users, classes, codes, go }: { users: adminApi.AdminUser[
               .slice(0, 12)
               .map((u) => (
                 <li key={u.id} className="flex justify-between gap-3 py-2 text-[0.8125rem]">
-                  <span className="min-w-0 truncate text-fg">{u.email}</span>
+                  <span className="min-w-0 truncate text-fg"><AccountLink userId={u.id} email={u.email} /></span>
                   <span className="shrink-0 text-meta text-fg-faint">
                     {u.signedUpThroughClass ? a.via(classes.find((c) => c.id === u.signedUpThroughClass)?.name ?? null) : a.byCode} ·{" "}
                     {u.createdAt ? formatDistanceToNow(new Date(u.createdAt), { addSuffix: true, locale: dateLocale() }) : ""}

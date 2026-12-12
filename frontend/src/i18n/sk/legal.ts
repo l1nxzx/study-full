@@ -20,6 +20,7 @@ const privacySections: LegalSection[] = [
       "Zariadenia a adresy, na ochranu účtov a proti zneužitiu: náhodný identifikátor, ktorý si aplikácia uchováva v každom tvojom zariadení, prehliadač a systém (User-Agent), časové pásmo, veľkosť obrazovky a jazyk zariadenia, IP adresy, z ktorých Study používaš, a kedy sa objavili prvý a naposledy; ako a odkiaľ si sa zaregistroval a naposledy prihlásil.",
       "Bezpečnostné záznamy: keď niečo vyzerá ako zneužitie (dosiahnuté limity, odmietnuté alebo zakázané požiadavky, veľa neúspešných prihlásení, chyby servera), čas, tvoj účet alebo e-mail, IP adresa a požadovaná adresa. Po 30 dňoch sa vymažú.",
       "Skóre rizika každého účtu: body z bezpečnostných pravidiel vyššie, každý deň sa znížia na polovicu.",
+      "História účtu pre prevádzkovateľa: registrácia, prihlásenia aj neúspešné, zmeny hesla, stiahnutia údajov, žiadosti o vymazanie, súhlas s podmienkami a nové zariadenia, s časom, adresou a zariadením. Uchováva sa rok.",
     ],
   },
   {

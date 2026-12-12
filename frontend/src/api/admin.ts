@@ -111,7 +111,9 @@ export interface SecurityEvent {
   at: string;
 }
 export interface SecurityOverview {
-  switches: { name: SwitchName; on: boolean; since: string | null; by: string | null }[];
+  switches: { name: SwitchName; on: boolean; since: string | null; by: string | null; reason?: string | null; message?: string | null }[];
+  /** Shown to everyone in a banner, with nothing switched off. */
+  announcement?: { message: string; at: string } | null;
   /** Accounts (or addresses) with the most events in the last day. */
   suspects: { userId: string | null; email: string | null; ip: string | null; count: number; types: Record<string, number>; lastAt: string }[];
   events: SecurityEvent[];
@@ -179,10 +181,14 @@ export interface AccountDetail {
   classes: { classId: string; name: string; role: string; joinedAt: string }[];
   events: { id: string; type: string; ip: string | null; path: string; detail: string | null; at: string }[];
   actions: { id: string; actorId: string; action: string; at: string; detail: unknown }[];
+  /** The account's own activity (backend services/accountLog.service.ts). */
+  activity: { id: string; type: string; at: string; ip: string | null; device: string | null; detail: string | null }[];
 }
 
 export const getSecurity = () => apiClient.get<SecurityOverview>("/admin/security").then((r) => r.data);
-export const setSwitch = (name: SwitchName, on: boolean) => apiClient.put<SecurityOverview>("/admin/security/switches", { name, on }).then((r) => r.data);
+export const setSwitch = (name: SwitchName, on: boolean, note: { reason?: string; message?: string } = {}) =>
+  apiClient.put<SecurityOverview>("/admin/security/switches", { name, on, ...(note.reason ? { reason: note.reason } : {}), ...(note.message ? { message: note.message } : {}) }).then((r) => r.data);
+export const setAnnouncement = (message: string | null) => apiClient.put("/admin/security/announcement", { message });
 export const markSecuritySeen = () => apiClient.post("/admin/security/seen");
 export const getAlerts = () => apiClient.get<{ events: number; errors: number }>("/admin/alerts").then((r) => r.data);
 export const setAutoSuspend = (autoSuspend: boolean) => apiClient.put("/admin/security/detection", { autoSuspend });
