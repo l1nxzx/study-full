@@ -6,6 +6,7 @@ import * as scheduleEventsService from "./scheduleEvents.service";
 import * as scheduleIntegrationService from "./scheduleIntegration.service";
 import type { ScheduleEventStatus } from "./scheduleEvents.service";
 import { parseEdupageEvent } from "../utils/edupage";
+import { fetchCalendarText } from "../utils/calendarFetch";
 import { missingFromRegular, missingLessons, updateUsual, type SeenLesson, type UsualSlot } from "../utils/missingLessons";
 import { regularWeek, type FetchedLesson } from "../utils/regularWeek";
 import { applyRegularWeek } from "./regularWeek.service";
@@ -51,9 +52,6 @@ function textValue(value: ParameterValue | undefined): string {
   return typeof value === "string" ? value : (value.val ?? "");
 }
 
-function toFetchableUrl(icsUrl: string): string {
-  return icsUrl.replace(/^webcal:\/\//i, "https://");
-}
 
 // EduPage feeds mix real per-lesson entries (short codes like "MAT", "FYZ") with
 // one-off administrative announcements ("Rozbor Školského poriadku", "Organizačné
@@ -132,9 +130,10 @@ export async function syncUserSchedule(userId: string, options: { rebuildRegular
     return { ok: false, error: "Schedule integration is not connected" };
   }
 
-  let parsed: Awaited<ReturnType<typeof ical.async.fromURL>>;
+  let parsed: Awaited<ReturnType<typeof ical.async.parseICS>>;
   try {
-    parsed = await ical.async.fromURL(toFetchableUrl(integration.icsUrl));
+    // Only an EduPage link, with a time and size limit (utils/calendarFetch.ts).
+    parsed = await ical.async.parseICS(await fetchCalendarText(integration.icsUrl));
   } catch (err) {
     const message = err instanceof Error ? err.message : "Could not fetch the calendar feed";
     await scheduleIntegrationService.recordSyncResult(userId, "error", message);

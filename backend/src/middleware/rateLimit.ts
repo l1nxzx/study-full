@@ -12,7 +12,7 @@ function ipKey(req: Request): string {
 }
 
 // The account in a valid token (only its signature is checked here; requireAuth does the rest).
-function accountKey(req: Request): string {
+export function accountKey(req: Request): string {
   const header = req.headers.authorization;
   if (header?.startsWith("Bearer ")) {
     try {
@@ -58,4 +58,14 @@ export const authIpRateLimiter = rateLimit({
   standardHeaders: true,
   legacyHeaders: false,
   message: authRateLimitedMessage,
+});
+
+// New notes: at most 60 an hour per account (a note can be 200,000 characters).
+export const noteCreateRateLimiter = rateLimit({
+  windowMs: 60 * 60 * 1000,
+  limit: 60,
+  keyGenerator: accountKey,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: (req: Request) => ({ error: { code: "NOTE_RATE_LIMITED", message: translateMessage("Too many new notes. Try again in an hour.", req) } }),
 });

@@ -108,6 +108,15 @@ const MESSAGES: Record<string, string> = {
   // Node's fetch, when the calendar's server can't be reached.
   "fetch failed": "Kalendár sa nepodarilo stiahnuť. Skontroluj odkaz a pripojenie.",
 
+  "You've reached the limit of 3000 notes. Delete some to add more.": "Dosiahol si limit 3000 poznámok. Ak chceš pridať ďalšie, niektoré vymaž.",
+  "Too many new notes. Try again in an hour.": "Priveľa nových poznámok. Skús to znova o hodinu.",
+  "A note can have at most 30 files.": "Poznámka môže mať najviac 30 súborov.",
+  "Too many uploads. Try again in an hour.": "Príliš veľa nahrávaní. Skús to znova o hodinu.",
+  "Too many uploads right now. Try again in a moment.": "Práve sa nahráva priveľa súborov. Skús to o chvíľu.",
+  "Your storage is full (300 MB). Delete some files to add more.": "Tvoje úložisko je plné (300 MB). Ak chceš pridať ďalšie, niektoré súbory vymaž.",
+  "Only EduPage calendar links can be used.": "Použiť sa dá len odkaz na kalendár z EduPage.",
+  "The calendar is too large.": "Kalendár je príliš veľký.",
+  "The calendar took too long to load.": "Kalendár sa načítaval príliš dlho.",
   // Class timetables.
   "Every subject needs a code.": "Každý predmet potrebuje kód.",
   "Every subject needs a code": "Každý predmet potrebuje kód",
@@ -182,6 +191,7 @@ const NOT_FOUND: Record<string, string> = {
 // Messages built with values. Checked in order; the first match wins. Returning null leaves the
 // English text.
 const PATTERNS: [RegExp, (m: RegExpMatchArray) => string | null][] = [
+  [/^The timetable was read a moment ago\. Try again in (\d+) min\.$/, (m) => `Rozvrh sa práve načítal. Skús to znova o ${m[1]} min.`],
   [/^(.+) not found$/, (m) => NOT_FOUND[m[1]] ?? null],
   [/^Unsupported file type: (.*)$/, (m) => `Nepodporovaný typ súboru: ${m[1]}`],
   [

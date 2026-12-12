@@ -2,6 +2,7 @@ import { Router } from "express";
 import * as controller from "../controllers/sharing.controller";
 import { optionalAuth, requireAuth } from "../middleware/auth";
 import { upload } from "../middleware/upload";
+import { uploadGuard } from "../middleware/uploadGuard";
 import { validateBody } from "../middleware/validate";
 import { sharedNoteSubjectSchema, updateSharedNoteSchema } from "../models/sharing.model";
 
@@ -18,6 +19,6 @@ router.put("/subject/:noteId", requireAuth, validateBody(sharedNoteSubjectSchema
 router.put("/:token/saved", requireAuth, controller.save);
 router.get("/:token", optionalAuth, controller.open);
 router.patch("/:token", requireAuth, validateBody(updateSharedNoteSchema), controller.update);
-router.post("/:token/attachments", requireAuth, upload.single("file"), controller.addFigure);
+router.post("/:token/attachments", requireAuth, ...uploadGuard, upload.single("file"), controller.addFigure);
 
 export default router;

@@ -59,8 +59,13 @@ export async function getNoteWithAttachments(userId: string, id: string) {
   return { ...note, attachments };
 }
 
+// Notes one account may keep (each up to 200,000 characters).
+export const MAX_NOTES_PER_ACCOUNT = 3000;
+
 export function createNote(userId: string, input: CreateNoteInput) {
   return notesCache.afterWrite(userId, async () => {
+    const count = (await collection.where("userId", "==", userId).count().get()).data().count;
+    if (count >= MAX_NOTES_PER_ACCOUNT) throw AppError.badRequest("You've reached the limit of 3000 notes. Delete some to add more.", "TOO_MANY_NOTES");
     const docRef = collection.doc();
     const payload = {
       userId,
