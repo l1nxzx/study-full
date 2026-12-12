@@ -3,6 +3,7 @@ import { AppError } from "../utils/AppError";
 import { forgetAccountStatus } from "../utils/accountStatus";
 import { hashPassword } from "../utils/password";
 import { adminActionsOn, recordAdminAction } from "./adminAudit.service";
+import { accountActivity } from "./accountLog.service";
 import { setHiddenOwner } from "../utils/hiddenOwners";
 import { accountDevices, accountRisk, describeAgent, forgetFacts, relatedAccounts } from "./detection.service";
 import { AggregateField } from "firebase-admin/firestore";
@@ -112,15 +113,14 @@ export async function accountDetail(targetId: string) {
     db.collection("aiUsage").where("userId", "==", targetId).limit(60).get(),
     db.collection("classMembers").where("userId", "==", targetId).get(),
     db.collection("securityEvents").where("userId", "==", targetId).limit(300).get(),
-    adminActionsOn(targetId),
+    adminActionsOn(targetId, 200),
   ]);
+  const activity = await accountActivity(targetId);
   const classIds = memberships.docs.map((m) => m.data().classId as string);
   const classDocs = classIds.length ? await db.getAll(...classIds.map((id) => db.collection("classGroups").doc(id))) : [];
   const related = await relatedAccounts(targetId, {
     deviceIds: [...new Set(seen.devices.map((x) => x.deviceId).filter((x): x is string => Boolean(x)))],
     ips: seen.ips.map((x) => x.ip),
-    referralCodeId: (d.referralCodeId ?? null) as string | null,
-    signedUpThroughClass: (d.signedUpThroughClass ?? null) as string | null,
   });
   return {
     id: doc.id,
@@ -162,5 +162,6 @@ export async function accountDetail(targetId: string) {
     }),
     events: events.docs.map((e) => ({ id: e.id, ...(e.data() as { type: string; ip: string | null; path: string; detail: string | null; at: string }) })).sort((a, b) => b.at.localeCompare(a.at)).slice(0, 100),
     actions,
+    activity: activity.map((x) => ({ ...x, device: x.userAgent ? describeAgent(x.userAgent) : null })),
   };
 }

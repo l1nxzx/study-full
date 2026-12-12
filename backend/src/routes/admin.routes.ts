@@ -3,7 +3,7 @@ import * as controller from "../controllers/admin.controller";
 import { requireSuperAdmin } from "../middleware/requireSuperAdmin";
 import { validateBody } from "../middleware/validate";
 import { allowClassesSchema, suspendClassSchema } from "../models/classGroup.model";
-import { detectionSchema, setDisabledSchema, switchSchema, trustedSchema } from "../models/admin.model";
+import { announcementSchema, detectionSchema, setDisabledSchema, switchSchema, trustedSchema } from "../models/admin.model";
 
 // Every route here: requireAuth (applied where this router is mounted), then the superadmin check
 // on the account's record, on every single request.
@@ -32,6 +32,7 @@ router.get("/class-activity", controller.classActivity);
 // Security: suspicious activity, server errors, alerts and emergency switches (security.service.ts).
 router.get("/security", controller.security);
 router.put("/security/switches", validateBody(switchSchema), controller.setSwitch);
+router.put("/security/announcement", validateBody(announcementSchema), controller.setAnnouncement);
 router.put("/security/detection", validateBody(detectionSchema), controller.setDetection);
 router.post("/security/seen", controller.securitySeen);
 router.get("/alerts", controller.alerts);

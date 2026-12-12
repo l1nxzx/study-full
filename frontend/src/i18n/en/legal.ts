@@ -28,6 +28,7 @@ const privacySections: LegalSection[] = [
       "Devices and addresses, to protect accounts and stop abuse: a random id the app keeps on each of your devices, the browser and system (the User-Agent), the device's time zone, screen size and language, the IP addresses you use Study from, and when each was first and last seen; how and from where you signed up and last signed in.",
       "Security records: when something looks like misuse (limits reached, refused or forbidden requests, many failed sign-ins, server errors), the time, your account or email, your IP address and the address requested. These are deleted after 30 days.",
       "A risk score per account: points from the security rules above, halving every day.",
+      "An account history for the operator: sign-ups, sign-ins and failed sign-ins, password changes, data downloads, deletion requests, agreeing to the terms and new devices, with the time, address and device. Kept a year.",
     ],
   },
   {

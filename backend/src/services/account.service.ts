@@ -44,6 +44,7 @@ const BY_USER_ID = [
   "studySessions",
   "noteVersions",
   "attachments",
+  "accountActivity",
   "emailClaims",
 ] as const;
 /** Documents whose id starts with `<userId>_`. */

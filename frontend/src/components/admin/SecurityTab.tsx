@@ -6,9 +6,13 @@ import { getErrorMessage } from "@/api/client";
 import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
 import { EmptyState } from "@/components/shared/EmptyState";
 import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Field } from "@/components/ui/label";
 import { Segmented } from "@/components/ui/segmented";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/hooks/useToast";
+import { useAuth } from "@/hooks/useAuth";
 import { dateLocale, useT } from "@/i18n";
 import { cn } from "@/lib/utils";
 import { AccountLink } from "@/components/admin/AccountView";
@@ -21,6 +25,7 @@ const ago = (iso: string) => formatDistanceToNow(parseISO(iso), { addSuffix: tru
 
 export function SecurityTab() {
   const s = useT().account.security;
+  const { user: me } = useAuth();
   const { toast } = useToast();
   const queryClient = useQueryClient();
   const { data, isLoading } = useQuery({ queryKey: ["admin", "security"], queryFn: adminApi.getSecurity, refetchInterval: 60_000 });
@@ -33,9 +38,26 @@ export function SecurityTab() {
     void adminApi.markSecuritySeen().then(() => queryClient.setQueryData(["admin", "alerts"], { events: 0, errors: 0 }));
   }, [queryClient]);
 
+  const [reason, setReason] = useState("");
+  const [publicMessage, setPublicMessage] = useState("");
+  const [announcement, setAnnouncementText] = useState<string | null>(null);
   const flip = useMutation({
-    mutationFn: ({ name, on }: { name: adminApi.SwitchName; on: boolean }) => adminApi.setSwitch(name, on),
-    onSuccess: (next) => queryClient.setQueryData(["admin", "security"], next),
+    mutationFn: ({ name, on }: { name: adminApi.SwitchName; on: boolean }) => adminApi.setSwitch(name, on, on ? {} : { reason: reason.trim(), message: publicMessage.trim() }),
+    onSuccess: (next) => {
+      queryClient.setQueryData(["admin", "security"], next);
+      void queryClient.invalidateQueries({ queryKey: ["serviceStatus"] });
+      setReason("");
+      setPublicMessage("");
+    },
+    onError: (err) => toast({ title: s.couldNotSwitch, description: getErrorMessage(err), variant: "destructive" }),
+  });
+  const announce = useMutation({
+    mutationFn: (message: string | null) => adminApi.setAnnouncement(message),
+    onSuccess: () => {
+      setAnnouncementText(null);
+      void queryClient.invalidateQueries({ queryKey: ["admin", "security"] });
+      void queryClient.invalidateQueries({ queryKey: ["serviceStatus"] });
+    },
     onError: (err) => toast({ title: s.couldNotSwitch, description: getErrorMessage(err), variant: "destructive" }),
   });
   const autoSuspend = useMutation({
@@ -71,6 +93,8 @@ export function SecurityTab() {
                 <span className={cn("block text-meta", sw.on ? "text-fg-faint" : "text-warn")}>
                   {sw.on ? s.switchHints[sw.name] : s.offSince(ago(sw.since!), sw.by ?? "")}
                 </span>
+                {!sw.on && sw.message && <span className="block text-meta text-fg-muted">{s.publicShown(sw.message)}</span>}
+                {!sw.on && sw.reason && <span className="block text-meta text-fg-faint">{s.privateReason(sw.reason)}</span>}
               </span>
               <Segmented
                 size="sm"
@@ -85,6 +109,37 @@ export function SecurityTab() {
             </li>
           ))}
         </ul>
+      </section>
+
+      <section>
+        <h2 className="section-title border-b border-rule pb-2">{s.announcement}</h2>
+        <p className="mt-2 text-[0.8125rem] text-fg-muted">{s.announcementHint}</p>
+        <form
+          className="mt-3 flex flex-col gap-2 sm:flex-row"
+          onSubmit={(e) => {
+            e.preventDefault();
+            announce.mutate((announcement ?? data.announcement?.message ?? "").trim() || null);
+          }}
+        >
+          <Input
+            value={announcement ?? data.announcement?.message ?? ""}
+            onChange={(e) => setAnnouncementText(e.target.value)}
+            maxLength={300}
+            placeholder={s.announcementPlaceholder}
+            aria-label={s.announcement}
+          />
+          <div className="flex gap-2">
+            <Button type="submit" variant="outline" disabled={announce.isPending || announcement === null}>
+              {s.announcementSave}
+            </Button>
+            {data.announcement && (
+              <Button type="button" variant="ghost" disabled={announce.isPending} onClick={() => announce.mutate(null)}>
+                {s.announcementRemove}
+              </Button>
+            )}
+          </div>
+        </form>
+        {data.announcement && <p className="mt-2 text-meta text-fg-faint">{s.announcementSince(ago(data.announcement.at))}</p>}
       </section>
 
       <section>
@@ -150,7 +205,6 @@ export function SecurityTab() {
             </li>
           ))}
         </ul>
-        <p className="mt-2 text-meta text-fg-faint">{s.channelsHint}</p>
       </section>
 
       <section>
@@ -174,7 +228,7 @@ export function SecurityTab() {
                       · {ago(x.lastAt)}
                     </span>
                   </span>
-                  {x.userId && (
+                  {x.userId && x.userId !== me?.id && (
                     <Button variant="outline" size="sm" className="text-bad" onClick={() => setDisabling({ userId: x.userId!, label })}>
                       {s.disable}
                     </Button>
@@ -233,18 +287,40 @@ export function SecurityTab() {
         )}
       </section>
 
-      <ConfirmDialog
-        open={pending !== null}
-        onOpenChange={(o) => !o && setPending(null)}
-        title={pending ? (pending.on ? s.turnOnTitle(s.switchNames[pending.name]) : s.turnOffTitle(s.switchNames[pending.name])) : ""}
-        description={pending ? (pending.on ? s.turnOnText : s.turnOffText) : ""}
-        confirmLabel={pending?.on ? s.turnOn : s.turnOff}
-        destructive={pending ? !pending.on : false}
-        isLoading={flip.isPending}
-        onConfirm={() => {
-          if (pending) flip.mutate(pending, { onSettled: () => setPending(null) });
-        }}
-      />
+      <Dialog open={pending !== null} onOpenChange={(o) => !o && !flip.isPending && setPending(null)}>
+        <DialogContent>
+          <form
+            className="flex flex-col gap-5"
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (pending) flip.mutate(pending, { onSettled: () => setPending(null) });
+            }}
+          >
+            <DialogHeader>
+              <DialogTitle>{pending ? (pending.on ? s.turnOnTitle(s.switchNames[pending.name]) : s.turnOffTitle(s.switchNames[pending.name])) : ""}</DialogTitle>
+              <DialogDescription>{pending ? (pending.on ? s.turnOnText : s.turnOffText) : ""}</DialogDescription>
+            </DialogHeader>
+            {pending && !pending.on && (
+              <>
+                <Field label={s.publicMessage} htmlFor="switch-message" hint={s.publicMessageHint}>
+                  <Input id="switch-message" value={publicMessage} onChange={(e) => setPublicMessage(e.target.value)} maxLength={300} placeholder={s.publicMessagePlaceholder} />
+                </Field>
+                <Field label={s.reasonLabel} htmlFor="switch-reason" hint={s.reasonHint}>
+                  <Input id="switch-reason" value={reason} onChange={(e) => setReason(e.target.value)} maxLength={300} />
+                </Field>
+              </>
+            )}
+            <DialogFooter>
+              <Button type="button" variant="ghost" onClick={() => setPending(null)} disabled={flip.isPending}>
+                {s.cancel}
+              </Button>
+              <Button type="submit" variant={pending && !pending.on ? "destructive" : "default"} disabled={flip.isPending}>
+                {pending?.on ? s.turnOn : s.turnOff}
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
       <ConfirmDialog
         open={disabling !== null}
         onOpenChange={(o) => !o && setDisabling(null)}

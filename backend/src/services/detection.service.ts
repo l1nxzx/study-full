@@ -4,6 +4,7 @@ import { db, FieldValue } from "../config/firebase";
 import { forgetAccountStatus } from "../utils/accountStatus";
 import { recordAdminAction } from "./adminAudit.service";
 import { notify } from "./notify.service";
+import { logAccount } from "./accountLog.service";
 // Circular on purpose (security.service calls onEvent here): only used inside functions.
 import { recordEventFor, type SecurityEventType } from "./security.service";
 
@@ -247,6 +248,7 @@ async function maybeSuspend(userId: string, f: AccountFacts, score: number, reas
   forgetAccountStatus(userId);
   forgetFacts(userId);
   recordEventFor("auto_suspended", { userId, email: f.email, ip: null, path: "detection" }, `score ${Math.round(score)}: ${summary(reasons)}`);
+  logAccount(userId, "auto_suspended", null, `${Math.round(score)}: ${summary(reasons)}`);
   await recordAdminAction("system", "user.auto_suspend", userId, { score: Math.round(score), reasons: summary(reasons) });
   notify("major", {
     title: "Account suspended automatically",
@@ -343,6 +345,7 @@ async function saveSighting(userId: string, email: string, c: ClientInfo, dKey: 
 
 async function onNewDevice(userId: string, email: string, c: ClientInfo, req: Request | null) {
   const f = await facts(userId);
+  logAccount(userId, "new_device", req, `${describeAgent(c.userAgent)}${c.timeZone ? `, ${c.timeZone}` : ""}`);
   const path = req ? who(req).path : "sign-in";
   const mine = await devices.where("userId", "==", userId).limit(60).get();
   const recent = mine.docs.filter((d) => Date.now() - Date.parse(d.data().firstSeen ?? d.data().lastSeen ?? 0) < DAY).length;
@@ -465,8 +468,11 @@ export async function accountDevices(userId: string) {
   };
 }
 
-/** Accounts linked to this one: the same device, the same address, the same referral code or class link. */
-export async function relatedAccounts(userId: string, own: { deviceIds: string[]; ips: string[]; referralCodeId: string | null; signedUpThroughClass: string | null }) {
+/**
+ * Accounts linked to this one: the same device or the same address. (Not the referral code or class
+ * link: a whole class signs up through the same one.)
+ */
+export async function relatedAccounts(userId: string, own: { deviceIds: string[]; ips: string[] }) {
   const found = new Map<string, { userId: string; email: string; links: Set<string> }>();
   const add = (id: string, email: string, link: string) => {
     if (id === userId) return;
@@ -481,14 +487,8 @@ export async function relatedAccounts(userId: string, own: { deviceIds: string[]
   for (const ip of own.ips.slice(0, 15)) {
     queries.push(ips.where("ip", "==", ip).limit(30).get().then((s) => s.docs.forEach((d) => add(d.data().userId, d.data().email, `ip:${ip}`))));
   }
-  if (own.referralCodeId) {
-    queries.push(users.where("referralCodeId", "==", own.referralCodeId).limit(50).get().then((s) => s.docs.forEach((d) => add(d.id, d.data().email, `code:${own.referralCodeId}`))));
-  }
-  if (own.signedUpThroughClass) {
-    queries.push(users.where("signedUpThroughClass", "==", own.signedUpThroughClass).limit(50).get().then((s) => s.docs.forEach((d) => add(d.id, d.data().email, "class"))));
-  }
   await Promise.all(queries);
-  // Links: "device", "ip:<address>", "code:<referral code>", "class" (the same class invite link).
+  // Links: "device", "ip:<address>".
   const strength = (links: Set<string>) => (links.has("device") ? 0 : 1);
   return [...found.values()]
     .map((e) => ({ userId: e.userId, email: e.email, links: [...e.links] }))

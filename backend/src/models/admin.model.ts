@@ -31,4 +31,10 @@ export type CreateReferralCodeInput = z.infer<typeof createReferralCodeSchema>;
 export const switchSchema = z.object({
   name: z.enum(["uploads", "notes", "sharing", "signups", "ai", "classes", "timetable", "writes"]),
   on: z.boolean(),
+  /** Why (only in the admin panel and the alert). */
+  reason: z.string().trim().max(300).optional(),
+  /** Shown to everyone in a banner while it is off. */
+  message: z.string().trim().max(300).optional(),
 });
+
+export const announcementSchema = z.object({ message: z.string().trim().max(300).nullable() });

@@ -86,6 +86,19 @@ export const shell: Messages["shell"] = {
     password: "Heslo",
     haveAccount: "Už máš účet?",
   },
+  serviceStatus: {
+    paused: (what: string) => `${what}: zatiaľ pozastavené.`,
+    names: {
+      uploads: "Nahrávanie súborov a obrázkov",
+      notes: "Vytváranie nových poznámok",
+      sharing: "Zmeny zdieľania",
+      signups: "Vytváranie nových účtov",
+      ai: "AI (asistent, kvízy, testy, prepisovanie)",
+      classes: "Vytváranie tried a pridávanie sa do nich",
+      timetable: "Načítanie rozvrhu z EduPage",
+      writes: "Ukladanie zmien (Study je iba na čítanie)",
+    },
+  },
   login: {
     title: "Vitaj späť",
     description: "Prihlás sa do svojho študijného priestoru.",

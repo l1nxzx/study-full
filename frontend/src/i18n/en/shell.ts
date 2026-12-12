@@ -86,6 +86,19 @@ export const shell = {
     password: "Password",
     haveAccount: "Already have an account?",
   },
+  serviceStatus: {
+    paused: (what: string) => `${what} is paused for now.`,
+    names: {
+      uploads: "Uploading files and pictures",
+      notes: "Creating new notes",
+      sharing: "Changing sharing",
+      signups: "Creating new accounts",
+      ai: "AI (assistant, quizzes, tests, rewriting)",
+      classes: "Creating and joining classes",
+      timetable: "Reading the EduPage timetable",
+      writes: "Saving changes (Study is read-only)",
+    },
+  },
   login: {
     title: "Welcome back",
     description: "Log in to your study space.",

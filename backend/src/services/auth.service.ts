@@ -92,7 +92,8 @@ export async function register(input: RegisterInput) {
   return { token, user: { id: userRef.id, email: input.email, name: null, role: "user" as const, preferences: {}, termsAccepted: true } };
 }
 
-export async function login(input: LoginInput) {
+/** `onWrongPassword`: told which existing account a wrong password was tried on (its history). */
+export async function login(input: LoginInput, onWrongPassword?: (userId: string) => void) {
   const snapshot = await usersCollection.where("email", "==", input.email).limit(1).get();
 
   if (snapshot.empty) {
@@ -104,6 +105,7 @@ export async function login(input: LoginInput) {
 
   const valid = await comparePassword(input.password, user.passwordHash);
   if (!valid) {
+    onWrongPassword?.(userDoc.id);
     throw AppError.unauthorized("Invalid email or password");
   }
   if (user.disabled === true) {

@@ -76,6 +76,11 @@ export const security = asyncHandler(async (_req: Request, res: Response) => {
   res.json({ ...overview, risks, autoSuspend: settings.autoSuspend, thresholds: { watch: detection.WATCH_AT, suspend: detection.SUSPEND_AT } });
 });
 
+export const setAnnouncement = asyncHandler(async (req: Request, res: Response) => {
+  await securityService.setAnnouncement(req.user!.userId, req.body.message);
+  res.status(204).send();
+});
+
 export const setDetection = asyncHandler(async (req: Request, res: Response) => {
   await detection.setAutoSuspend(req.user!.userId, req.body.autoSuspend);
   res.status(204).send();
@@ -108,7 +113,7 @@ export const cancelDeletion = asyncHandler(async (req: Request, res: Response) =
 });
 
 export const setSwitch = asyncHandler(async (req: Request, res: Response) => {
-  await securityService.setSwitch(req.body.name, req.body.on, req.user!.email, req.user!.userId);
+  await securityService.setSwitch(req.body.name, req.body.on, req.user!.email, req.user!.userId, { reason: req.body.reason, message: req.body.message });
   res.json(await securityService.securityOverview());
 });
 
