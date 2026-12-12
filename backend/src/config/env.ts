@@ -21,7 +21,11 @@ const envSchema = z.object({
   OPENAI_MODEL_DEFAULT: z.string().default("gpt-4o-mini"),
   OPENAI_MODEL_ADVANCED: z.string().default("gpt-4o"),
   // Optional: where alerts for the superadmin go (a Discord or Slack webhook, or an ntfy.sh topic).
+  // ALERT_WEBHOOK_URL is used for every channel that has no URL of its own (services/notify.service.ts).
   ALERT_WEBHOOK_URL: z.union([z.literal(""), z.string().url()]).optional(),
+  ALERT_WEBHOOK_MAJOR_URL: z.union([z.literal(""), z.string().url()]).optional(),
+  ALERT_WEBHOOK_MINOR_URL: z.union([z.literal(""), z.string().url()]).optional(),
+  ALERT_WEBHOOK_ADMIN_URL: z.union([z.literal(""), z.string().url()]).optional(),
 });
 
 const parsed = envSchema.safeParse(process.env);

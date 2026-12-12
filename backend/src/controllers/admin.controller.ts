@@ -74,7 +74,7 @@ export const security = asyncHandler(async (_req: Request, res: Response) => {
 });
 
 export const setSwitch = asyncHandler(async (req: Request, res: Response) => {
-  await securityService.setSwitch(req.body.name, req.body.on, req.user!.email);
+  await securityService.setSwitch(req.body.name, req.body.on, req.user!.email, req.user!.userId);
   res.json(await securityService.securityOverview());
 });
 

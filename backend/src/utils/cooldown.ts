@@ -18,6 +18,11 @@ export function cooldown(minutes: number) {
       if (last.size > 10_000) last.clear();
       last.set(userId, now);
     },
+    /** When the account may do it again (ISO), or null if it may now. */
+    nextAt(userId: string): string | null {
+      const at = (last.get(userId) ?? 0) + minutes * 60_000;
+      return at > Date.now() ? new Date(at).toISOString() : null;
+    },
     /** A failed attempt doesn't count. */
     release(userId: string) {
       last.delete(userId);

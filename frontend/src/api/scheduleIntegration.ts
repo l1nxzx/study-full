@@ -6,6 +6,8 @@ export interface ScheduleIntegrationStatus {
   lastSyncAt: string | null;
   lastSyncStatus: "ok" | "error" | null;
   lastSyncError: string | null;
+  /** Reading the timetable by hand works again from then (ISO); null: now. Once per 10 minutes. */
+  nextReadAt?: string | null;
 }
 
 export function getStatus() {

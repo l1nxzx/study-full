@@ -1,7 +1,7 @@
 import { RefreshCw } from "lucide-react";
 import { getErrorMessage } from "@/api/client";
 import { useOpenTimetablePrompt } from "@/hooks/useTimetablePrompt";
-import { useRebuildRegularWeek, useScheduleIntegrationStatus } from "@/hooks/useScheduleIntegration";
+import { useMinutesUntilRead, useRebuildRegularWeek, useScheduleIntegrationStatus } from "@/hooks/useScheduleIntegration";
 import { useToast } from "@/hooks/useToast";
 import { useMemo, useState } from "react";
 import { ClassFormDialog } from "@/components/schedule/ClassFormDialog";
@@ -23,13 +23,15 @@ const dayOrder = (weekday: number) => (weekday + 6) % 7;
 export function RegularClassesCard() {
   const { data: classes } = useClasses();
   const { data: subjects } = useSubjects();
-  const t = useT().account.regularClasses;
+  const all = useT();
+  const t = all.account.regularClasses;
   const [dialog, setDialog] = useState<{
     open: boolean;
     editing: ClassEntity | null;
   }>({ open: false, editing: null });
   const { data: status } = useScheduleIntegrationStatus();
   const rebuild = useRebuildRegularWeek();
+  const wait = useMinutesUntilRead();
   const { toast } = useToast();
   const openPrompt = useOpenTimetablePrompt();
   // Folded by default: the list is long, and the buttons below are what is needed most of the time.
@@ -113,8 +115,8 @@ export function RegularClassesCard() {
         <div className="flex flex-wrap items-center justify-between gap-3">
           {/* Only from the timetable: made when it's connected, made again here when it changes. */}
           {status?.connected ? (
-            <Button variant="outline" onClick={() => rebuild.mutate(undefined, { onSuccess: () => toast({ title: t.readAgainDone }), onError: (err) => toast({ title: t.readAgainFailed, description: getErrorMessage(err), variant: "destructive" }) })} disabled={rebuild.isPending}>
-              <RefreshCw className={rebuild.isPending ? "animate-spin" : undefined} /> {rebuild.isPending ? t.readingAgain : t.readAgain}
+            <Button variant="outline" onClick={() => rebuild.mutate(undefined, { onSuccess: () => toast({ title: t.readAgainDone }), onError: (err) => toast({ title: t.readAgainFailed, description: getErrorMessage(err), variant: "destructive" }) })} disabled={rebuild.isPending || wait > 0} title={wait > 0 ? all.account.scheduleImport.onceIn10 : undefined}>
+              <RefreshCw className={rebuild.isPending ? "animate-spin" : undefined} /> {rebuild.isPending ? t.readingAgain : wait > 0 ? all.account.scheduleImport.availableIn(wait) : t.readAgain}
             </Button>
           ) : (
             <Button variant="outline" onClick={openPrompt}>

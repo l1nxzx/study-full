@@ -6,8 +6,11 @@ import { Button } from "@/components/ui/button";
 import {
   useDisconnectSchedule,
   useScheduleIntegrationStatus,
+  useMinutesUntilRead,
   useSyncScheduleNow,
 } from "@/hooks/useScheduleIntegration";
+import { getErrorMessage } from "@/api/client";
+import { InlineError } from "@/components/shared/EmptyState";
 import { useT } from "@/i18n";
 import { relativeSyncTime } from "@/lib/date";
 import { SettingsSection } from "./SettingsSection";
@@ -17,10 +20,8 @@ export function ScheduleIntegrationCard() {
   const syncMutation = useSyncScheduleNow();
   const disconnectMutation = useDisconnectSchedule();
   const t = useT().account.scheduleImport;
-
-
-
-
+  // Reading it by hand works once per 10 minutes (the server refuses sooner).
+  const wait = useMinutesUntilRead();
   const [showGuide, setShowGuide] = useState(false);
 
   return (
@@ -44,9 +45,9 @@ export function ScheduleIntegrationCard() {
             </p>
           </div>
 
-          <div className="flex gap-2">
-            <Button size="sm" variant="outline" onClick={() => syncMutation.mutate()} disabled={syncMutation.isPending}>
-              <RefreshCw className={syncMutation.isPending ? "animate-spin" : undefined} /> {syncMutation.isPending ? t.syncing : t.syncNow}
+          <div className="flex flex-wrap items-center gap-2">
+            <Button size="sm" variant="outline" onClick={() => syncMutation.mutate()} disabled={syncMutation.isPending || wait > 0} title={wait > 0 ? t.onceIn10 : undefined}>
+              <RefreshCw className={syncMutation.isPending ? "animate-spin" : undefined} /> {syncMutation.isPending ? t.syncing : wait > 0 ? t.availableIn(wait) : t.syncNow}
             </Button>
             <Button
               size="sm"
@@ -58,6 +59,8 @@ export function ScheduleIntegrationCard() {
               {t.disconnect}
             </Button>
           </div>
+          {syncMutation.isError && wait === 0 && <InlineError>{getErrorMessage(syncMutation.error, t.syncFailed)}</InlineError>}
+          {wait > 0 && <p className="text-[0.8125rem] text-fg-faint">{t.onceIn10}</p>}
         </div>
       ) : (
         <div className="space-y-3">

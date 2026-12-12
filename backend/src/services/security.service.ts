@@ -2,6 +2,9 @@ import type { Request } from "express";
 import { db, FieldValue } from "../config/firebase";
 import { env } from "../config/env";
 import { AppError } from "../utils/AppError";
+import { notify, channelsConfigured, type Channel } from "./notify.service";
+import { onEvent, onNotFound } from "./detection.service";
+import { recordAdminAction } from "./adminAudit.service";
 
 // What the superadmin needs to notice and stop trouble quickly (admin Security tab):
 //
@@ -32,7 +35,55 @@ export type SecurityEventType =
   | "forbidden"
   | "bad_calendar_link"
   | "bad_file_type"
-  | "switched_off";
+  | "switched_off"
+  // From the detection rules (services/detection.service.ts).
+  | "admin_probe"
+  | "probing"
+  | "high_request_rate"
+  | "script_client"
+  | "many_ips"
+  | "many_devices"
+  | "shared_device"
+  | "new_admin_device"
+  | "signup_burst"
+  | "login_attack"
+  | "credential_stuffing"
+  | "risk_rising"
+  | "auto_suspended";
+
+/** Which alert channel each kind goes to (notify.service.ts). Kinds that alert on their own: none. */
+const CHANNEL: Partial<Record<SecurityEventType, Channel | "none">> = {
+  bad_calendar_link: "major",
+  admin_probe: "major",
+  // These send their own, more detailed alert from detection.service.ts.
+  many_devices: "none",
+  shared_device: "none",
+  new_admin_device: "none",
+  signup_burst: "none",
+  login_attack: "none",
+  credential_stuffing: "none",
+  risk_rising: "none",
+  auto_suspended: "none",
+  switched_off: "none",
+};
+
+const TITLES: Partial<Record<SecurityEventType, string>> = {
+  rate_limited: "Too many requests",
+  login_rate_limited: "Sign-in attempts slowed down",
+  upload_rate_limited: "Upload limit reached",
+  note_rate_limited: "Note creation limit reached",
+  ai_limited: "AI limit reached",
+  storage_full: "Storage full",
+  too_many_notes: "Note count limit reached",
+  forbidden: "Forbidden action",
+  bad_calendar_link: "Refused calendar link (possible server probing)",
+  bad_file_type: "Disguised or refused file",
+  admin_probe: "Non-admin account tried the admin area",
+  probing: "Guessing ids (many not-found answers)",
+  high_request_rate: "Scripted traffic",
+  script_client: "Request from a script, not the app",
+  many_ips: "Many addresses on one account",
+};
 
 export const SWITCHES = ["uploads", "notes", "sharing", "signups", "ai", "classes", "timetable", "writes"] as const;
 export type SwitchName = (typeof SWITCHES)[number];
@@ -60,36 +111,36 @@ function allowed(key: string, everyMs: number) {
   return true;
 }
 
-// ---- Alerts to the webhook ----
-
-async function sendAlert(text: string) {
-  const url = env.ALERT_WEBHOOK_URL;
-  if (!url) return;
-  try {
-    const plain = /ntfy/i.test(new URL(url).hostname);
-    await fetch(url, {
-      method: "POST",
-      headers: { "content-type": plain ? "text/plain" : "application/json" },
-      // Discord reads "content", Slack "text"; ntfy takes the text itself.
-      body: plain ? text : JSON.stringify({ content: text, text }),
-      signal: AbortSignal.timeout(5000),
-    });
-  } catch (err) {
-    console.error("Could not send the alert:", err);
-  }
-}
 
 // ---- Recording ----
 
+export interface Who {
+  userId: string | null;
+  email: string | null;
+  ip: string | null;
+  path: string;
+}
+
 export function recordEvent(type: SecurityEventType, req: Request, detail?: string) {
   const w = who(req);
+  // Every occurrence counts toward the account's risk score; the log itself is throttled below.
+  onEvent(type, w.userId, detail ?? null);
+  recordEventFor(type, w, detail ?? null);
+}
+
+/** Writes the event (at most once per kind and account per 5 minutes) and alerts its channel. */
+export function recordEventFor(type: SecurityEventType, w: Who, detail: string | null) {
   const key = `${type}|${w.userId ?? w.email ?? w.ip}`;
   if (!allowed(`event|${key}`, 5 * 60_000)) return;
   void events
     .add({ type, ...w, detail: detail?.slice(0, 300) ?? null, at: new Date().toISOString() })
     .catch((err) => console.error("Could not record a security event:", err));
-  if (allowed(`alert|${key}`, 10 * 60_000)) {
-    void sendAlert(`Study: ${type.replace(/_/g, " ")} - ${w.email ?? w.userId ?? w.ip} (${w.path})${detail ? `: ${detail.slice(0, 120)}` : ""}`);
+  const channel = CHANNEL[type] ?? "minor";
+  if (channel !== "none" && allowed(`alert|${key}`, 10 * 60_000)) {
+    notify(channel, {
+      title: TITLES[type] ?? type.replace(/_/g, " "),
+      fields: [["Account", w.email ?? w.userId], ["Address", w.ip], ["Request", w.path], ["Detail", detail?.slice(0, 200)]],
+    });
   }
 }
 
@@ -101,7 +152,9 @@ export function recordError(err: unknown, req: Request) {
   void errors
     .add({ message, stack, ...w, at: new Date().toISOString() })
     .catch((e) => console.error("Could not record a server error:", e));
-  if (allowed(`alert-error|${message}`, 10 * 60_000)) void sendAlert(`Study: server error - ${message} (${w.path})`);
+  if (allowed(`alert-error|${message}`, 10 * 60_000)) {
+    notify("minor", { title: "Server error", fields: [["Message", message], ["Request", w.path], ["Account", w.email ?? w.userId]], hint: "Details are in the admin panel, Security, Server errors." });
+  }
 }
 
 /** The AppError codes that count as suspicious activity, and as which kind. */
@@ -116,9 +169,16 @@ const CODE_TYPES: Record<string, SecurityEventType> = {
   SWITCHED_OFF: "switched_off",
 };
 
+/** 403 answers that are ordinary (a closed invite, a full class), not someone trying their luck. */
+const ORDINARY_403 = new Set(["ACCOUNT_DISABLED", "INVITE_OFF", "CLASS_FULL", "REFERRAL_INVALID", "SUPERADMIN_DELETE"]);
+
 /** From the error handler: an AppError that says someone hit a limit or tried something not allowed. */
 export function recordAppError(err: AppError, req: Request) {
-  const type = CODE_TYPES[err.code] ?? (err.statusCode === 403 ? "forbidden" : null);
+  if (err.statusCode === 404) return onNotFound(req);
+  if (err.statusCode === 403 && req.originalUrl.startsWith("/api/admin") && !ORDINARY_403.has(err.code)) {
+    return recordEvent("admin_probe", req, err.message);
+  }
+  const type = CODE_TYPES[err.code] ?? (err.statusCode === 403 && !ORDINARY_403.has(err.code) ? "forbidden" : null);
   if (type) recordEvent(type, req, err.message);
 }
 
@@ -134,12 +194,12 @@ export async function switchesOff() {
   return off;
 }
 
-export async function setSwitch(name: SwitchName, on: boolean, by: string) {
+export async function setSwitch(name: SwitchName, on: boolean, by: string, actorId: string) {
   const update = on ? { [`off.${name}`]: FieldValue.delete() } : { [`off.${name}`]: { at: new Date().toISOString(), by } };
   await settings.doc("emergency").set({}, { merge: true });
   await settings.doc("emergency").update(update);
   switchCache = null;
-  void sendAlert(`Study: ${name} turned ${on ? "back on" : "off"} by ${by}`);
+  await recordAdminAction(actorId, on ? "security.switch_on" : "security.switch_off", name, { switch: name });
 }
 
 /** Middleware: refuses while the named switch is off. */
@@ -194,6 +254,7 @@ export async function securityOverview() {
     errors: [...byMessage.values()].sort((a, b) => b.lastAt.localeCompare(a.lastAt)),
     seenAt: (seen.data()?.at as string | undefined) ?? null,
     webhook: Boolean(env.ALERT_WEBHOOK_URL),
+    channels: channelsConfigured(),
   };
 }
 
