@@ -1,5 +1,6 @@
 import type { ComponentType } from "react";
 import { createBrowserRouter, Navigate } from "react-router-dom";
+import { setNavigationPendingCheck } from "@/lib/closeOnBack";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { DashboardPage } from "@/pages/DashboardPage";
 import { LoginPage } from "@/pages/LoginPage";
@@ -89,3 +90,6 @@ export const router = createBrowserRouter([
   },
   { path: "*", element: <Navigate to="/dashboard" replace /> },
 ]);
+
+// Menus that open a page loaded on first use must not undo that navigation (lib/closeOnBack.ts).
+setNavigationPendingCheck(() => router.state.navigation.state !== "idle");

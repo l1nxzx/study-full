@@ -22,10 +22,10 @@ export async function classFeed(user: AuthPayload) {
     if (key && !mine.has(key)) mine.set(key, s.id);
   }
   const authorSubjectIds = [...new Set(tests.map((x) => x.authorSubjectId).filter((id): id is string => !!id))];
-  // Notes: your own choice, else the owner's subject if they share it (sharedSubjects.service.ts).
+  // Notes: your own choice, else the owner's subject (a class share always carries it; sharedSubjects.service.ts).
   const placed = await placeSharedNotes(
     user.userId,
-    notes.map((n) => ({ id: n.id, userId: n.authorId, subjectId: n.authorSubjectId, shareSubject: n.shareSubject }))
+    notes.map((n) => ({ id: n.id, userId: n.authorId, subjectId: n.authorSubjectId, shareSubject: true }))
   );
   const authorSubjects = authorSubjectIds.length ? await db.getAll(...authorSubjectIds.map((id) => subjects.doc(id))) : [];
   const keyOf = new Map(authorSubjects.filter((d) => d.exists).map((d) => [d.id, subjectKey(d.data() as { code?: string; name?: string })]));

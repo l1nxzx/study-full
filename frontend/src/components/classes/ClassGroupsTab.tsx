@@ -63,6 +63,7 @@ function MyGroups({ classId, groups }: { classId: string; groups: ClassGroups })
 /** Who is in each group, laid out like the questions (follow-ups under their answer): whom to ask for notes. */
 function GroupMembersList({ groups }: { groups: ClassGroups }) {
   const t = useT().account.classGroups;
+  const unnamed = useT().account.classPage.aClassmate;
   const [open, setOpen] = useState(false);
   const questions = treeOrder(groups.questions);
   const answers = (q: ClassQuestion, depth: number): ReactNode =>
@@ -73,7 +74,7 @@ function GroupMembersList({ groups }: { groups: ClassGroups }) {
         <li key={a.id}>
           <div className="flex gap-3 py-1.5 text-[0.8125rem]">
             <span className="w-32 shrink-0 font-medium text-fg">{a.label}</span>
-            <span className={cn("min-w-0", people.length ? "text-fg-muted" : "text-fg-faint")}>{people.length ? people.join(", ") : t.nobodyYet}</span>
+            <span className={cn("min-w-0", people.length ? "text-fg-muted" : "text-fg-faint")}>{people.length ? people.map((p) => p || unnamed).join(", ") : t.nobodyYet}</span>
           </div>
           {followUps.map((f) => (
             <div key={f.id} className="ml-4 border-l-2 border-rule pl-3">

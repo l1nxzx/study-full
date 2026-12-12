@@ -91,6 +91,8 @@ export interface TestListItem extends TestSummary {
 
 export interface TestDetail extends TestSummary {
   questions: TestQuestion[];
+  /** How each of its notes (in `noteIds` order) opens for you: yours, through its share link, or not at all. */
+  noteAccess?: { kind: "own" | "shared" | "none"; token: string | null }[];
   attempts: TestAttemptSummary[];
   /** Your own test (you can share, write again or delete it); otherwise a class test. */
   mine?: boolean;

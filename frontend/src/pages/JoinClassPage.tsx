@@ -126,7 +126,6 @@ export function JoinClassPage() {
             <p className="truncate text-[0.9375rem] font-medium text-fg">{data.className}</p>
             <p className="text-meta text-fg-muted">
               {t.shell.join.members(data.memberCount, data.maxMembers)}
-              {data.adminName ? t.shell.join.runBy(data.adminName) : ""}
             </p>
           </div>
         </div>

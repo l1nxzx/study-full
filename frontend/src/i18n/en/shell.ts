@@ -122,7 +122,6 @@ export const shell = {
     full: "This class is full.",
     linkOff: "This invite link doesn't work anymore. Ask your class for a new one.",
     members: (count: number, max: number) => `${count} of ${max} people`,
-    runBy: (name: string) => ` · run by ${name}`,
     alreadyMember: "You're in this class: open it",
     whatYouSee: "You'll see the notes and tests shared with the class. Your own notes and results stay private.",
     cantSignUp: "This class can't bring in new accounts anymore. If you have an account, sign in to join.",

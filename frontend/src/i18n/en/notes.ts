@@ -16,6 +16,8 @@ export const notes = {
     none: "No subject",
   },
   list: {
+    fromClass: (cls: string) => `From ${cls}`,
+    test: "Test",
     hideClassNote: (title: string) => `Hide ${title} from my notes`,
     hideClassNoteTitle: "Hide from my notes",
     hiddenClassNotes: (n: number) => (n === 1 ? "1 class note is hidden." : `${n} class notes are hidden.`),
@@ -42,6 +44,7 @@ export const notes = {
     createFailed: "Could not create note",
   },
   note: {
+    allNotes: "All notes",
     editMarkdown: "Edit Markdown and details",
     formatVisually: "Format visually",
     formatVisuallyBlocked: "Format visually (resolve AI corrections first)",
@@ -131,6 +134,7 @@ export const notes = {
     blockConfirm: "Block",
   },
   sharedNote: {
+    fromClass: (cls: string, owner: string | null) => `Shared with ${cls}${owner ? ` by ${owner}` : ""}`,
     sharedBy: (owner: string) => `Shared by ${owner}`,
     publishedTitle: "The owner published this version of the note; later changes appear when they publish again",
     publishedVersion: (version: number, when: string) => `Version ${version}, published ${when}`,
@@ -263,7 +267,7 @@ export const notes = {
     checkPoints: [
       "AI makes mistakes: it can misread a word, a number, a formula, a name or a date, or leave something out.",
       "Read the note next to your photos before you learn from it, and fix what's wrong.",
-      "What you learn is up to you: always trust your original notes over the AI's version.",
+      "Check the facts before you learn them.",
     ],
     confirm: "I'll check my notes against the originals.",
   },

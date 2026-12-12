@@ -43,6 +43,7 @@ export const tests = {
     emptyDescription:
       "Pick notes, choose how hard and how long the test should be, and answer every question in writing. When you hand it in, the AI grades each answer with points and tells you what to learn.",
     fromClasses: "From your classes",
+    noSubject: "No subject",
     classTest: "Class test · ",
     readyMeta: (questions: number, points: number, minutes: number) => `${questions} questions · ${points} points · ~${minutes} min`,
     plannedMeta: (questions: number, minutes: number) => `${questions} questions · ~${minutes} min`,
@@ -159,6 +160,7 @@ export const tests = {
     triesSummary: (best: number, graded: number) => `Best ${best}% · ${graded} graded`,
     notTakenYet: "Not taken yet.",
     covers: "Covers",
+    noteNotShared: "Not shared with you",
     noteFallback: "Note",
   },
 

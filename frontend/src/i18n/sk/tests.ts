@@ -45,6 +45,7 @@ export const tests: Messages["tests"] = {
     emptyDescription:
       "Vyber poznámky, nastav, aký ťažký a dlhý má test byť, a na každú otázku odpovedz písomne. Keď ho odovzdáš, AI ohodnotí každú odpoveď bodmi a povie ti, čo sa ešte naučiť.",
     fromClasses: "Z tvojich tried",
+    noSubject: "Bez predmetu",
     classTest: "Test triedy · ",
     readyMeta: (questions: number, points: number, minutes: number) =>
       `${questions} ${questionsWord(questions)} · ${points} ${pointsWord(points)} · ~${minutes} min`,
@@ -166,6 +167,7 @@ export const tests: Messages["tests"] = {
       `Najlepšie ${best} % · ${graded} ${sk3(graded, "ohodnotený", "ohodnotené", "ohodnotených")}`,
     notTakenYet: "Zatiaľ žiadne pokusy.",
     covers: "Poznámky",
+    noteNotShared: "Nie je zdieľaná s tebou",
     noteFallback: "Poznámka",
   },
 

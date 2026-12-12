@@ -301,7 +301,7 @@ export function NoteEditor({ heading, initialValues, onSubmit, onCancel, onAutos
               <CircleHelp /> {tg.button}
             </Button>
             <CopyPromptButton subjectName={selectedSubjectName} className="-mr-2" />
-            <NoteGuide open={guideOpen} onOpenChange={setGuideOpen} onDone={() => dismissTip(NOTE_GUIDE_TIP)} />
+            <NoteGuide open={guideOpen} onOpenChange={setGuideOpen} onDone={() => dismissTip(NOTE_GUIDE_TIP)} required={!isTipDismissed(NOTE_GUIDE_TIP)} />
           </div>
         </div>
         {imageError && (

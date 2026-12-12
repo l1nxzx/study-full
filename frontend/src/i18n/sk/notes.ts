@@ -26,6 +26,8 @@ export const notes: Messages["notes"] = {
     none: "Bez predmetu",
   },
   list: {
+    fromClass: (cls: string) => `Z triedy ${cls}`,
+    test: "Test",
     hideClassNote: (title: string) => `Skryť ${title} z mojich poznámok`,
     hideClassNoteTitle: "Skryť z mojich poznámok",
     hiddenClassNotes: (n: number) => (n === 1 ? "1 poznámka triedy je skrytá." : n <= 4 ? `${n} poznámky triedy sú skryté.` : `${n} poznámok triedy je skrytých.`),
@@ -52,6 +54,7 @@ export const notes: Messages["notes"] = {
     createFailed: "Poznámku sa nepodarilo vytvoriť",
   },
   note: {
+    allNotes: "Všetky poznámky",
     editMarkdown: "Upraviť Markdown a údaje",
     formatVisually: "Formátovať vizuálne",
     formatVisuallyBlocked: "Formátovať vizuálne (najprv vyrieš opravy AI)",
@@ -140,6 +143,7 @@ export const notes: Messages["notes"] = {
     blockConfirm: "Zablokovať",
   },
   sharedNote: {
+    fromClass: (cls: string, owner: string | null) => `Zdieľané s triedou ${cls}${owner ? ` (${owner})` : ""}`,
     sharedBy: (owner: string) => `Zdieľal(a) ${owner}`,
     publishedTitle: "Vlastník zverejnil túto verziu poznámky; neskoršie zmeny sa zobrazia, keď zverejní novú",
     publishedVersion: (version: number, when: string) => `Verzia ${version}, zverejnená ${when}`,
@@ -273,7 +277,7 @@ export const notes: Messages["notes"] = {
     checkPoints: [
       "AI robí chyby: môže zle prečítať slovo, číslo, vzorec, meno alebo dátum, alebo niečo vynechať.",
       "Kým sa z poznámky začneš učiť, prečítaj si ju vedľa fotiek a oprav, čo nesedí.",
-      "Za to, čo sa naučíš, zodpovedáš ty: vždy ver radšej svojim pôvodným poznámkam než verzii od AI.",
+      "Fakty si over skôr, než sa ich naučíš.",
     ],
     confirm: "Poznámky si porovnám s originálom.",
   },

@@ -1,4 +1,4 @@
-import { EyeOff, Users } from "lucide-react";
+import { ClipboardPen, EyeOff, Users } from "lucide-react";
 import { Link } from "react-router-dom";
 import type { ClassFeedNote, ClassFeedTest } from "@/api/classGroups";
 import { SubjectLabel } from "@/components/shared/SubjectSwatch";
@@ -13,13 +13,24 @@ import type { Subject } from "@/types";
 // class (and group) it came from and who wrote it.
 
 function From({ className, groupName, author }: { className: string; groupName: string | null; author: string }) {
+  const t = useT().notes.list;
   return (
     <span className="inline-flex min-w-0 items-center gap-1.5">
       <Users className="size-3 shrink-0" aria-hidden />
       <span className="truncate">
-        {className}
+        {t.fromClass(className)}
         {groupName && ` · ${groupName}`} · {author}
       </span>
+    </span>
+  );
+}
+
+/** "Test", with its icon: a shared test among notes. */
+function TestMark() {
+  const t = useT().notes.list;
+  return (
+    <span className="inline-flex shrink-0 items-center gap-1 rounded-sm bg-tint px-1.5 py-0.5 text-meta font-medium text-fg-muted">
+      <ClipboardPen className="size-3" aria-hidden /> {t.test}
     </span>
   );
 }
@@ -70,7 +81,10 @@ export function ClassTestRow({ test, subject, showSubject = true }: { test: Clas
   return (
     <Link to={test.openAttemptId ? `/tests/attempts/${test.openAttemptId}` : `/tests/${test.id}`} className="group flex gap-6 py-3.5 transition-opacity active:opacity-60">
       <div className="min-w-0 flex-1">
-        <p className="truncate font-serif text-[1.0625rem] font-medium leading-snug text-fg transition-colors group-hover:text-accent">{test.title || c.testFallback}</p>
+        <p className="flex min-w-0 items-center gap-2">
+          <TestMark />
+          <span className="truncate font-serif text-[1.0625rem] font-medium leading-snug text-fg transition-colors group-hover:text-accent">{test.title || c.testFallback}</span>
+        </p>
         <p className="mt-1.5 flex min-w-0 items-center gap-2 text-meta text-fg-faint">
           {showSubject && subject && <SubjectLabel name={subject.name} color={subject.color} />}
           {showSubject && subject && <span aria-hidden>·</span>}

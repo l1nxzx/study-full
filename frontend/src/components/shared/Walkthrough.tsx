@@ -40,6 +40,7 @@ export function Walkthrough({
   steps,
   onDone,
   confirm,
+  required,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -47,6 +48,8 @@ export function Walkthrough({
   onDone: () => void;
   /** A box to tick on the last step before Done. */
   confirm?: string;
+  /** It can't be closed or skipped: only Done ends it (the first time the note guide shows). */
+  required?: boolean;
 }) {
   const t = useT().common;
   const [index, setIndex] = useState(0);
@@ -54,7 +57,8 @@ export function Walkthrough({
   const step = steps[index];
   const last = index === steps.length - 1;
 
-  function change(next: boolean) {
+  function change(next: boolean, finished = false) {
+    if (!next && required && !finished) return;
     onOpenChange(next);
     if (!next) {
       setIndex(0);
@@ -64,9 +68,19 @@ export function Walkthrough({
 
   return (
     <Dialog open={open} onOpenChange={change}>
-      <DialogContent className="sm:max-w-md" aria-describedby={undefined}>
-        <Picture icons={step.icons} tone={step.tone} />
-        <div className="min-h-32">
+      <DialogContent
+        className="sm:max-w-md"
+        aria-describedby={undefined}
+        hideClose={required}
+        onEscapeKeyDown={(e) => required && e.preventDefault()}
+        onPointerDownOutside={(e) => required && e.preventDefault()}
+        onInteractOutside={(e) => required && e.preventDefault()}
+      >
+        {/* Each step slides in; the space stays the same so nothing jumps. */}
+        <div key={index} className="step-in">
+          <Picture icons={step.icons} tone={step.tone} />
+        </div>
+        <div key={`t${index}`} className="step-in min-h-[13.5rem] sm:min-h-[12rem]">
           <DialogTitle>{step.title}</DialogTitle>
           <DialogDescription asChild>
             <div className="mt-2 space-y-2 text-sm leading-relaxed text-fg-muted">{step.text}</div>
@@ -95,7 +109,7 @@ export function Walkthrough({
                 disabled={Boolean(confirm) && !ticked}
                 onClick={() => {
                   onDone();
-                  change(false);
+                  change(false, true);
                 }}
               >
                 {t.done}

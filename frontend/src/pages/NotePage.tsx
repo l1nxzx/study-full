@@ -1,5 +1,5 @@
 import { formatDistanceToNow } from "date-fns";
-import { BookOpenText, ChevronDown, ClipboardPen, Eye, History, MessagesSquare, Pencil, Trash2, Type, UserPlus, Wand2 } from "lucide-react";
+import { ArrowLeft, BookOpenText, ChevronDown, ClipboardPen, Eye, History, MessagesSquare, Pencil, Trash2, Type, UserPlus, Wand2 } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link, Navigate, useNavigate, useParams } from "react-router-dom";
@@ -233,7 +233,14 @@ export function NotePage() {
     {blankSpaceMenu}
     <Page width="reading">
       <header className="mb-10">
-        <h1 className="material-title">{note.title}</h1>
+        <div className="flex items-start gap-1.5">
+          <Button variant="ghost" size="icon-sm" className="-ml-2 mt-1.5 shrink-0" asChild>
+            <Link to="/notes" aria-label={t.notes.note.allNotes} title={t.notes.note.allNotes}>
+              <ArrowLeft />
+            </Link>
+          </Button>
+          <h1 className="material-title min-w-0">{note.title}</h1>
+        </div>
         <div className="mt-3 flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
           <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[0.8125rem] text-fg-muted">
             {subject && (

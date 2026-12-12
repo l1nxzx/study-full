@@ -19,7 +19,7 @@ function Lines({ items }: { items: string[] }) {
   );
 }
 
-export function NoteGuide({ open, onOpenChange, onDone }: { open: boolean; onOpenChange: (open: boolean) => void; onDone: () => void }) {
+export function NoteGuide({ open, onOpenChange, onDone, required }: { open: boolean; onOpenChange: (open: boolean) => void; onDone: () => void; required?: boolean }) {
   const t = useT().notes.noteGuide;
   const steps: WalkthroughStep[] = [
     { icons: [Camera, Sparkles, NotebookText], title: t.introTitle, text: <p>{t.introText}</p> },
@@ -38,7 +38,7 @@ export function NoteGuide({ open, onOpenChange, onDone }: { open: boolean; onOpe
     { icons: [ClipboardPaste], title: t.pasteTitle, text: <p>{t.pasteText}</p> },
     { icons: [SearchCheck], title: t.checkTitle, text: <Lines items={t.checkPoints} />, tone: "warn" },
   ];
-  return <Walkthrough open={open} onOpenChange={onOpenChange} steps={steps} onDone={onDone} confirm={t.confirm} />;
+  return <Walkthrough open={open} onOpenChange={onOpenChange} steps={steps} onDone={onDone} confirm={t.confirm} required={required} />;
 }
 
 export function PromptGuide({ open, onOpenChange, onDone }: { open: boolean; onOpenChange: (open: boolean) => void; onDone: () => void }) {
