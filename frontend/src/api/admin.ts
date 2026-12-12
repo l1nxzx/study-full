@@ -8,6 +8,12 @@ export interface AdminUser {
   name: string | null;
   role: "user" | "superadmin";
   disabled: boolean;
+  /** "auto": suspended by the detection rules; "admin": by you. */
+  disabledReason?: string | null;
+  trusted?: boolean;
+  /** When it will be deleted for good (waiting 30 days), or null. */
+  pendingDeletion?: string | null;
+  lastLoginAt?: string | null;
   /** Allowed to create classes (whose invite links can bring in new accounts). */
   canCreateClasses: boolean;
   referralCodeId: string | null;
@@ -77,7 +83,7 @@ export interface AuditEntry {
 
 export const listUsers = () => apiClient.get<AdminUser[]>("/admin/users").then((r) => r.data);
 export const resetPassword = (id: string, password: string) => apiClient.post(`/admin/users/${id}/password`, { password });
-export const setDisabled = (id: string, disabled: boolean) => apiClient.post(`/admin/users/${id}/disabled`, { disabled });
+export const setDisabled = (id: string, disabled: boolean, reason?: string) => apiClient.post(`/admin/users/${id}/disabled`, { disabled, ...(reason ? { reason } : {}) });
 export const listCodes = () => apiClient.get<ReferralCode[]>("/admin/referral-codes").then((r) => r.data);
 export const createCode = (input: { maxUses: number; expiresAt?: string; note?: string }) =>
   apiClient.post<ReferralCode>("/admin/referral-codes", input).then((r) => r.data);
@@ -114,9 +120,76 @@ export interface SecurityOverview {
   seenAt: string | null;
   /** Alerts also go to a webhook (ALERT_WEBHOOK_URL is set). */
   webhook: boolean;
+  /** Which alert channels have a webhook (backend services/notify.service.ts). */
+  channels?: { major: boolean; minor: boolean; admin: boolean };
+  /** Accounts with the highest risk score now (backend services/detection.service.ts). */
+  risks?: { userId: string; email: string | null; score: number; peak: number; updatedAt: string; reasons: string }[];
+  autoSuspend?: boolean;
+  thresholds?: { watch: number; suspend: number };
+}
+
+export interface AccountDevice {
+  key: string;
+  deviceId: string | null;
+  device: string;
+  userAgent: string | null;
+  timeZone: string | null;
+  screen: string | null;
+  language: string | null;
+  firstSeen: string;
+  lastSeen: string;
+  lastIp: string | null;
+  seen: number;
+}
+
+export interface AccountDetail {
+  id: string;
+  email: string;
+  name: string | null;
+  role: string;
+  createdAt: string | null;
+  disabled: boolean;
+  disabledReason: string | null;
+  disabledNote: string | null;
+  disabledAt: string | null;
+  trusted: boolean;
+  canCreateClasses: boolean;
+  referralCodeId: string | null;
+  signedUpThroughClass: string | null;
+  deletion: { requestedAt: string; purgeAt: string } | null;
+  termsAcceptedAt: string | null;
+  lastExportAt: string | null;
+  signup: { at: string; ip: string | null; device: string; timeZone: string | null } | null;
+  lastLogin: { at: string; ip: string | null; device: string } | null;
+  risk: { score: number; peak: number; updatedAt: string | null; reasons: { rule: string; points: number; at: string; detail: string | null }[] };
+  devices: AccountDevice[];
+  ips: { ip: string; firstSeen: string; lastSeen: string; seen: number; lastDevice: string }[];
+  related: { userId: string; email: string; links: string[] }[];
+  usage: {
+    notes: number;
+    tests: number;
+    attempts: number;
+    tasks: number;
+    conversations: number;
+    files: number;
+    storageBytes: number;
+    publicLinks: number;
+    aiLast7Days: { day: string; units: number; requests: number }[];
+  };
+  classes: { classId: string; name: string; role: string; joinedAt: string }[];
+  events: { id: string; type: string; ip: string | null; path: string; detail: string | null; at: string }[];
+  actions: { id: string; actorId: string; action: string; at: string; detail: unknown }[];
 }
 
 export const getSecurity = () => apiClient.get<SecurityOverview>("/admin/security").then((r) => r.data);
 export const setSwitch = (name: SwitchName, on: boolean) => apiClient.put<SecurityOverview>("/admin/security/switches", { name, on }).then((r) => r.data);
 export const markSecuritySeen = () => apiClient.post("/admin/security/seen");
 export const getAlerts = () => apiClient.get<{ events: number; errors: number }>("/admin/alerts").then((r) => r.data);
+export const setAutoSuspend = (autoSuspend: boolean) => apiClient.put("/admin/security/detection", { autoSuspend });
+
+// ---- One account ----
+export const getAccount = (id: string) => apiClient.get<AccountDetail>(`/admin/users/${id}`).then((r) => r.data);
+export const endSessions = (id: string) => apiClient.post(`/admin/users/${id}/end-sessions`);
+export const setTrusted = (id: string, trusted: boolean) => apiClient.post(`/admin/users/${id}/trusted`, { trusted });
+export const resetRisk = (id: string) => apiClient.post(`/admin/users/${id}/reset-risk`);
+export const cancelDeletion = (id: string) => apiClient.post(`/admin/users/${id}/cancel-deletion`);

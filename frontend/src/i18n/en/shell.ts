@@ -95,6 +95,10 @@ export const shell = {
     submit: "Log in",
     submitting: "Logging in...",
     failed: "Could not log in",
+    pendingDeletion: (date: string) => `This account is closed and will be deleted for good on ${date}. Restore it to keep everything as it was.`,
+    restore: "Restore my account",
+    restoring: "Restoring...",
+    keepDeleting: "Keep it deleted",
   },
   register: {
     title: "Create your account",

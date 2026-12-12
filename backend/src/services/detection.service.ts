@@ -471,19 +471,20 @@ export async function relatedAccounts(userId: string, own: { deviceIds: string[]
   };
   const queries: Promise<void>[] = [];
   for (const deviceId of own.deviceIds.slice(0, 10)) {
-    queries.push(devices.where("deviceId", "==", deviceId).limit(30).get().then((s) => s.docs.forEach((d) => add(d.data().userId, d.data().email, "same device"))));
+    queries.push(devices.where("deviceId", "==", deviceId).limit(30).get().then((s) => s.docs.forEach((d) => add(d.data().userId, d.data().email, "device"))));
   }
   for (const ip of own.ips.slice(0, 15)) {
-    queries.push(ips.where("ip", "==", ip).limit(30).get().then((s) => s.docs.forEach((d) => add(d.data().userId, d.data().email, `same address ${ip}`))));
+    queries.push(ips.where("ip", "==", ip).limit(30).get().then((s) => s.docs.forEach((d) => add(d.data().userId, d.data().email, `ip:${ip}`))));
   }
   if (own.referralCodeId) {
-    queries.push(users.where("referralCodeId", "==", own.referralCodeId).limit(50).get().then((s) => s.docs.forEach((d) => add(d.id, d.data().email, `same referral code ${own.referralCodeId}`))));
+    queries.push(users.where("referralCodeId", "==", own.referralCodeId).limit(50).get().then((s) => s.docs.forEach((d) => add(d.id, d.data().email, `code:${own.referralCodeId}`))));
   }
   if (own.signedUpThroughClass) {
-    queries.push(users.where("signedUpThroughClass", "==", own.signedUpThroughClass).limit(50).get().then((s) => s.docs.forEach((d) => add(d.id, d.data().email, "signed up through the same class link"))));
+    queries.push(users.where("signedUpThroughClass", "==", own.signedUpThroughClass).limit(50).get().then((s) => s.docs.forEach((d) => add(d.id, d.data().email, "class"))));
   }
   await Promise.all(queries);
-  const strength = (links: Set<string>) => ([...links].some((l) => l === "same device") ? 0 : 1);
+  // Links: "device", "ip:<address>", "code:<referral code>", "class" (the same class invite link).
+  const strength = (links: Set<string>) => (links.has("device") ? 0 : 1);
   return [...found.values()]
     .map((e) => ({ userId: e.userId, email: e.email, links: [...e.links] }))
     .sort((a, b) => strength(new Set(a.links)) - strength(new Set(b.links)) || b.links.length - a.links.length)

@@ -11,6 +11,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/hooks/useToast";
 import { dateLocale, useT } from "@/i18n";
 import { cn } from "@/lib/utils";
+import { AccountLink } from "@/components/admin/AccountView";
 
 // The admin's Security tab (backend services/security.service.ts): emergency switches to stop
 // something at once, the accounts that ran into limits most in the last day (with a button to
@@ -35,6 +36,11 @@ export function SecurityTab() {
   const flip = useMutation({
     mutationFn: ({ name, on }: { name: adminApi.SwitchName; on: boolean }) => adminApi.setSwitch(name, on),
     onSuccess: (next) => queryClient.setQueryData(["admin", "security"], next),
+    onError: (err) => toast({ title: s.couldNotSwitch, description: getErrorMessage(err), variant: "destructive" }),
+  });
+  const autoSuspend = useMutation({
+    mutationFn: (on: boolean) => adminApi.setAutoSuspend(on),
+    onSuccess: () => void queryClient.invalidateQueries({ queryKey: ["admin", "security"] }),
     onError: (err) => toast({ title: s.couldNotSwitch, description: getErrorMessage(err), variant: "destructive" }),
   });
   const disable = useMutation({
@@ -79,7 +85,72 @@ export function SecurityTab() {
             </li>
           ))}
         </ul>
-        {!data.webhook && <p className="mt-3 text-meta text-fg-faint">{s.noWebhook}</p>}
+      </section>
+
+      <section>
+        <h2 className="section-title border-b border-rule pb-2">{s.risks}</h2>
+        {data.thresholds && <p className="mt-2 text-[0.8125rem] text-fg-muted">{s.risksHint(data.thresholds.watch, data.thresholds.suspend)}</p>}
+        <div className="mt-2 flex flex-wrap items-center justify-between gap-3 py-2.5">
+          <span className="min-w-0">
+            <span className="block text-sm font-medium text-fg">{s.autoSuspend}</span>
+            <span className="block text-meta text-fg-faint">{data.autoSuspend === false ? s.autoSuspendOff : s.autoSuspendOn}</span>
+          </span>
+          <Segmented
+            size="sm"
+            label={s.autoSuspend}
+            value={data.autoSuspend === false ? "off" : "on"}
+            onChange={(v) => autoSuspend.mutate(v === "on")}
+            options={[
+              { value: "on", label: s.on },
+              { value: "off", label: s.off },
+            ]}
+          />
+        </div>
+        {(data.risks ?? []).length === 0 ? (
+          <p className="py-3 text-sm text-fg-faint">{s.noRisk}</p>
+        ) : (
+          <ul className="divide-y divide-rule border-t border-rule">
+            {(data.risks ?? []).map((r) => (
+              <li key={r.userId} className="py-2.5">
+                <span className="block truncate text-sm text-fg">
+                  <AccountLink userId={r.userId} email={r.email} />{" "}
+                  <span className={cn("ml-1 font-medium", r.score >= (data.thresholds?.suspend ?? 100) ? "text-bad" : r.score >= (data.thresholds?.watch ?? 50) ? "text-warn" : "text-fg-muted")}>{s.score(r.score)}</span>
+                </span>
+                <span className="block truncate text-meta text-fg-muted">
+                  {r.reasons
+                    .split(", ")
+                    .map((part) => {
+                      const [rule, pts] = part.split(" ");
+                      return `${(s.types as Record<string, string>)[rule] ?? rule} ${pts ?? ""}`;
+                    })
+                    .join(" · ")}{" "}
+                  · {ago(r.updatedAt)}
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
+        <details className="mt-3 text-[0.8125rem] text-fg-muted">
+          <summary className="cursor-pointer text-fg">{s.rules}</summary>
+          <ul className="mt-2 list-disc space-y-1 pl-5 marker:text-fg-faint">
+            {s.ruleList.map((r) => (
+              <li key={r}>{r}</li>
+            ))}
+          </ul>
+        </details>
+      </section>
+
+      <section>
+        <h2 className="section-title border-b border-rule pb-2">{s.channels}</h2>
+        <ul className="mt-2 flex flex-wrap gap-x-6 gap-y-1 text-[0.8125rem]">
+          {(["major", "minor", "admin"] as const).map((c) => (
+            <li key={c}>
+              <span className="text-fg">{s.channelNames[c]}</span>{" "}
+              <span className={data.channels?.[c] ? "text-ok" : "text-fg-faint"}>{data.channels?.[c] ? s.channelOn : s.channelOff}</span>
+            </li>
+          ))}
+        </ul>
+        <p className="mt-2 text-meta text-fg-faint">{s.channelsHint}</p>
       </section>
 
       <section>
@@ -94,7 +165,7 @@ export function SecurityTab() {
                 <li key={(x.userId ?? x.email ?? x.ip) as string} className="flex flex-wrap items-center justify-between gap-3 py-2.5">
                   <span className="min-w-0">
                     <span className="block truncate text-sm text-fg">
-                      {label} <span className={cn("ml-1 font-medium", x.count >= 5 ? "text-bad" : "text-warn")}>{s.events(x.count)}</span>
+                      {x.userId ? <AccountLink userId={x.userId} email={label} /> : label} <span className={cn("ml-1 font-medium", x.count >= 5 ? "text-bad" : "text-warn")}>{s.events(x.count)}</span>
                     </span>
                     <span className="block truncate text-meta text-fg-muted">
                       {Object.entries(x.types)
@@ -146,7 +217,10 @@ export function SecurityTab() {
               <li key={e.id} className={cn("flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5 py-2 text-[0.8125rem]", data.seenAt && e.at > data.seenAt && "font-medium")}>
                 <span className="min-w-0">
                   <span className="text-fg">{s.types[e.type as keyof typeof s.types] ?? e.type}</span>
-                  <span className="text-fg-muted"> · {e.email ?? e.ip ?? "?"}</span>
+                  <span className="text-fg-muted">
+                    {" · "}
+                    {e.userId || e.email ? <AccountLink userId={e.userId} email={e.email ?? e.userId} /> : (e.ip ?? "?")}
+                  </span>
                   <span className="block truncate text-meta text-fg-faint">
                     {e.path}
                     {e.detail ? ` · ${e.detail}` : ""}

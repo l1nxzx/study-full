@@ -95,6 +95,10 @@ export const shell: Messages["shell"] = {
     submit: "Prihlásiť sa",
     submitting: "Prihlasuje sa...",
     failed: "Prihlásenie sa nepodarilo",
+    pendingDeletion: (date: string) => `Tento účet je zrušený a natrvalo sa vymaže ${date}. Obnov ho a všetko zostane tak, ako bolo.`,
+    restore: "Obnoviť môj účet",
+    restoring: "Obnovuje sa...",
+    keepDeleting: "Nechať ho vymazať",
   },
   register: {
     title: "Vytvor si účet",
