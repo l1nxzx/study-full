@@ -1,4 +1,5 @@
 import { Router } from "express";
+import { unlessSwitchedOff } from "../services/security.service";
 import * as controller from "../controllers/classGroups.controller";
 import { optionalAuth, requireAuth } from "../middleware/auth";
 
@@ -6,6 +7,6 @@ import { optionalAuth, requireAuth } from "../middleware/auth";
 const router = Router();
 
 router.get("/:code", optionalAuth, controller.invite);
-router.post("/:code/join", requireAuth, controller.join);
+router.post("/:code/join", requireAuth, unlessSwitchedOff("classes"), controller.join);
 
 export default router;

@@ -114,6 +114,7 @@ const MESSAGES: Record<string, string> = {
   "Too many uploads. Try again in an hour.": "Príliš veľa nahrávaní. Skús to znova o hodinu.",
   "Too many uploads right now. Try again in a moment.": "Práve sa nahráva priveľa súborov. Skús to o chvíľu.",
   "Your storage is full (300 MB). Delete some files to add more.": "Tvoje úložisko je plné (300 MB). Ak chceš pridať ďalšie, niektoré súbory vymaž.",
+  "This is turned off for a moment. Try again later.": "Toto je na chvíľu vypnuté. Skús to neskôr.",
   "Only EduPage calendar links can be used.": "Použiť sa dá len odkaz na kalendár z EduPage.",
   "The calendar is too large.": "Kalendár je príliš veľký.",
   "The calendar took too long to load.": "Kalendár sa načítaval príliš dlho.",

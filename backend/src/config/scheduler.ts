@@ -1,3 +1,4 @@
+import { pruneOld } from "../services/security.service";
 import * as scheduleIntegrationService from "../services/scheduleIntegration.service";
 import { syncUserSchedule } from "../services/icsSync.service";
 
@@ -18,6 +19,8 @@ async function syncDueSchedules(): Promise<void> {
   }
 
   const now = Date.now();
+  // Security events and server errors are kept 30 days.
+  await pruneOld().catch((err) => console.error("Could not prune security events:", err));
   for (const { userId, lastSyncAtMs } of integrations) {
     if (lastSyncAtMs !== null && now - lastSyncAtMs < SYNC_EVERY_MS) continue;
     try {

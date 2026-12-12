@@ -1,6 +1,7 @@
 import { NextFunction, Request, Response } from "express";
 import { db } from "../config/firebase";
 import { AppError } from "../utils/AppError";
+import { switchesOff } from "../services/security.service";
 import { accountStatus } from "../utils/accountStatus";
 import { GRADING_CREDITS, TEST_CREDITS } from "../services/testPlan";
 
@@ -72,6 +73,8 @@ export function aiLimit(cost: Units = 1) {
     try {
       const userId = req.user?.userId;
       if (!userId) return next(AppError.unauthorized());
+      // The superadmin can turn AI off for everyone at once (services/security.service.ts).
+      if ((await switchesOff()).ai) return next(new AppError(503, "SWITCHED_OFF", "This is turned off for a moment. Try again later."));
       const units = Math.max(0, Math.round(typeof cost === "function" ? await cost(req, userId) : cost));
       if (units === 0) return next();
       const status = await accountStatus(userId);

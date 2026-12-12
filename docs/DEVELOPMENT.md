@@ -7,6 +7,7 @@ Requires a current Node and npm (the lockfiles install cleanly with Node 22+; **
 1. Firebase console: create a project, enable Firestore and Cloud Storage, generate a service account key.
 2. Save the key as `backend/serviceAccountKey.json` (gitignored).
 3. Copy `backend/.env.example` to `backend/.env` and set `JWT_SECRET` (a long random string) and `FIREBASE_STORAGE_BUCKET`. `OPENAI_API_KEY` is optional.
+- `ALERT_WEBHOOK_URL` (optional): where the superadmin's alerts go (a Discord or Slack incoming webhook URL, or an ntfy.sh topic URL). Without it, alerts show only in the app.
 4. Install and run, in two terminals:
 
 ```bash

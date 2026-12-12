@@ -19,3 +19,9 @@ export const setDisabledSchema = z.object({
 });
 
 export type CreateReferralCodeInput = z.infer<typeof createReferralCodeSchema>;
+
+// Turning an emergency switch off or back on (services/security.service.ts).
+export const switchSchema = z.object({
+  name: z.enum(["uploads", "notes", "sharing", "signups", "ai", "classes", "timetable", "writes"]),
+  on: z.boolean(),
+});

@@ -21,6 +21,8 @@ import { useAuth } from "@/hooks/useAuth";
 import { useToast } from "@/hooks/useToast";
 import { dateLocale, tr, useT } from "@/i18n";
 import { cn } from "@/lib/utils";
+import { SecurityTab } from "@/components/admin/SecurityTab";
+import { useAdminAlerts } from "@/hooks/useAdminAlerts";
 
 // Superadmin only. The page is hidden from everyone else, and the server refuses every admin
 // request that isn't from a superadmin's current account, so this check is for the interface only.
@@ -28,7 +30,7 @@ import { cn } from "@/lib/utils";
 // Tabs: Overview (what needs a look, and the totals), Accounts, Classes, Codes and Activity. Each list
 // is compact: one row per item, actions in the row's menu, details opened in place.
 
-type Tab = "overview" | "accounts" | "classes" | "codes" | "activity";
+type Tab = "overview" | "security" | "accounts" | "classes" | "codes" | "activity";
 
 const ALPHABET = "abcdefghjkmnpqrstuvwxyzABCDEFGHJKMNPQRSTUVWXYZ23456789";
 function generatePassword(length = 14): string {
@@ -640,10 +642,13 @@ export function AdminPage() {
   const [params, setParams] = useSearchParams();
   const { users, classes, codes } = useAdminData();
   const a = useT().account.admin;
+  const sec = useT().account.security;
+  const { data: alerts } = useAdminAlerts();
+  const unseen = (alerts?.events ?? 0) + (alerts?.errors ?? 0);
   if (isLoading) return null;
   if (user?.role !== "superadmin") return <Navigate to="/settings" replace />;
 
-  const tabs: Tab[] = ["overview", "accounts", "classes", "codes", "activity"];
+  const tabs: Tab[] = ["overview", "security", "accounts", "classes", "codes", "activity"];
   const tab = (tabs.includes(params.get("tab") as Tab) ? params.get("tab") : "overview") as Tab;
   const go = (t: Tab) => setParams({ tab: t }, { replace: true });
   const flagged = (classes.data ?? []).filter((c) => c.flags.length > 0).length;
@@ -658,6 +663,10 @@ export function AdminPage() {
           <TabsTrigger value="overview">
             {a.overview}{flagged > 0 && <span className="ml-1.5 rounded-sm bg-warn/15 px-1.5 text-meta text-warn">{flagged}</span>}
           </TabsTrigger>
+          <TabsTrigger value="security">
+            {sec.tab}
+            {unseen > 0 && <span className="ml-1.5 rounded-sm bg-bad/15 px-1.5 text-meta text-bad">{unseen}</span>}
+          </TabsTrigger>
           <TabsTrigger value="accounts">{a.accounts}</TabsTrigger>
           <TabsTrigger value="classes">{a.classes}</TabsTrigger>
           <TabsTrigger value="codes">{a.codes}</TabsTrigger>
@@ -671,6 +680,7 @@ export function AdminPage() {
             <TabsContent value="overview">
               <OverviewTab users={users.data ?? []} classes={classes.data ?? []} codes={codes.data ?? []} go={go} />
             </TabsContent>
+            <TabsContent value="security">{tab === "security" && <SecurityTab />}</TabsContent>
             <TabsContent value="accounts">
               <AccountsTab users={users.data ?? []} classes={classes.data ?? []} />
             </TabsContent>
