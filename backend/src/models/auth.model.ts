@@ -8,6 +8,10 @@ export const registerSchema = z
     referralCode: z.string().trim().min(8, "Enter the referral code").max(40).optional(),
     // Or a class's invite code, from its invite link: the account joins that class.
     classInvite: z.string().trim().toLowerCase().min(8).max(32).optional(),
+    // Agreed to the Terms of use and read the Privacy policy, and is 16 or older or has a parent's
+    // or guardian's consent (GDPR article 8, the age set by Slovak law). Both must be ticked.
+    acceptTerms: z.literal(true, { message: "Agree to the Terms of use to create an account" }),
+    ageConfirmed: z.literal(true, { message: "Confirm your age to create an account" }),
   })
   .refine((v) => Boolean(v.referralCode) !== Boolean(v.classInvite), { message: "Enter the referral code", path: ["referralCode"] });
 
@@ -55,6 +59,10 @@ export const updateProfileSchema = z.object({
     .optional(),
   preferences: preferencesSchema.optional(),
 });
+
+export const acceptTermsSchema = z.object({ accept: z.literal(true) });
+
+export const deleteAccountSchema = z.object({ password: z.string().min(1, "Password is required").max(200) });
 
 export type RegisterInput = z.infer<typeof registerSchema>;
 export type LoginInput = z.infer<typeof loginSchema>;

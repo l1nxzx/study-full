@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import * as classApi from "@/api/classGroups";
 import { Link, Navigate, useNavigate, useSearchParams } from "react-router-dom";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Field } from "@/components/ui/label";
 import { InlineError } from "@/components/shared/EmptyState";
@@ -31,6 +32,10 @@ export function RegisterPage() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [referralCode, setReferralCode] = useState("");
+  // Both must be ticked (the server checks too): the Terms of use and Privacy policy, and the age
+  // (16, or a parent's or guardian's consent: GDPR article 8 as set in Slovakia).
+  const [acceptTerms, setAcceptTerms] = useState(false);
+  const [ageConfirmed, setAgeConfirmed] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -107,8 +112,28 @@ export function RegisterPage() {
             onChange={(e) => setPassword(e.target.value)}
           />
         </Field>
+        <div className="space-y-3 text-[0.8125rem] leading-snug text-fg-muted">
+          <label className="flex items-start gap-3">
+            <Checkbox className="mt-0.5" checked={acceptTerms} onCheckedChange={(v) => setAcceptTerms(v === true)} />
+            <span>
+              {t.legal.acceptTerms}
+              <Link to="/terms" target="_blank" className="text-accent underline-offset-4 hover:underline">
+                {t.legal.acceptTermsLink}
+              </Link>
+              {t.legal.acceptTermsAnd}
+              <Link to="/privacy" target="_blank" className="text-accent underline-offset-4 hover:underline">
+                {t.legal.acceptPrivacyLink}
+              </Link>
+              .
+            </span>
+          </label>
+          <label className="flex items-start gap-3">
+            <Checkbox className="mt-0.5" checked={ageConfirmed} onCheckedChange={(v) => setAgeConfirmed(v === true)} />
+            <span>{t.legal.ageConfirm}</span>
+          </label>
+        </div>
         <InlineError>{error}</InlineError>
-        <Button type="submit" className="w-full" size="lg" disabled={isSubmitting}>
+        <Button type="submit" className="w-full" size="lg" disabled={isSubmitting || !acceptTerms || !ageConfirmed}>
           {isSubmitting ? t.shell.register.submitting : t.shell.register.submit}
         </Button>
       </form>

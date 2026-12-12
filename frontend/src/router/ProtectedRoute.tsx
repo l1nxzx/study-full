@@ -1,4 +1,5 @@
 import { Navigate, Outlet } from "react-router-dom";
+import { TermsGate } from "@/components/legal/TermsGate";
 import { StartupScreen } from "@/components/shared/StartupScreen";
 import { useActivityTracker } from "@/hooks/useActivityTracker";
 import { AiPanelProvider } from "@/hooks/useAiPanel";
@@ -8,7 +9,12 @@ import { useTestWritingWatcher } from "@/hooks/useTestWritingWatcher";
 function SignedIn() {
   useActivityTracker();
   useTestWritingWatcher();
-  return <Outlet />;
+  return (
+    <>
+      <Outlet />
+      <TermsGate />
+    </>
+  );
 }
 
 export function ProtectedRoute() {

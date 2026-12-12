@@ -7,6 +7,7 @@ import { createHash } from "node:crypto";
 import { normalizeReferralCode } from "../utils/referralCode";
 import { referralCodes } from "./referralCodes.service";
 import { admitSignUpInTransaction, logSignUp } from "./classGroups.service";
+import { TERMS_VERSION } from "../config/legal";
 
 const emailClaims = db.collection("emailClaims");
 
@@ -66,6 +67,9 @@ export async function register(input: RegisterInput) {
       sessionsValidFrom: 0,
       referralCodeId: code,
       signedUpThroughClass: admit?.classId ?? null,
+      termsVersion: TERMS_VERSION,
+      termsAcceptedAt: now,
+      ageConfirmedAt: now,
       createdAt: FieldValue.serverTimestamp(),
       updatedAt: FieldValue.serverTimestamp(),
     });
@@ -83,7 +87,7 @@ export async function register(input: RegisterInput) {
   }
 
   const token = signToken({ userId: userRef.id, email: input.email });
-  return { token, user: { id: userRef.id, email: input.email, name: null, role: "user" as const, preferences: {} } };
+  return { token, user: { id: userRef.id, email: input.email, name: null, role: "user" as const, preferences: {}, termsAccepted: true } };
 }
 
 export async function login(input: LoginInput) {
@@ -107,7 +111,7 @@ export async function login(input: LoginInput) {
   const token = signToken({ userId: userDoc.id, email: user.email });
   return {
     token,
-    user: { id: userDoc.id, email: user.email, name: user.name ?? null, role: user.role === "superadmin" ? ("superadmin" as const) : ("user" as const), preferences: user.preferences ?? {} },
+    user: { id: userDoc.id, email: user.email, name: user.name ?? null, role: user.role === "superadmin" ? ("superadmin" as const) : ("user" as const), preferences: user.preferences ?? {}, termsAccepted: user.termsVersion === TERMS_VERSION },
   };
 }
 
@@ -124,7 +128,14 @@ export async function getById(userId: string) {
     role: data.role === "superadmin" ? ("superadmin" as const) : ("user" as const),
     canCreateClasses: data.canCreateClasses === true || data.role === "superadmin",
     preferences: (data.preferences ?? {}) as Preferences,
+    // False until the current Terms of use are agreed to (also for accounts made before there were any).
+    termsAccepted: data.termsVersion === TERMS_VERSION,
   };
+}
+
+export async function acceptTerms(userId: string) {
+  await usersCollection.doc(userId).update({ termsVersion: TERMS_VERSION, termsAcceptedAt: new Date().toISOString() });
+  return getById(userId);
 }
 
 export async function updateProfile(userId: string, input: { name?: string | null; preferences?: Preferences }) {

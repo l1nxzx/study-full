@@ -34,6 +34,8 @@ const pages = {
   welcome: () => import("@/pages/WelcomePage").then((m) => m.WelcomePage),
   sharedLink: () => import("@/pages/SharedNotePage").then((m) => m.SharedLinkPage),
   shared: () => import("@/pages/SharedNotePage").then((m) => m.SharedNotePage),
+  privacy: () => import("@/pages/LegalPage").then((m) => m.PrivacyPage),
+  terms: () => import("@/pages/LegalPage").then((m) => m.TermsPage),
 };
 
 function page(load: () => Promise<ComponentType>) {
@@ -47,6 +49,9 @@ export function preloadPages() {
 export const router = createBrowserRouter([
   { path: "/login", element: <LoginPage /> },
   { path: "/register", element: <RegisterPage /> },
+  // The Privacy policy and the Terms of use: open to everyone.
+  { path: "/privacy", lazy: page(pages.privacy), hydrateFallbackElement: null },
+  { path: "/terms", lazy: page(pages.terms), hydrateFallbackElement: null },
   // A shared note's link: open to anyone the owner allowed, with or without an account.
   { path: "/s/:token", lazy: page(pages.sharedLink), hydrateFallbackElement: null },
   // A class's invite link: open to anyone; joining needs an account (made there if needed).
