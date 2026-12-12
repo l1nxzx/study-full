@@ -88,7 +88,7 @@ export async function exportData(userId: string, password: string) {
     throw new AppError(429, "EXPORT_COOLDOWN", "Your data can be downloaded once a day. Try again tomorrow.");
   }
   await users.doc(userId).update({ lastExportAt: new Date().toISOString() });
-  notify("minor", { title: "Data downloaded", fields: [["Account", userDoc.data()!.email]] });
+  notify("minor", { accountId: userId, title: "Data downloaded", fields: [["Account", userDoc.data()!.email]] });
   const { passwordHash: _hidden, ...profile } = (await users.doc(userId).get()).data()!;
 
   const myNotes = await notes.where("userId", "==", userId).get();
@@ -211,7 +211,7 @@ export async function requestDeletion(userId: string, password: string) {
   await users.doc(userId).update({ deletion: { requestedAt: new Date(now).toISOString(), purgeAt }, sessionsValidFrom: now });
   forgetAccountStatus(userId);
   setHiddenOwner(userId, true);
-  notify("minor", { title: "Account deletion requested", fields: [["Account", user.email], ["Deleted for good on", purgeAt]], hint: `It can be restored by signing in within ${GRACE_DAYS} days.` });
+  notify("minor", { accountId: userId, title: "Account deletion requested", fields: [["Account", user.email], ["Deleted for good on", purgeAt]], hint: `It can be restored by signing in within ${GRACE_DAYS} days.` });
   return { purgeAt };
 }
 
@@ -222,7 +222,7 @@ export async function cancelDeletion(userId: string, by: "self" | string) {
   await users.doc(userId).update({ deletion: FieldValue.delete() });
   forgetAccountStatus(userId);
   if (doc.data()!.disabled !== true) setHiddenOwner(userId, false);
-  if (by === "self") notify("minor", { title: "Account restored", fields: [["Account", doc.data()!.email]], hint: "The person changed their mind within the 30 days." });
+  if (by === "self") notify("minor", { accountId: userId, title: "Account restored", fields: [["Account", doc.data()!.email]], hint: "The person changed their mind within the 30 days." });
   else await recordAdminAction(by, "user.cancel_deletion", userId);
 }
 

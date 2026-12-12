@@ -139,6 +139,7 @@ export function recordEventFor(type: SecurityEventType, w: Who, detail: string |
   if (channel !== "none" && allowed(`alert|${key}`, 10 * 60_000)) {
     notify(channel, {
       title: TITLES[type] ?? type.replace(/_/g, " "),
+      accountId: w.userId,
       fields: [["Account", w.email ?? w.userId], ["Address", w.ip], ["Request", w.path], ["Detail", detail?.slice(0, 200)]],
     });
   }

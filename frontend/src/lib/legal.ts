@@ -10,7 +10,7 @@ export const OPERATOR = {
   email: "[contact email]",
 };
 
-// The version people agree to. Change it (to the date of the change) together with TERMS_VERSION
+// The date the Terms and the Privacy policy last changed (shown on them). Change it together with TERMS_VERSION
 // in backend/src/config/legal.ts when the Terms or the Privacy policy change in a way people must
 // agree to again: everyone is then asked once.
 export const LEGAL_VERSION = "2026-12-12";
