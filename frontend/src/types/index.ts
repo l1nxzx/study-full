@@ -34,6 +34,8 @@ export interface User {
   preferences?: Preferences;
   /** False until the current Terms of use are agreed to (components/legal/TermsGate.tsx). */
   termsAccepted?: boolean;
+  /** True when they had agreed to an older version, so the popup says the terms changed rather than that they are new. */
+  termsAgreedBefore?: boolean;
 }
 
 export interface Subject {

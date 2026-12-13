@@ -7,10 +7,12 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useAuth } from "@/hooks/useAuth";
 import { useT } from "@/i18n";
+import { formatDateLong } from "@/lib/date";
+import { LEGAL_VERSION } from "@/lib/legal";
 import { POPUP_SHOWN_KEY } from "@/lib/popups";
 
 // Accounts that haven't agreed to the current Terms of use (made before there were any, or the
-// terms changed since): asked once, and Study can't be used until they agree or log out.
+// terms changed since: the text differs): asked once, and Study can't be used until they agree or log out.
 export function TermsGate() {
   const { user, logout } = useAuth();
   const queryClient = useQueryClient();
@@ -19,6 +21,8 @@ export function TermsGate() {
   const [saving, setSaving] = useState(false);
   const [failed, setFailed] = useState(false);
   const open = user?.termsAccepted === false;
+  // Agreed to an older version: say what happened (changed on a date), not that the terms are new.
+  const changed = user?.termsAgreedBefore === true;
 
   if (open) {
     // No other popup on top of this one in this visit (components/timetable/TimetablePrompt.tsx).
@@ -51,8 +55,8 @@ export function TermsGate() {
         onInteractOutside={(e) => e.preventDefault()}
       >
         <DialogHeader>
-          <DialogTitle>{l.gateTitle}</DialogTitle>
-          <DialogDescription>{l.gateBody}</DialogDescription>
+          <DialogTitle>{changed ? l.gateTitleChanged : l.gateTitle}</DialogTitle>
+          <DialogDescription>{changed ? l.gateBodyChanged(formatDateLong(LEGAL_VERSION)) : l.gateBody}</DialogDescription>
         </DialogHeader>
         <div className="flex flex-col gap-1.5 text-sm">
           <Link to="/terms" className="text-accent underline-offset-4 hover:underline">
