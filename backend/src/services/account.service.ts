@@ -46,6 +46,7 @@ const BY_USER_ID = [
   "attachments",
   "accountActivity",
   "emailClaims",
+  "supportRequests",
 ] as const;
 /** Documents whose id starts with `<userId>_`. */
 const BY_ID_PREFIX = ["activityDays", "aiUsage", "savedNotes", "sharedNoteSubjects", "accountDevices", "accountIps"] as const;

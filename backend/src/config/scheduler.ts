@@ -2,6 +2,7 @@ import { pruneOld } from "../services/security.service";
 import { pruneTracking } from "../services/detection.service";
 import { purgeDue } from "../services/account.service";
 import { pruneAccountActivity } from "../services/accountLog.service";
+import { pruneSupportRequests } from "../services/support.service";
 import * as scheduleIntegrationService from "../services/scheduleIntegration.service";
 import { syncUserSchedule } from "../services/icsSync.service";
 
@@ -28,6 +29,7 @@ async function syncDueSchedules(): Promise<void> {
   await pruneTracking().catch((err) => console.error("Could not prune devices and addresses:", err));
   // Accounts whose 30 days to change their mind are over.
   await pruneAccountActivity().catch((err) => console.error("Could not prune account activity:", err));
+  await pruneSupportRequests().catch((err) => console.error("Could not prune support requests:", err));
   await purgeDue().catch((err) => console.error("Could not delete accounts due:", err));
   for (const { userId, lastSyncAtMs } of integrations) {
     if (lastSyncAtMs !== null && now - lastSyncAtMs < SYNC_EVERY_MS) continue;

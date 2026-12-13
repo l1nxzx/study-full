@@ -190,7 +190,7 @@ export const setSwitch = (name: SwitchName, on: boolean, note: { reason?: string
   apiClient.put<SecurityOverview>("/admin/security/switches", { name, on, ...(note.reason ? { reason: note.reason } : {}), ...(note.message ? { message: note.message } : {}) }).then((r) => r.data);
 export const setAnnouncement = (message: string | null) => apiClient.put("/admin/security/announcement", { message });
 export const markSecuritySeen = () => apiClient.post("/admin/security/seen");
-export const getAlerts = () => apiClient.get<{ events: number; errors: number }>("/admin/alerts").then((r) => r.data);
+export const getAlerts = () => apiClient.get<{ events: number; errors: number; support: number }>("/admin/alerts").then((r) => r.data);
 export const setAutoSuspend = (autoSuspend: boolean) => apiClient.put("/admin/security/detection", { autoSuspend });
 
 // ---- One account ----
@@ -199,3 +199,41 @@ export const endSessions = (id: string) => apiClient.post(`/admin/users/${id}/en
 export const setTrusted = (id: string, trusted: boolean) => apiClient.post(`/admin/users/${id}/trusted`, { trusted });
 export const resetRisk = (id: string) => apiClient.post(`/admin/users/${id}/reset-risk`);
 export const cancelDeletion = (id: string) => apiClient.post(`/admin/users/${id}/cancel-deletion`);
+
+// ---- Support requests (the form in pages/SupportPage.tsx) ----
+export type SupportStatus = "new" | "answered" | "closed";
+export type SupportVerdict = "match" | "differs" | "unknown";
+
+export interface SupportRow {
+  id: string;
+  reference: string;
+  category: "login" | "recovery" | "bug" | "other";
+  status: SupportStatus;
+  replyEmail: string;
+  message: string;
+  accountId: string | null;
+  signedIn: boolean;
+  createdAt: string;
+  updatedAt: string | null;
+}
+
+export interface SupportDetail extends SupportRow {
+  language: "en" | "sk";
+  note: string | null;
+  ip: string | null;
+  device: string | null;
+  recovery: { accountEmail: string; device: string; country: string; signupMonth: number; signupYear: number } | null;
+  verification: {
+    accountFound: boolean;
+    accountId: string | null;
+    signedUpAt: string | null;
+    signedUpFrom: { device: string | null; timeZone: string | null; ip: string | null; country: string | null; countryName: string | null } | null;
+    claimed: { device: string; country: string; countryName: string; month: number; year: number };
+    monthAndYear: SupportVerdict;
+    country: SupportVerdict;
+  } | null;
+}
+
+export const listSupport = () => apiClient.get<{ requests: SupportRow[]; open: number }>("/admin/support").then((r) => r.data);
+export const getSupport = (id: string) => apiClient.get<SupportDetail>(`/admin/support/${id}`).then((r) => r.data);
+export const updateSupport = (id: string, body: { status: SupportStatus; note?: string }) => apiClient.post<SupportDetail>(`/admin/support/${id}`, body).then((r) => r.data);

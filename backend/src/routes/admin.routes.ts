@@ -3,6 +3,8 @@ import * as controller from "../controllers/admin.controller";
 import { requireSuperAdmin } from "../middleware/requireSuperAdmin";
 import { validateBody } from "../middleware/validate";
 import { allowClassesSchema, suspendClassSchema } from "../models/classGroup.model";
+import { supportUpdateSchema } from "../models/support.model";
+import * as supportController from "../controllers/support.controller";
 import { announcementSchema, detectionSchema, setDisabledSchema, switchSchema, trustedSchema } from "../models/admin.model";
 
 // Every route here: requireAuth (applied where this router is mounted), then the superadmin check
@@ -36,5 +38,9 @@ router.put("/security/announcement", validateBody(announcementSchema), controlle
 router.put("/security/detection", validateBody(detectionSchema), controller.setDetection);
 router.post("/security/seen", controller.securitySeen);
 router.get("/alerts", controller.alerts);
+// Support requests from the form (services/support.service.ts).
+router.get("/support", supportController.list);
+router.get("/support/:id", supportController.detail);
+router.post("/support/:id", validateBody(supportUpdateSchema), supportController.update);
 
 export default router;

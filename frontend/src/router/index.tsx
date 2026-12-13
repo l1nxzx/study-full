@@ -36,6 +36,7 @@ const pages = {
   shared: () => import("@/pages/SharedNotePage").then((m) => m.SharedNotePage),
   privacy: () => import("@/pages/LegalPage").then((m) => m.PrivacyPage),
   terms: () => import("@/pages/LegalPage").then((m) => m.TermsPage),
+  support: () => import("@/pages/SupportPage").then((m) => m.SupportPage),
 };
 
 function page(load: () => Promise<ComponentType>) {
@@ -52,6 +53,8 @@ export const router = createBrowserRouter([
   // The Privacy policy and the Terms of use: open to everyone.
   { path: "/privacy", lazy: page(pages.privacy), hydrateFallbackElement: null },
   { path: "/terms", lazy: page(pages.terms), hydrateFallbackElement: null },
+  // The support form: open to everyone, also when signed out (sign-in problems, account recovery).
+  { path: "/support", lazy: page(pages.support), hydrateFallbackElement: null },
   // A shared note's link: open to anyone the owner allowed, with or without an account.
   { path: "/s/:token", lazy: page(pages.sharedLink), hydrateFallbackElement: null },
   // A class's invite link: open to anyone; joining needs an account (made there if needed).

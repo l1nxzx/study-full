@@ -112,6 +112,12 @@ export function LoginPage() {
         <Button type="submit" className="w-full" size="lg" disabled={isSubmitting}>
           {isSubmitting ? t.shell.login.submitting : t.shell.login.submit}
         </Button>
+        <p className="text-center text-[0.8125rem] text-fg-muted">
+          {t.support.loginHelp}{" "}
+          <Link to="/support" className="font-medium text-accent underline-offset-4 hover:underline">
+            {t.support.link}
+          </Link>
+        </p>
       </form>
       )}
     </AuthLayout>

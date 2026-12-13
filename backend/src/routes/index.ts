@@ -21,6 +21,7 @@ import statsRoutes from "./stats.routes";
 import sharedRoutes from "./shared.routes";
 import classGroupsRoutes from "./classGroups.routes";
 import invitesRoutes from "./invites.routes";
+import supportRoutes from "./support.routes";
 
 const router = Router();
 
@@ -30,6 +31,8 @@ router.use("/auth", authRoutes);
 router.use("/shared", sharedRoutes);
 // A class invite link: open to visitors (see the routes).
 router.use("/invites", invitesRoutes);
+// The support form: open to visitors, also when signed out (see the routes).
+router.use("/support", supportRoutes);
 
 // Everything below requires a valid session.
 router.use("/subjects", requireAuth, subjectsRoutes);

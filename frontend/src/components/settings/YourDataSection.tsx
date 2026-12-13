@@ -89,6 +89,10 @@ export function YourDataSection() {
           <Link to="/terms" className="text-accent underline-offset-4 hover:underline">
             {l.terms}
           </Link>
+          {" · "}
+          <Link to="/support" className="text-accent underline-offset-4 hover:underline">
+            {t.support.link}
+          </Link>
         </>
       }
     >
