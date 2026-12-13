@@ -36,6 +36,7 @@ const pages = {
   shared: () => import("@/pages/SharedNotePage").then((m) => m.SharedNotePage),
   privacy: () => import("@/pages/LegalPage").then((m) => m.PrivacyPage),
   terms: () => import("@/pages/LegalPage").then((m) => m.TermsPage),
+  resetPassword: () => import("@/pages/ResetPasswordPage").then((m) => m.ResetPasswordPage),
   support: () => import("@/pages/SupportPage").then((m) => m.SupportPage),
 };
 
@@ -54,6 +55,8 @@ export const router = createBrowserRouter([
   { path: "/privacy", lazy: page(pages.privacy), hydrateFallbackElement: null },
   { path: "/terms", lazy: page(pages.terms), hydrateFallbackElement: null },
   // The support form: open to everyone, also when signed out (sign-in problems, account recovery).
+  // A password reset link from the superadmin (see pages/ResetPasswordPage.tsx).
+  { path: "/reset-password/:token", lazy: page(pages.resetPassword), hydrateFallbackElement: null },
   { path: "/support", lazy: page(pages.support), hydrateFallbackElement: null },
   // A shared note's link: open to anyone the owner allowed, with or without an account.
   { path: "/s/:token", lazy: page(pages.sharedLink), hydrateFallbackElement: null },

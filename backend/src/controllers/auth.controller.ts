@@ -5,7 +5,8 @@ import * as authService from "../services/auth.service";
 import * as accountService from "../services/account.service";
 import * as detection from "../services/detection.service";
 import { logAccount } from "../services/accountLog.service";
-import { changePasswordSchema, deleteAccountSchema, exportDataSchema, updateProfileSchema } from "../models/auth.model";
+import * as passwordReset from "../services/passwordReset.service";
+import { resetPasswordSchema, changePasswordSchema, deleteAccountSchema, exportDataSchema, updateProfileSchema } from "../models/auth.model";
 
 export const register = asyncHandler(async (req: Request, res: Response) => {
   const result = await authService.register(req.body);
@@ -68,6 +69,17 @@ export const changePassword = asyncHandler(async (req: Request, res: Response) =
   const input = changePasswordSchema.parse(req.body);
   await authService.changePassword(req.user.userId, input.currentPassword, input.newPassword);
   logAccount(req.user.userId, "password_changed", req);
+  res.status(204).send();
+});
+
+// A password reset link (made by the superadmin): open to anyone holding it.
+export const inspectReset = asyncHandler(async (req: Request, res: Response) => {
+  res.json(await passwordReset.inspectResetLink(String(req.params.token)));
+});
+
+export const resetPassword = asyncHandler(async (req: Request, res: Response) => {
+  const input = resetPasswordSchema.parse(req.body);
+  await passwordReset.useResetLink(input.token, input.password, req);
   res.status(204).send();
 });
 

@@ -122,7 +122,6 @@ export function SupportPage() {
         {recovery && (
           <fieldset className="space-y-4 rounded-md border border-rule p-4">
             <legend className="px-1 text-[0.8125rem] font-medium text-fg">{s.recoveryTitle}</legend>
-            <p className="text-sm text-fg-muted">{s.recoveryHint}</p>
             <Field label={s.accountEmail} htmlFor="support-account-email">
               <Input id="support-account-email" type="email" required maxLength={200} value={accountEmail} onChange={(e) => setAccountEmail(e.target.value)} />
             </Field>

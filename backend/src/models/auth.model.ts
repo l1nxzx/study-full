@@ -60,6 +60,12 @@ export const updateProfileSchema = z.object({
   preferences: preferencesSchema.optional(),
 });
 
+// A password reset link made by the superadmin (services/passwordReset.service.ts).
+export const resetPasswordSchema = z.object({
+  token: z.string().min(20).max(100),
+  password: z.string().min(8, "Password must be at least 8 characters").max(200),
+});
+
 export const acceptTermsSchema = z.object({ accept: z.literal(true) });
 
 export const deleteAccountSchema = z.object({ password: z.string().min(1, "Password is required").max(200) });

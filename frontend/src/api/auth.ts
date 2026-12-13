@@ -25,6 +25,15 @@ export function register(email: string, password: string, access: { referralCode
     .then((r) => r.data);
 }
 
+/** A password reset link from the superadmin: is it good, and whose account (masked). */
+export function inspectReset(token: string) {
+  return apiClient.get<{ email: string }>(`/auth/reset/${encodeURIComponent(token)}`).then((r) => r.data);
+}
+
+export function resetPassword(token: string, password: string) {
+  return apiClient.post("/auth/reset", { token, password }).then(() => undefined);
+}
+
 export function acceptTerms() {
   return apiClient.post<User>("/auth/accept-terms", { accept: true }).then((r) => r.data);
 }

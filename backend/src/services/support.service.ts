@@ -5,7 +5,7 @@ import { AppError } from "../utils/AppError";
 import { requestLanguage } from "../i18n/errors";
 import type { SupportRequestInput, SupportUpdateInput } from "../models/support.model";
 import { recordAdminAction } from "./adminAudit.service";
-import { describeAgent } from "./detection.service";
+import { clientInfo, countryOf, describeAgent } from "./detection.service";
 import { notify } from "./notify.service";
 
 // The support form (frontend/src/pages/SupportPage.tsx), open to people who are not signed in.
@@ -19,6 +19,8 @@ import { notify } from "./notify.service";
 
 const requests = db.collection("supportRequests");
 const users = db.collection("users");
+const devices = db.collection("accountDevices");
+const ips = db.collection("accountIps");
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 // No 0, 1, I or O: a code read out or typed from a screenshot.
@@ -43,7 +45,8 @@ export async function createRequest(req: Request, input: SupportRequestInput): P
   const ref = reference();
   // Which account it is about, for the superadmin's link: the one named, or the one with the reply address.
   const account = await accountByEmail(input.recovery?.accountEmail ?? input.replyEmail);
-  const ua = req.headers["user-agent"];
+  // Where the request came from, for the superadmin to compare with what sign-up recorded.
+  const c = clientInfo(req);
   await requests.doc().set({
     reference: ref,
     userId: req.user?.userId ?? null,
@@ -53,8 +56,7 @@ export async function createRequest(req: Request, input: SupportRequestInput): P
     message: input.message,
     recovery: input.recovery ?? null,
     language: requestLanguage(req),
-    ip: req.ip ?? null,
-    userAgent: (Array.isArray(ua) ? ua[0] : ua)?.slice(0, 300) ?? null,
+    client: { ip: c.ip, country: countryOf(req), userAgent: c.userAgent, deviceId: c.deviceId, timeZone: c.timeZone, screen: c.screen, language: c.language },
     status: "new",
     note: null,
     createdAt: new Date().toISOString(),
@@ -119,7 +121,8 @@ export async function countNew(): Promise<number> {
   return snap.data().count;
 }
 
-type Verdict = "match" | "differs" | "unknown";
+/** "seen": not the sign-up's, but used with this account before. */
+type Verdict = "match" | "seen" | "differs" | "unknown";
 
 function regionName(code: string): string {
   try {
@@ -129,47 +132,91 @@ function regionName(code: string): string {
   }
 }
 
+interface Where {
+  device: string | null;
+  ip: string | null;
+  country: string | null;
+  countryName: string | null;
+  timeZone: string | null;
+}
+
+const same = (a: string | null | undefined, b: string | null | undefined): Verdict => (!a || !b ? "unknown" : a === b ? "match" : "differs");
+
 export async function getRequest(id: string) {
   const doc = await requests.doc(id).get();
   if (!doc.exists) throw AppError.notFound("support request");
   const d = doc.data()!;
   const recovery = (d.recovery ?? null) as { accountEmail: string; device: string; country: string; signupMonth: number; signupYear: number } | null;
+  // Older requests kept only the address and the browser.
+  const client = (d.client ?? { ip: d.ip ?? null, userAgent: d.userAgent ?? null }) as { ip?: string | null; country?: string | null; userAgent?: string | null; deviceId?: string | null; timeZone?: string | null; screen?: string | null; language?: string | null };
 
-  // What Study recorded when the account was made, next to what the person said.
-  let verification: null | {
-    accountFound: boolean;
-    accountId: string | null;
-    signedUpAt: string | null;
-    signedUpFrom: { device: string | null; timeZone: string | null; ip: string | null; country: string | null; countryName: string | null } | null;
-    claimed: { device: string; country: string; countryName: string; month: number; year: number };
-    monthAndYear: Verdict;
-    country: Verdict;
-  } = null;
-  if (recovery) {
-    const account = await accountByEmail(recovery.accountEmail);
-    const created = account?.data.createdAt?.toDate?.() as Date | undefined;
-    const signup = account?.data.signup as { at?: string; ip?: string | null; userAgent?: string | null; timeZone?: string | null; country?: string | null } | undefined;
-    // Compared in UTC; a sign-up in the last hours of a month can fall on either side of it.
-    const monthAndYear: Verdict = !created ? "unknown" : created.getUTCFullYear() === recovery.signupYear && created.getUTCMonth() + 1 === recovery.signupMonth ? "match" : "differs";
-    const country: Verdict = !signup?.country ? "unknown" : signup.country.toUpperCase() === recovery.country ? "match" : "differs";
-    verification = {
-      accountFound: Boolean(account),
-      accountId: account?.id ?? null,
-      signedUpAt: created ? created.toISOString() : null,
-      signedUpFrom: signup ? { device: signup.userAgent ? describeAgent(signup.userAgent) : null, timeZone: signup.timeZone ?? null, ip: signup.ip ?? null, country: signup.country ?? null, countryName: signup.country ? regionName(signup.country.toUpperCase()) : null } : null,
-      claimed: { device: recovery.device, country: recovery.country, countryName: regionName(recovery.country), month: recovery.signupMonth, year: recovery.signupYear },
-      monthAndYear,
-      country,
+  const sentFrom: Where & { screen: string | null; language: string | null } = {
+    device: client.userAgent ? describeAgent(client.userAgent) : null,
+    ip: client.ip ?? null,
+    country: client.country ?? null,
+    countryName: client.country ? regionName(client.country) : null,
+    timeZone: client.timeZone ?? null,
+    screen: client.screen ?? null,
+    language: client.language ?? null,
+  };
+
+  // The account the request is about: the one the person named, else the one with the reply email.
+  const account = await accountByEmail(recovery?.accountEmail ?? (d.replyEmail as string));
+  let atSignup: Where | null = null;
+  let signedUpAt: string | null = null;
+  let checks: null | { ip: Verdict; country: Verdict; device: Verdict; browser: Verdict; timeZone: Verdict } = null;
+  if (account) {
+    const created = account.data.createdAt?.toDate?.() as Date | undefined;
+    signedUpAt = created ? created.toISOString() : null;
+    const signup = account.data.signup as { ip?: string | null; userAgent?: string | null; deviceId?: string | null; timeZone?: string | null; country?: string | null } | undefined;
+    if (signup) {
+      atSignup = {
+        device: signup.userAgent ? describeAgent(signup.userAgent) : null,
+        ip: signup.ip ?? null,
+        country: signup.country ?? null,
+        countryName: signup.country ? regionName(signup.country.toUpperCase()) : null,
+        timeZone: signup.timeZone ?? null,
+      };
+    }
+    // Every device and address seen on the account (collected by the detection rules, kept 90 days).
+    const [seenDevices, seenIps] = await Promise.all([devices.where("userId", "==", account.id).get(), ips.where("userId", "==", account.id).get()]);
+    const knownDevice = (x: string | null | undefined) => Boolean(x) && seenDevices.docs.some((v) => v.data().deviceId === x);
+    const knownIp = (x: string | null | undefined) => Boolean(x) && seenIps.docs.some((v) => v.data().ip === x);
+    const device: Verdict = !client.deviceId ? "unknown" : client.deviceId === signup?.deviceId ? "match" : knownDevice(client.deviceId) ? "seen" : "differs";
+    const ip: Verdict = !client.ip ? "unknown" : client.ip === signup?.ip ? "match" : knownIp(client.ip) ? "seen" : atSignup || seenIps.size ? "differs" : "unknown";
+    checks = {
+      ip,
+      country: same(sentFrom.country, atSignup?.country?.toUpperCase()),
+      device,
+      browser: same(sentFrom.device, atSignup?.device),
+      timeZone: same(sentFrom.timeZone, atSignup?.timeZone),
     };
   }
+
+  // What the person said about signing up, against what is recorded.
+  const claimed = recovery
+    ? {
+        device: recovery.device,
+        country: recovery.country,
+        countryName: regionName(recovery.country),
+        month: recovery.signupMonth,
+        year: recovery.signupYear,
+        // Compared in UTC; a sign-up in the last hours of a month can fall on either side of it.
+        monthAndYear: (!signedUpAt ? "unknown" : new Date(signedUpAt).getUTCFullYear() === recovery.signupYear && new Date(signedUpAt).getUTCMonth() + 1 === recovery.signupMonth ? "match" : "differs") as Verdict,
+        countryCheck: same(recovery.country, atSignup?.country?.toUpperCase()),
+      }
+    : null;
+
   return {
     ...row(doc),
     language: (d.language ?? "en") as string,
     note: (d.note ?? null) as string | null,
-    ip: (d.ip ?? null) as string | null,
-    device: d.userAgent ? describeAgent(d.userAgent as string) : null,
     recovery,
-    verification,
+    account: account ? { id: account.id, email: account.data.email as string, signedUpAt } : null,
+    atSignup,
+    sentFrom,
+    checks,
+    claimed,
   };
 }
 

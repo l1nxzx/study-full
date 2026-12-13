@@ -14,8 +14,8 @@ import { useEffect } from "react";
 // No token means signed out (or the session expired): drop any saved data before it can be restored.
 if (!localStorage.getItem(TOKEN_STORAGE_KEY)) void clearPersistedCache();
 
-// Text can be copied only in notes and while taking a test (see index.css, `copyable`).
-const COPYABLE_PAGES = /^\/(notes(\/|$)|tests\/attempts\/)/;
+// Text can be copied only in notes, while taking a test and in the admin panel (see index.css, `copyable`).
+const COPYABLE_PAGES = /^\/(notes(\/|$)|tests\/attempts\/|admin(\/|$))/;
 function syncCopyScope(pathname: string) {
   document.body.classList.toggle("copyable", COPYABLE_PAGES.test(pathname));
 }

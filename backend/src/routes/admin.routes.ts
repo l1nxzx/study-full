@@ -14,6 +14,7 @@ router.use(requireSuperAdmin);
 
 router.get("/users", controller.listUsers);
 router.post("/users/:id/password", controller.setPassword);
+router.post("/users/:id/reset-link", controller.createResetLink);
 router.post("/users/:id/disabled", validateBody(setDisabledSchema), controller.setDisabled);
 // One account: everything about it, and what can be done to it.
 router.get("/users/:id", controller.accountDetail);

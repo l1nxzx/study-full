@@ -120,6 +120,12 @@ export function clientInfo(req: Request): ClientInfo {
   };
 }
 
+/** The country the host's network reports for the address (Cloudflare's header), when it sends one. */
+export function countryOf(req: Request): string | null {
+  const country = header(req, "cf-ipcountry", 2, /^[A-Za-z]{2}$/)?.toUpperCase() ?? null;
+  return country && country !== "XX" && country !== "T1" ? country : null;
+}
+
 function hash(value: string): string {
   return createHash("sha256").update(value).digest("hex").slice(0, 24);
 }
@@ -391,9 +397,7 @@ async function onNewDevice(userId: string, email: string, c: ClientInfo, req: Re
 
 export async function onSignUp(req: Request, userId: string, email: string) {
   const c = clientInfo(req);
-  // The country the host's network reports for the address (Cloudflare's header), when it sends one.
-  const country = header(req, "cf-ipcountry", 2, /^[A-Za-z]{2}$/)?.toUpperCase() ?? null;
-  await users.doc(userId).set({ signup: { at: new Date().toISOString(), ip: c.ip, userAgent: c.userAgent, deviceId: c.deviceId, timeZone: c.timeZone, country: country && country !== "XX" ? country : null } }, { merge: true });
+  await users.doc(userId).set({ signup: { at: new Date().toISOString(), ip: c.ip, userAgent: c.userAgent, deviceId: c.deviceId, timeZone: c.timeZone, country: countryOf(req) } }, { merge: true });
   await saveSighting(userId, email, c, deviceKey(c), req);
   const byIp = c.ip ? hit(`signup-ip|${c.ip}`, DAY) : 0;
   const byDevice = c.deviceId ? hit(`signup-device|${c.deviceId}`, DAY) : 0;

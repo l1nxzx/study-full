@@ -1,4 +1,4 @@
-import { ChartNoAxesColumn, ChevronDown, MessagesSquare, Pin, Search, Settings, Users } from "lucide-react";
+import { ChartNoAxesColumn, ChevronDown, MessagesSquare, Pin, Search, Settings, ShieldCheck, Users } from "lucide-react";
 import { useState } from "react";
 import { NavLink, useLocation, useNavigate } from "react-router-dom";
 import { BackButton } from "@/components/layout/BackButton";
@@ -210,6 +210,7 @@ function SubjectList({ subjects, onNavigate }: { subjects: Subject[] | undefined
 
 export function AccountRows({ onNavigate }: { onNavigate?: (to: string) => void }) {
   const t = useT();
+  const { user } = useAuth();
   return (
     <div className="space-y-px">
       <NavLink to="/profile" onClick={() => onNavigate?.("/profile")} className={({ isActive }) => navRowClasses(isActive)}>
@@ -228,6 +229,16 @@ export function AccountRows({ onNavigate }: { onNavigate?: (to: string) => void 
           </>
         )}
       </NavLink>
+      {user?.role === "superadmin" && (
+        <NavLink to="/admin" onClick={() => onNavigate?.("/admin")} className={({ isActive }) => navRowClasses(isActive)}>
+          {({ isActive }) => (
+            <>
+              <ShieldCheck className={navIconClasses(isActive)} strokeWidth={1.75} />
+              {t.account.admin.title}
+            </>
+          )}
+        </NavLink>
+      )}
     </div>
   );
 }

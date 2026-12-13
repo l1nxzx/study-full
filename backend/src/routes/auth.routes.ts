@@ -12,6 +12,9 @@ router.post("/register", unlessSwitchedOff("signups"), authIpRateLimiter, authRa
 router.post("/login", authIpRateLimiter, authRateLimiter, validateBody(loginSchema), authController.login);
 // Keeping an account that was waiting to be deleted (services/account.service.ts).
 router.post("/restore", authIpRateLimiter, authRateLimiter, validateBody(loginSchema), authController.restore);
+// A password reset link from the superadmin (services/passwordReset.service.ts).
+router.get("/reset/:token", authIpRateLimiter, authController.inspectReset);
+router.post("/reset", authIpRateLimiter, authController.resetPassword);
 router.post("/logout", requireAuth, authController.logout);
 router.get("/me", requireAuth, authController.me);
 router.patch("/me", requireAuth, authController.updateProfile);
