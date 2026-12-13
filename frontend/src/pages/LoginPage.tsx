@@ -65,9 +65,9 @@ export function LoginPage() {
       description={t.shell.login.description}
       footer={
         <>
-          {t.shell.login.noAccount}{" "}
-          <Link to={withNext("/register", params)} className="font-medium text-accent underline-offset-4 hover:underline">
-            {t.shell.login.createOne}
+          {t.support.loginHelp}{" "}
+          <Link to="/support" className="font-medium text-accent underline-offset-4 hover:underline">
+            {t.support.link}
           </Link>
         </>
       }
@@ -113,9 +113,9 @@ export function LoginPage() {
           {isSubmitting ? t.shell.login.submitting : t.shell.login.submit}
         </Button>
         <p className="text-center text-[0.8125rem] text-fg-muted">
-          {t.support.loginHelp}{" "}
-          <Link to="/support" className="font-medium text-accent underline-offset-4 hover:underline">
-            {t.support.link}
+          {t.shell.login.noAccount}{" "}
+          <Link to={withNext("/register", params)} className="font-medium text-accent underline-offset-4 hover:underline">
+            {t.shell.login.createOne}
           </Link>
         </p>
       </form>

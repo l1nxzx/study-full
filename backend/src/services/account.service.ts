@@ -47,6 +47,7 @@ const BY_USER_ID = [
   "accountActivity",
   "emailClaims",
   "supportRequests",
+  "passwordResets",
 ] as const;
 /** Documents whose id starts with `<userId>_`. */
 const BY_ID_PREFIX = ["activityDays", "aiUsage", "savedNotes", "sharedNoteSubjects", "accountDevices", "accountIps"] as const;
@@ -110,7 +111,7 @@ export async function exportData(userId: string, password: string) {
   out.publishedNoteVersions = published.filter((d) => d.exists).map((d) => ({ noteId: d.id, ...(plain(d.data()) as object) }));
 
   const named: Array<[string, Promise<FirebaseFirestore.QuerySnapshot>]> = [
-    ...BY_USER_ID.filter((n) => n !== "emailClaims" && n !== "attachments").map((n) => [n, db.collection(n).where("userId", "==", userId).get()] as [string, Promise<FirebaseFirestore.QuerySnapshot>]),
+    ...BY_USER_ID.filter((n) => n !== "emailClaims" && n !== "attachments" && n !== "passwordResets").map((n) => [n, db.collection(n).where("userId", "==", userId).get()] as [string, Promise<FirebaseFirestore.QuerySnapshot>]),
     ...BY_ID_PREFIX.map((n) => [n, byPrefix(n, userId).get()] as [string, Promise<FirebaseFirestore.QuerySnapshot>]),
     ["classMemberships", members.where("userId", "==", userId).get()],
   ];

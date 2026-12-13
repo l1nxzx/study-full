@@ -202,7 +202,7 @@ export const cancelDeletion = (id: string) => apiClient.post(`/admin/users/${id}
 
 // ---- Support requests (the form in pages/SupportPage.tsx) ----
 export type SupportStatus = "new" | "answered" | "closed";
-export type SupportVerdict = "match" | "differs" | "unknown";
+export type SupportVerdict = "match" | "seen" | "differs" | "unknown";
 
 export interface SupportRow {
   id: string;
@@ -217,23 +217,32 @@ export interface SupportRow {
   updatedAt: string | null;
 }
 
+export interface SupportWhere {
+  device: string | null;
+  ip: string | null;
+  country: string | null;
+  countryName: string | null;
+  timeZone: string | null;
+}
+
 export interface SupportDetail extends SupportRow {
   language: "en" | "sk";
   note: string | null;
-  ip: string | null;
-  device: string | null;
   recovery: { accountEmail: string; device: string; country: string; signupMonth: number; signupYear: number } | null;
-  verification: {
-    accountFound: boolean;
-    accountId: string | null;
-    signedUpAt: string | null;
-    signedUpFrom: { device: string | null; timeZone: string | null; ip: string | null; country: string | null; countryName: string | null } | null;
-    claimed: { device: string; country: string; countryName: string; month: number; year: number };
-    monthAndYear: SupportVerdict;
-    country: SupportVerdict;
-  } | null;
+  /** The account the request is about (the email named, else the reply email), if there is one. */
+  account: { id: string; email: string; signedUpAt: string | null } | null;
+  /** What sign-up recorded. */
+  atSignup: SupportWhere | null;
+  /** What the form was sent from. */
+  sentFrom: SupportWhere & { screen: string | null; language: string | null };
+  checks: { ip: SupportVerdict; country: SupportVerdict; device: SupportVerdict; browser: SupportVerdict; timeZone: SupportVerdict } | null;
+  /** What the person said (lost-account requests only). */
+  claimed: { device: string; country: string; countryName: string; month: number; year: number; monthAndYear: SupportVerdict; countryCheck: SupportVerdict } | null;
 }
 
 export const listSupport = () => apiClient.get<{ requests: SupportRow[]; open: number }>("/admin/support").then((r) => r.data);
 export const getSupport = (id: string) => apiClient.get<SupportDetail>(`/admin/support/${id}`).then((r) => r.data);
 export const updateSupport = (id: string, body: { status: SupportStatus; note?: string }) => apiClient.post<SupportDetail>(`/admin/support/${id}`, body).then((r) => r.data);
+
+/** A one-time link the superadmin emails to the person, who then picks their own password. */
+export const createResetLink = (id: string) => apiClient.post<{ url: string; expiresAt: string }>(`/admin/users/${id}/reset-link`).then((r) => r.data);

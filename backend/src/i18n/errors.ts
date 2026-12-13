@@ -37,6 +37,7 @@ const MESSAGES: Record<string, string> = {
   "This referral code is invalid or has been used up.": "Tento pozývací kód je neplatný alebo už bol využitý.",
   "An account with this email already exists": "Účet s týmto e-mailom už existuje",
   "Invalid email or password": "Nesprávny e-mail alebo heslo",
+  "This link has expired or was already used.": "Tento odkaz vypršal alebo už bol použitý.",
   "Current password is incorrect": "Súčasné heslo je nesprávne",
   "The password is not right.": "Heslo nie je správne.",
   "This account was suspended because of unusual activity. If this is a mistake, write to the operator (see the Privacy policy).": "Tento účet bol pozastavený pre nezvyčajnú aktivitu. Ak ide o omyl, napíš prevádzkovateľovi (kontakt je v zásadách ochrany osobných údajov).",

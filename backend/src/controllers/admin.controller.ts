@@ -5,6 +5,7 @@ import * as adminService from "../services/admin.service";
 import * as referralService from "../services/referralCodes.service";
 import * as auditService from "../services/adminAudit.service";
 import * as securityService from "../services/security.service";
+import * as passwordReset from "../services/passwordReset.service";
 import * as supportService from "../services/support.service";
 import { createReferralCodeSchema, setDisabledSchema, setPasswordSchema } from "../models/admin.model";
 import * as detection from "../services/detection.service";
@@ -18,6 +19,10 @@ export const setPassword = asyncHandler(async (req: Request, res: Response) => {
   const input = setPasswordSchema.parse(req.body);
   await adminService.setUserPassword(req.user!.userId, String(req.params.id), input.password);
   res.status(204).send();
+});
+
+export const createResetLink = asyncHandler(async (req: Request, res: Response) => {
+  res.status(201).json(await passwordReset.createResetLink(req.user!.userId, String(req.params.id)));
 });
 
 export const setDisabled = asyncHandler(async (req: Request, res: Response) => {

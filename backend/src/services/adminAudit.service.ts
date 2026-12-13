@@ -10,6 +10,7 @@ const users = db.collection("users");
 
 const TITLES: Record<string, string> = {
   "user.password_reset": "Password set for an account",
+  "user.reset_link": "Password reset link created",
   "user.disable": "Account disabled",
   "user.enable": "Account enabled",
   "user.end_sessions": "Account signed out everywhere",
