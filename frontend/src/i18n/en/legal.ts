@@ -201,7 +201,9 @@ export const legal = {
   ageConfirm: "I am 16 or older, or my parent or guardian agrees.",
   // Existing accounts, once the terms change (components/legal/TermsGate.tsx).
   gateTitle: "Terms of use and privacy",
-  gateBody: "The Terms of use and the Privacy policy are new or have changed. Read them, then agree to keep using Study.",
+  gateBody: "The Terms of use and the Privacy policy are new. Read them, then agree to keep using Study.",
+  gateTitleChanged: "Terms of use and privacy updated",
+  gateBodyChanged: (date: string) => `The Terms of use and the Privacy policy were changed on ${date}. Read what is new, then agree to keep using Study.`,
   gateAgree: "Agree and continue",
   gateAgreeing: "Saving...",
   gateFailed: "Couldn't save. Try again.",

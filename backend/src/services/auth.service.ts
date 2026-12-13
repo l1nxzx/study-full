@@ -89,7 +89,7 @@ export async function register(input: RegisterInput) {
   }
 
   const token = signToken({ userId: userRef.id, email: input.email });
-  return { token, user: { id: userRef.id, email: input.email, name: null, role: "user" as const, preferences: {}, termsAccepted: true } };
+  return { token, user: { id: userRef.id, email: input.email, name: null, role: "user" as const, preferences: {}, termsAccepted: true, termsAgreedBefore: true } };
 }
 
 /** `onWrongPassword`: told which existing account a wrong password was tried on (its history). */
@@ -119,7 +119,7 @@ export async function login(input: LoginInput, onWrongPassword?: (userId: string
   const token = signToken({ userId: userDoc.id, email: user.email });
   return {
     token,
-    user: { id: userDoc.id, email: user.email, name: user.name ?? null, role: user.role === "superadmin" ? ("superadmin" as const) : ("user" as const), preferences: user.preferences ?? {}, termsAccepted: user.termsVersion === TERMS_VERSION },
+    user: { id: userDoc.id, email: user.email, name: user.name ?? null, role: user.role === "superadmin" ? ("superadmin" as const) : ("user" as const), preferences: user.preferences ?? {}, termsAccepted: user.termsVersion === TERMS_VERSION, termsAgreedBefore: typeof user.termsVersion === "string" },
   };
 }
 
@@ -147,6 +147,8 @@ export async function getById(userId: string) {
     preferences: (data.preferences ?? {}) as Preferences,
     // False until the current Terms of use are agreed to (also for accounts made before there were any).
     termsAccepted: data.termsVersion === TERMS_VERSION,
+    // True when they agreed to an older version: the popup then says the terms changed, not that they are new.
+    termsAgreedBefore: typeof data.termsVersion === "string",
   };
 }
 
