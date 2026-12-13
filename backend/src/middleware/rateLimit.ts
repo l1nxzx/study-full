@@ -83,3 +83,25 @@ export const noteCreateRateLimiter = rateLimit({
   message: (req: Request) => ({ error: { code: "NOTE_RATE_LIMITED", message: translateMessage("Too many new notes. Try again in an hour.", req) } }),
   handler: recordingHandler("note_rate_limited"),
 });
+
+// The support form is open to anyone: a few requests an hour from one address, and a few a day
+// for one reply email, so it can't be used to fill the inbox or to pester one person.
+export const supportIpRateLimiter = rateLimit({
+  windowMs: 60 * 60 * 1000,
+  limit: 6,
+  keyGenerator: ipKey,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: authRateLimitedMessage,
+  handler: recordingHandler("rate_limited"),
+});
+
+export const supportEmailRateLimiter = rateLimit({
+  windowMs: 24 * 60 * 60 * 1000,
+  limit: 3,
+  keyGenerator: (req: Request) => `support-email:${String(req.body?.replyEmail ?? "").trim().toLowerCase()}`,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: authRateLimitedMessage,
+  handler: recordingHandler("rate_limited"),
+});

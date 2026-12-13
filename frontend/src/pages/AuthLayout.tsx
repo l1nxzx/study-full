@@ -43,6 +43,9 @@ export function AuthLayout({
           <Link to="/terms" className="hover:text-fg-muted">
             {t.legal.terms}
           </Link>
+          <Link to="/support" className="hover:text-fg-muted">
+            {t.support.link}
+          </Link>
         </p>
       </div>
     </div>

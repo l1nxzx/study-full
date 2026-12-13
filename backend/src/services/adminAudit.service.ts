@@ -25,6 +25,7 @@ const TITLES: Record<string, string> = {
   "class.delete": "Class deleted",
   "referral_code.create": "Referral code created",
   "referral_code.revoke": "Referral code revoked",
+  "support.update": "Support request updated",
   "security.switch_off": "Emergency switch turned off",
   "security.switch_on": "Emergency switch turned back on",
   "security.auto_suspend_setting": "Automatic suspension setting changed",

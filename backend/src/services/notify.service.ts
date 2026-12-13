@@ -23,6 +23,8 @@ export interface Notice {
   hint?: string;
   /** The account it is about: the link opens it in the admin panel. */
   accountId?: string | null;
+  /** The admin tab the link opens when there is no account (default: security). */
+  tab?: string;
 }
 
 function urlFor(channel: Channel): string | undefined {
@@ -35,10 +37,10 @@ export function channelsConfigured(): Record<Channel, boolean> {
 }
 
 /** Where the admin panel is, for a link in the message (the first CORS origin is the app). */
-function adminLink(channel: Channel, accountId?: string | null): string | null {
+function adminLink(channel: Channel, accountId?: string | null, tab?: string): string | null {
   const origin = env.CORS_ORIGIN.split(",")[0]?.trim();
   if (!origin || !/^https?:\/\//.test(origin)) return null;
-  const query = accountId ? `account=${encodeURIComponent(accountId)}` : channel === "admin" ? "tab=activity" : "tab=security";
+  const query = accountId ? `account=${encodeURIComponent(accountId)}` : tab ? `tab=${encodeURIComponent(tab)}` : channel === "admin" ? "tab=activity" : "tab=security";
   return `${origin.replace(/\/$/, "")}/admin?${query}`;
 }
 
@@ -51,7 +53,7 @@ function heading(channel: Channel, title: string): string {
 function lines(channel: Channel, notice: Notice): string[] {
   const out = (notice.fields ?? []).filter(([, v]) => v !== null && v !== undefined && v !== "").map(([k, v]) => `${k}: ${String(v).slice(0, 300)}`);
   if (notice.hint) out.push(notice.hint);
-  const link = adminLink(channel, notice.accountId);
+  const link = adminLink(channel, notice.accountId, notice.tab);
   if (link) out.push(link);
   return out;
 }

@@ -22,6 +22,7 @@ import { useToast } from "@/hooks/useToast";
 import { dateLocale, tr, useT } from "@/i18n";
 import { cn } from "@/lib/utils";
 import { SecurityTab } from "@/components/admin/SecurityTab";
+import { SupportTab } from "@/components/admin/SupportTab";
 import { ResetPasswordDialog } from "@/components/admin/ResetPasswordDialog";
 import { AccountLink, AccountView } from "@/components/admin/AccountView";
 import { useAdminAlerts } from "@/hooks/useAdminAlerts";
@@ -32,7 +33,7 @@ import { useAdminAlerts } from "@/hooks/useAdminAlerts";
 // Tabs: Overview (what needs a look, and the totals), Accounts, Classes, Codes and Activity. Each list
 // is compact: one row per item, actions in the row's menu, details opened in place.
 
-type Tab = "overview" | "security" | "accounts" | "classes" | "codes" | "activity";
+type Tab = "overview" | "security" | "support" | "accounts" | "classes" | "codes" | "activity";
 
 // Labels are read from the dictionary when they are shown, so they follow the interface language.
 function describeClassEvent(e: adminApi.ClassActivity) {
@@ -629,12 +630,13 @@ export function AdminPage() {
   const { users, classes, codes } = useAdminData();
   const a = useT().account.admin;
   const sec = useT().account.security;
+  const support = useT().support;
   const { data: alerts } = useAdminAlerts();
   const unseen = (alerts?.events ?? 0) + (alerts?.errors ?? 0);
   if (isLoading) return null;
   if (user?.role !== "superadmin") return <Navigate to="/settings" replace />;
 
-  const tabs: Tab[] = ["overview", "security", "accounts", "classes", "codes", "activity"];
+  const tabs: Tab[] = ["overview", "security", "support", "accounts", "classes", "codes", "activity"];
   const tab = (tabs.includes(params.get("tab") as Tab) ? params.get("tab") : "overview") as Tab;
   const go = (t: Tab) => setParams({ tab: t }, { replace: true });
   const accountId = params.get("account");
@@ -657,6 +659,10 @@ export function AdminPage() {
             {sec.tab}
             {unseen > 0 && <span className="ml-1.5 rounded-sm bg-bad/15 px-1.5 text-meta text-bad">{unseen}</span>}
           </TabsTrigger>
+          <TabsTrigger value="support">
+            {support.tab}
+            {(alerts?.support ?? 0) > 0 && <span className="ml-1.5 rounded-sm bg-warn/15 px-1.5 text-meta text-warn">{alerts?.support}</span>}
+          </TabsTrigger>
           <TabsTrigger value="accounts">{a.accounts}</TabsTrigger>
           <TabsTrigger value="classes">{a.classes}</TabsTrigger>
           <TabsTrigger value="codes">{a.codes}</TabsTrigger>
@@ -671,6 +677,7 @@ export function AdminPage() {
               <OverviewTab users={users.data ?? []} classes={classes.data ?? []} codes={codes.data ?? []} go={go} />
             </TabsContent>
             <TabsContent value="security">{tab === "security" && <SecurityTab />}</TabsContent>
+            <TabsContent value="support">{tab === "support" && <SupportTab />}</TabsContent>
             <TabsContent value="accounts">
               <AccountsTab users={users.data ?? []} classes={classes.data ?? []} />
             </TabsContent>

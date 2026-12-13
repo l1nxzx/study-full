@@ -5,6 +5,7 @@ import * as adminService from "../services/admin.service";
 import * as referralService from "../services/referralCodes.service";
 import * as auditService from "../services/adminAudit.service";
 import * as securityService from "../services/security.service";
+import * as supportService from "../services/support.service";
 import { createReferralCodeSchema, setDisabledSchema, setPasswordSchema } from "../models/admin.model";
 import * as detection from "../services/detection.service";
 import * as accountService from "../services/account.service";
@@ -123,5 +124,6 @@ export const securitySeen = asyncHandler(async (_req: Request, res: Response) =>
 });
 
 export const alerts = asyncHandler(async (_req: Request, res: Response) => {
-  res.json(await securityService.unseenAlerts());
+  const [security, support] = await Promise.all([securityService.unseenAlerts(), supportService.countNew()]);
+  res.json({ ...security, support });
 });

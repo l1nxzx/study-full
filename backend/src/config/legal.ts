@@ -4,4 +4,5 @@
 // in frontend/src/lib/legal.ts (the date the pages show).
 // 2026-12-12.2: devices and addresses, risk score and automatic suspension, 30 days to restore a
 // deleted account, 31 days of backups.
-export const TERMS_VERSION = "2026-12-12.2";
+// 2026-12-13: support requests (the contact form), and the country at sign-up.
+export const TERMS_VERSION = "2026-12-13";
